@@ -15,7 +15,7 @@ with rides as (
          m.date, lower(coalesce(m.track, m.meeting_name)) as venue, rc.race_number,
          case
            when h.jockey ~* 'zac lloyd' then 'Zac Lloyd'
-           when h.jockey ~* '(james|^j\.?) ?mc ?donald' then 'James McDonald'
+           when h.jockey ~* '^(james|j\.?)( b\.?)? ?mc ?donald$' then 'James McDonald'
            when h.jockey ~* 'tim clark' then 'Tim Clark'
            when h.jockey ~* '^(nash|n\.?) ?rawiller$' then 'Nash Rawiller'
            when h.jockey ~* 'damian lane|damien lane' then 'Damian Lane'
@@ -56,7 +56,7 @@ with rides as (
          m.date, lower(coalesce(m.track, m.meeting_name)) as venue,
          case
            when h.jockey ~* 'zac lloyd' then 'Zac Lloyd'
-           when h.jockey ~* '(james|^j\.?) ?mc ?donald' then 'James McDonald'
+           when h.jockey ~* '^(james|j\.?)( b\.?)? ?mc ?donald$' then 'James McDonald'
            when h.jockey ~* 'tim clark' then 'Tim Clark'
            when h.jockey ~* '^(nash|n\.?) ?rawiller$' then 'Nash Rawiller'
            when h.jockey ~* 'damian lane|damien lane' then 'Damian Lane'
@@ -90,7 +90,7 @@ with rides as (
          m.date, coalesce(m.track, m.meeting_name) as venue, rc.race_number, h.horse_name, h.trainer,
          case
            when h.jockey ~* 'zac lloyd' then 'Zac Lloyd'
-           when h.jockey ~* '(james|^j\.?) ?mc ?donald' then 'James McDonald'
+           when h.jockey ~* '^(james|j\.?)( b\.?)? ?mc ?donald$' then 'James McDonald'
            when h.jockey ~* 'tim clark' then 'Tim Clark'
            when h.jockey ~* '^(nash|n\.?) ?rawiller$' then 'Nash Rawiller'
            when h.jockey ~* 'damian lane|damien lane' then 'Damian Lane'
