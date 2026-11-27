@@ -6,8 +6,8 @@
 -- Check how each jockey's name is spelt in the data.
 select h.jockey, count(*) as rides
 from horses h
-where h.jockey ~* '(zac lloyd|mcdonald|tim clark|rawiller|lane|blake shinn|craig williams|holder|william pike)'
-group by 1 order by 2 desc limit 60;
+where h.jockey ~* '(lloyd|donald|clark|rawiller|lane|shinn|williams|holder|pike|jmac)'
+group by 1 having count(*) >= 20 order by 2 desc limit 100;
 
 -- @summary
 with rides as (
@@ -15,14 +15,14 @@ with rides as (
          m.date, lower(coalesce(m.track, m.meeting_name)) as venue, rc.race_number,
          case
            when h.jockey ~* 'zac lloyd' then 'Zac Lloyd'
-           when h.jockey ~* 'james mcdonald|^j\.? ?mcdonald' then 'James McDonald'
+           when h.jockey ~* '(james|^j\.?) ?mc ?donald' then 'James McDonald'
            when h.jockey ~* 'tim clark' then 'Tim Clark'
-           when h.jockey ~* 'nash rawiller' then 'Nash Rawiller'
+           when h.jockey ~* '^(nash|n\.?) ?rawiller$' then 'Nash Rawiller'
            when h.jockey ~* 'damian lane|damien lane' then 'Damian Lane'
-           when h.jockey ~* 'blake shinn' then 'Blake Shinn'
+           when h.jockey ~* 'shinn' then 'Blake Shinn'
            when h.jockey ~* 'craig williams' then 'Craig Williams'
-           when h.jockey ~* 'jason holder' then 'Jason Holder'
-           when h.jockey ~* 'william pike' then 'William Pike'
+           when h.jockey ~* '^(jason|j\.?) ?holder$' then 'Jason Holder'
+           when h.jockey ~* '^(william|w\.?) ?pike$' then 'William Pike'
          end as jockey,
          res.finish_position as fp, res.sp, res.bsp,
          coalesce(rc.results_incomplete, false) as incomplete
@@ -56,14 +56,14 @@ with rides as (
          m.date, lower(coalesce(m.track, m.meeting_name)) as venue,
          case
            when h.jockey ~* 'zac lloyd' then 'Zac Lloyd'
-           when h.jockey ~* 'james mcdonald|^j\.? ?mcdonald' then 'James McDonald'
+           when h.jockey ~* '(james|^j\.?) ?mc ?donald' then 'James McDonald'
            when h.jockey ~* 'tim clark' then 'Tim Clark'
-           when h.jockey ~* 'nash rawiller' then 'Nash Rawiller'
+           when h.jockey ~* '^(nash|n\.?) ?rawiller$' then 'Nash Rawiller'
            when h.jockey ~* 'damian lane|damien lane' then 'Damian Lane'
-           when h.jockey ~* 'blake shinn' then 'Blake Shinn'
+           when h.jockey ~* 'shinn' then 'Blake Shinn'
            when h.jockey ~* 'craig williams' then 'Craig Williams'
-           when h.jockey ~* 'jason holder' then 'Jason Holder'
-           when h.jockey ~* 'william pike' then 'William Pike'
+           when h.jockey ~* '^(jason|j\.?) ?holder$' then 'Jason Holder'
+           when h.jockey ~* '^(william|w\.?) ?pike$' then 'William Pike'
          end as jockey,
          res.finish_position as fp, res.sp, res.bsp,
          coalesce(rc.results_incomplete, false) as incomplete
@@ -90,14 +90,14 @@ with rides as (
          m.date, coalesce(m.track, m.meeting_name) as venue, rc.race_number, h.horse_name, h.trainer,
          case
            when h.jockey ~* 'zac lloyd' then 'Zac Lloyd'
-           when h.jockey ~* 'james mcdonald|^j\.? ?mcdonald' then 'James McDonald'
+           when h.jockey ~* '(james|^j\.?) ?mc ?donald' then 'James McDonald'
            when h.jockey ~* 'tim clark' then 'Tim Clark'
-           when h.jockey ~* 'nash rawiller' then 'Nash Rawiller'
+           when h.jockey ~* '^(nash|n\.?) ?rawiller$' then 'Nash Rawiller'
            when h.jockey ~* 'damian lane|damien lane' then 'Damian Lane'
-           when h.jockey ~* 'blake shinn' then 'Blake Shinn'
+           when h.jockey ~* 'shinn' then 'Blake Shinn'
            when h.jockey ~* 'craig williams' then 'Craig Williams'
-           when h.jockey ~* 'jason holder' then 'Jason Holder'
-           when h.jockey ~* 'william pike' then 'William Pike'
+           when h.jockey ~* '^(jason|j\.?) ?holder$' then 'Jason Holder'
+           when h.jockey ~* '^(william|w\.?) ?pike$' then 'William Pike'
          end as jockey,
          res.finish_position as fp, res.sp, res.bsp
   from horses h join races rc on rc.id = h.race_id join meetings m on m.id = rc.meeting_id
