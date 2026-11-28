@@ -24,7 +24,8 @@ from sqlalchemy import text, bindparam, func, inspect as sa_inspect
 from sqlalchemy.orm import defer
 import uuid
 
-from models import db, User, Meeting, Race, Horse, Prediction, Result, ChatMessage, Component, StrikeRate, Bet
+from models import db, User, Meeting, Race, Horse, Prediction, Result, ChatMessage, Component, StrikeRate, Bet, Invite
+import invites
 from puntingform_service import PuntingFormService
 from scratchings import compute_is_scratched_final, extract_debug_scratch_fields, resolve_official_scratched_set
 from ladbrokes import match_race_uuid, match_race_info, fetch_race_odds, build_next_to_go_races, MELBOURNE_TZ, ODDS_CACHE_TTL
@@ -608,6 +609,18 @@ with app.app_context():
             print("✓ Added bet_tracker_starting_bankroll column to users table")
     except Exception as e:
         print(f"Bet Tracker migration check: {e}")
+
+    # Migration: accounts made from an invite link are view-only members
+    try:
+        from sqlalchemy import inspect, text
+        users_columns = [col['name'] for col in inspect(db.engine).get_columns('users')]
+        if 'member_only' not in users_columns:
+            with db.engine.connect() as conn:
+                conn.execute(text('ALTER TABLE users ADD COLUMN member_only BOOLEAN DEFAULT FALSE'))
+                conn.commit()
+            print("✓ Added member_only column to users table")
+    except Exception as e:
+        print(f"member_only migration check: {e}")
     
    # Migration: Add V2 API JSON columns to races table
     print("DEBUG: Starting V2 API migration check...")
@@ -2180,6 +2193,57 @@ def default_landing_endpoint(user):
     return "history"
 
 
+# Pages a member (an account made from an invite link) may open, and the
+# read-only data calls those pages make. Members can view, never change.
+MEMBER_PAGES = {
+    'history',            # Race Meetings
+    'view_meeting',
+    'ml_meetings',        # ML Meetings
+    'ml_view_meeting',
+    'afl_hub',            # AFL
+    'mma.mma_hub',        # UFC
+}
+MEMBER_DATA_CALLS = {
+    'get_ladbrokes_race_map',
+    'get_ladbrokes_odds',
+    'get_meeting_sectionals',
+}
+MEMBER_DATA_PREFIXES = ('/api/afl/', '/api/mma/')
+
+
+def is_member(user):
+    return bool(getattr(user, 'is_authenticated', False)
+                and getattr(user, 'member_only', False)
+                and not getattr(user, 'is_admin', False))
+
+
+def member_may_open(endpoint, path, method):
+    """True if a member may make this request."""
+    if endpoint in ('static', 'logout', 'login', 'signup', 'home'):
+        return True
+    if method not in ('GET', 'HEAD'):
+        return False
+    if endpoint in MEMBER_PAGES or endpoint in MEMBER_DATA_CALLS:
+        return True
+    return path.startswith(MEMBER_DATA_PREFIXES)
+
+
+@app.before_request
+def keep_members_to_their_pages():
+    if not is_member(current_user):
+        return None
+    if member_may_open(request.endpoint or '', request.path, request.method):
+        return None
+    if request.path.startswith('/api/') or request.method not in ('GET', 'HEAD'):
+        return jsonify({'success': False, 'error': 'Not available on your account'}), 403
+    return redirect(url_for('history'))
+
+
+@app.context_processor
+def inject_member_flag():
+    return {'member_restricted': is_member(current_user)}
+
+
 @app.context_processor
 def inject_default_landing():
     return {
@@ -2236,6 +2300,59 @@ def login():
     
     # This handles GET requests - notice it's NOT indented under the if POST block
     return render_template("login.html")
+
+
+@app.route("/signup/<token>", methods=["GET", "POST"])
+@limiter.limit("10 per minute; 50 per hour", methods=["POST"])
+def signup(token):
+    """Finish an invite: the person picks a username and password.
+
+    The admin sends the link from the admin panel (invites.py). The email
+    address comes from the invite and cannot be changed here.
+    """
+    if current_user.is_authenticated:
+        logout_user()
+        session.clear()
+
+    invite = invites.find_open_invite(token)
+    if not invite:
+        return render_template("signup.html", invite=None), 404
+
+    if request.method == "POST":
+        username = (request.form.get("username") or "").strip()
+        password = request.form.get("password") or ""
+        confirm = request.form.get("confirm_password") or ""
+        error = None
+        if not re.fullmatch(r"[A-Za-z0-9_.@-]{2,80}", username):
+            error = "Username must be 2-80 letters, numbers or . _ - @"
+        elif User.query.filter(func.lower(User.username) == username.lower()).first():
+            error = "That username is taken. Pick another."
+        elif len(password) < MIN_PASSWORD_LENGTH:
+            error = f"Password must be at least {MIN_PASSWORD_LENGTH} characters"
+        elif password != confirm:
+            error = "The two passwords do not match"
+        elif User.query.filter(func.lower(User.email) == invite.email.lower()).first():
+            error = "This email already has an account. Log in instead."
+        if error:
+            flash(error, "danger")
+            return render_template("signup.html", invite=invite, username=username)
+
+        user = User(username=username, email=invite.email, is_admin=False, member_only=True)
+        user.set_password(password)
+        user.last_login = datetime.utcnow()
+        db.session.add(user)
+        db.session.flush()
+        invite.used_at = datetime.utcnow()
+        invite.used_by_id = user.id
+        db.session.commit()
+        log_security_event('signup-from-invite', target=username, user_id=user.id)
+
+        session.clear()
+        login_user(user)
+        flash(f"Welcome, {username}! Your account is ready.", "success")
+        return redirect(url_for(default_landing_endpoint(user)))
+
+    return render_template("signup.html", invite=invite)
     
 
 def parse_notes_component_matches(notes):
@@ -6017,6 +6134,41 @@ def admin_panel():
                 log_security_event('admin-create-user', target=username, admin=is_admin)
                 flash(f"User '{username}' created successfully", "success")
         
+        elif action == "invite_user":
+            email = (request.form.get("email") or "").strip().lower()
+            if len(email) > 120 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+                flash("Enter a valid email address", "danger")
+            elif User.query.filter(func.lower(User.email) == email).first():
+                flash(f"'{email}' already has an account", "danger")
+            else:
+                # A fresh invite replaces any open one for the same address.
+                for old_invite in invites.open_invites():
+                    if old_invite.email == email:
+                        old_invite.revoked_at = datetime.utcnow()
+                db.session.commit()
+                invite, token = invites.create_invite(email, created_by_id=current_user.id)
+                link = url_for("signup", token=token, _external=True)
+                sent = invites.send_invite_email(email, link)
+                invite.email_sent = sent
+                db.session.commit()
+                log_security_event('admin-invite', target=email, emailed=sent)
+                if sent:
+                    flash(f"Sign-up link emailed to {email}", "success")
+                else:
+                    reason = ("Email is not set up yet" if not invites.email_configured()
+                              else "The email failed to send")
+                    flash(f"{reason}. Send {email} this link yourself: {link}", "warning")
+
+        elif action == "revoke_invite":
+            invite = db.session.get(Invite, request.form.get("invite_id", type=int) or 0)
+            if invite and not invite.used_at:
+                invite.revoked_at = datetime.utcnow()
+                db.session.commit()
+                log_security_event('admin-revoke-invite', target=invite.email)
+                flash(f"Invite for {invite.email} cancelled", "success")
+            else:
+                flash("Invite not found", "danger")
+
         elif action == "delete_user":
             user_id = request.form.get("user_id")
             user = User.query.get(user_id)
@@ -6192,6 +6344,7 @@ def admin_panel():
             'username': user.username,
             'email': user.email,
             'is_admin': user.is_admin,
+            'member_only': bool(getattr(user, 'member_only', False)),
             'is_active': user.is_active,
             'meeting_count': meeting_count,
             'last_login': user.last_login,
@@ -6224,7 +6377,10 @@ def admin_panel():
     
     stats['components'] = components_data
     # END NEW
-    
+
+    stats['invites'] = invites.open_invites()
+    stats['email_configured'] = invites.email_configured()
+
     return render_template("admin.html", stats=stats)
 
 

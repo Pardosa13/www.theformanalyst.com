@@ -812,9 +812,11 @@ body.modal-open .main-container {
                                     <i class="bi bi-search"></i> Pattern Finder
                                 </a></li>
                                 {% endif %}
+                                {% if not member_restricted %}
                                 <li><a class="dropdown-item {{ 'active' if request.endpoint == 'race_animation.race_animations_predictions' }}" href="{{ url_for('race_animation.race_animations_predictions') }}" title="Race Animations — animated replay driven by the composite prediction score">
                                     🏇 Race Animations
                                 </a></li>
+                                {% endif %}
                             </ul>
                         </li>
                         <li class="nav-item dropdown{{ ' has-active' if sports_active }}">
@@ -905,7 +907,7 @@ body.modal-open .main-container {
     </div>
 
 
-    {% set show_next_to_go = current_user.is_authenticated and not julz_restricted and request.endpoint not in ['login', 'admin_panel', 'data_analytics', 'ml_data_analytics', 'results', 'results_entry', 'import_from_api'] %}
+    {% set show_next_to_go = current_user.is_authenticated and not julz_restricted and not member_restricted and request.endpoint not in ['login', 'admin_panel', 'data_analytics', 'ml_data_analytics', 'results', 'results_entry', 'import_from_api'] %}
     {% if show_next_to_go %}
     <div id="next-to-go-ticker" class="next-to-go-ticker" role="region" aria-label="Next To Go racing ticker">
         <div class="ntg-label">NEXT TO GO</div>
@@ -969,7 +971,7 @@ body.modal-open .main-container {
     {% block extra_js %}{% endblock %}
 
     <!-- ═══ CHAT SYSTEM (100% unchanged - logic, endpoints, JS) ═══ -->
-    {% if current_user.is_authenticated and not julz_restricted %}
+    {% if current_user.is_authenticated and not julz_restricted and not member_restricted %}
     <!-- Chat Toggle Button -->
     <div id="chat-toggle" title="Ask about racing form">
         <svg width="30" height="30" viewBox="0 0 24 24" fill="white">
