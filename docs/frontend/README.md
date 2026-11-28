@@ -20,6 +20,7 @@ styled with Bootstrap 5 plus the site's own design tokens.
 |---|---|
 | `base.html` | Site shell: nav bar, design tokens, Next To Go ticker, chat widget. Every page extends it. |
 | `login.html` | Login |
+| `signup.html` | Finish an invite: pick username and password |
 | `404.html`, `500.html` | Error pages |
 
 **Racing**

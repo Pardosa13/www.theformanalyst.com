@@ -475,7 +475,9 @@
       <p><strong>No meetings uploaded yet.</strong></p>
       <p>Return to the dashboard to upload CSVs and run analyses.</p>
       <br>
+      {% if not member_restricted %}
       <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Go to Dashboard</a>
+      {% endif %}
     </div>
   {% endif %}
 

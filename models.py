@@ -18,6 +18,9 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     last_login = db.Column(db.DateTime)
     bet_tracker_starting_bankroll = db.Column(db.Float, default=0.0)  # Bet Tracker feature
+    # Signed up from an invite link: may only view the four member pages
+    # (MEMBER_PAGES in app.py) and may not change anything.
+    member_only = db.Column(db.Boolean, default=False)
     
     # Relationships
     meetings = db.relationship('Meeting', backref='user', lazy=True, cascade='all, delete-orphan')
@@ -42,6 +45,27 @@ class User(UserMixin, db.Model):
 
     def __repr__(self):
         return f'<User {self.username}>'
+
+
+class Invite(db.Model):
+    """A sign-up link sent to one email address.
+
+    Only a hash of the link's secret is stored, so a copy of the database
+    cannot be used to sign up. Each link works once and runs out after a few
+    days (invites.py).
+    """
+    __tablename__ = 'invites'
+
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(120), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used_at = db.Column(db.DateTime)
+    used_by_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'))
+    revoked_at = db.Column(db.DateTime)
+    email_sent = db.Column(db.Boolean, default=False)
 
 
 class Meeting(db.Model):

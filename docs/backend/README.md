@@ -11,6 +11,7 @@ repository root because Railway starts the app from there (`gunicorn app:app`).
 | `app.py` | The Flask app: login, racing pages, analytics APIs, Best Bets, chat |
 | `models.py` | Database tables (users, meetings, races, horses, predictions, results, bets) |
 | `security.py` | HTTPS redirect, security headers, real visitor IP behind Railway, upload size caps, rate-limit keys, `SECURITY|` log lines |
+| `invites.py` | Sign-up links: admin enters an email, the person picks a username and password. Emails through Resend when `RESEND_API_KEY` and `INVITE_FROM_EMAIL` are set. Accounts made this way are view-only members (`MEMBER_PAGES` in `app.py`) |
 | `analyzer.js` | The scoring algorithm, run by `app.py` through Node |
 | `notes_parsing.py` | Turns analyzer notes into scoring components |
 | `scoring_versions.py` | Keeps scores comparable across formula versions |
