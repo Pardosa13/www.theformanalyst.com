@@ -412,6 +412,32 @@ if app.config['SQLALCHEMY_DATABASE_URI'].startswith('postgres://'):
 TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN')
 TELEGRAM_CHANNEL = os.environ.get('TELEGRAM_CHANNEL', '-1003602052698')
 
+
+def notify_admin_of_login(username, kind='logged in'):
+    """Private Telegram message to the admin when a member logs in or signs up.
+
+    Uses the same bot and chat as the daily_run alerts (TELEGRAM_ADMIN_CHAT_ID).
+    Sent on a background thread so a slow Telegram never slows the login.
+    Does nothing when the token or chat id is missing (tests, local runs).
+    """
+    token = os.environ.get('TELEGRAM_BOT_TOKEN')
+    chat_id = os.environ.get('TELEGRAM_ADMIN_CHAT_ID')
+    if not token or token.startswith('${{') or not chat_id:
+        return
+    when = datetime.now(MELBOURNE_TZ).strftime('%a %d %b %I:%M %p')
+    text_msg = f'Form Analyst: {username} {kind} ({when})'
+
+    def _send():
+        try:
+            requests.post(f'https://api.telegram.org/bot{token}/sendMessage',
+                          json={'chat_id': chat_id, 'text': text_msg}, timeout=10)
+        except Exception as exc:
+            # The exception text can contain the URL, and the URL holds the token.
+            logger.warning('Login alert to Telegram failed: %s', type(exc).__name__)
+
+    import threading
+    threading.Thread(target=_send, daemon=True).start()
+
 # Twitter API Configuration
 TWITTER_API_KEY = os.environ.get('TWITTER_API_KEY')
 TWITTER_API_SECRET = os.environ.get('TWITTER_API_SECRET')
@@ -2300,6 +2326,8 @@ def login():
         session.clear()
         login_user(user, remember=remember)
         logger.info("SECURITY|login-ok|ip=%s|user_id=%s", client_ip(), user.id)
+        if not user.is_admin:
+            notify_admin_of_login(user.username)
         flash(f"Welcome back, {username}!", "success")
         return redirect(url_for(default_landing_endpoint(user)))
     
@@ -2351,6 +2379,7 @@ def signup(token):
         invite.used_by_id = user.id
         db.session.commit()
         log_security_event('signup-from-invite', target=username, user_id=user.id)
+        notify_admin_of_login(username, 'signed up (new account)')
 
         session.clear()
         login_user(user)
