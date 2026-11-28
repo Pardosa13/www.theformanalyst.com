@@ -210,4 +210,6 @@ def test_member_rules():
     assert appmod.member_may_open('x', '/api/afl/fixtures', 'GET')
     assert not appmod.member_may_open('x', '/api/afl/refresh', 'POST')
     assert not appmod.member_may_open('best_bets', '/best-bets', 'GET')
-    assert not appmod.member_may_open('chat', '/api/chat', 'GET')
+    assert appmod.member_may_open('chat', '/api/chat', 'POST')
+    assert appmod.member_may_open('api_ladbrokes_next_to_go', '/api/ladbrokes/next-to-go', 'GET')
+    assert not appmod.member_may_open('api_best_bets', '/api/best-bets', 'GET')
