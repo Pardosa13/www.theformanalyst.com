@@ -2207,8 +2207,10 @@ MEMBER_DATA_CALLS = {
     'get_ladbrokes_race_map',
     'get_ladbrokes_odds',
     'get_meeting_sectionals',
+    'api_ladbrokes_next_to_go',   # Next To Go banner
 }
 MEMBER_DATA_PREFIXES = ('/api/afl/', '/api/mma/')
+MEMBER_CHAT_CALLS = {'chat', 'get_chat_history', 'new_chat_session'}
 
 
 def is_member(user):
@@ -2220,6 +2222,9 @@ def is_member(user):
 def member_may_open(endpoint, path, method):
     """True if a member may make this request."""
     if endpoint in ('static', 'logout', 'login', 'signup', 'home'):
+        return True
+    # The chat assistant. It keeps its own admin-only limits (chat_assistant.py).
+    if endpoint in MEMBER_CHAT_CALLS:
         return True
     if method not in ('GET', 'HEAD'):
         return False
