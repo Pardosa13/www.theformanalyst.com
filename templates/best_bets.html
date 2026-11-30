@@ -586,10 +586,10 @@
 
 <!-- Page header -->
 <div class="bets-header">
-  <h2>🎯 Best Bets &mdash; Favourites The ML Also Picks</h2>
-  <p>A short-list to <strong>check against the replays</strong>, not sure things. Each pick is the <strong>favourite</strong> and the <strong>ML model's top pick</strong>. The first rule wants at most one other rating to agree. The second, a trial from 21 Nov 2026, wants a <strong>$2&ndash;$3</strong> favourite that <strong>PFAI</strong> also has on top and the analyzer does not. Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
-     They win and place often, at short prices. In testing they sat close to break even at <strong>Betfair prices</strong> and lost at the starting price, so the price you take matters.
-     The old place rules were taken off this page on 15 Nov 2026; their record is on the ML Data page.</p>
+  <h2>🎯 Best Bets &mdash; What The ML Picks</h2>
+  <p>A short-list to <strong>check against the replays</strong>, not sure things. The first two rules pick the <strong>favourite</strong> when it is also the <strong>ML model's top pick</strong>. The first rule wants at most one other rating to agree. The second, a trial from 21 Nov 2026, wants a <strong>$2&ndash;$3</strong> favourite that <strong>PFAI</strong> also has on top and the analyzer does not. The third, a trial from 30 Nov 2026, is the opposite: the <strong>ML's top pick when it is not the favourite</strong>. Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
+     The favourite rules win and place often, at short prices. In testing they sat close to break even at <strong>Betfair prices</strong> and lost at the starting price, so the price you take matters.
+     The old place rules were taken off this page on 15 Nov 2026.</p>
 </div>
 
 <!-- Stat tiles -->
@@ -604,7 +604,7 @@
 <div class="filter-card" style="margin-bottom:24px">
   <h5 style="margin:0 0 6px;font-weight:700">📒 The Rules &amp; How They Tested</h5>
   <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px">
-    &ldquo;Tested&rdquo; is every runner that fit the rule in past races (February to November 2026 for the first rule, July to November for the $2&ndash;$3 trial), paid at Betfair prices after 8% commission. Both rules were picked after seeing the results, which flatters them; the $2&ndash;$3 trial most of all.
+    &ldquo;Tested&rdquo; is every runner that fit the rule in past races (February to November 2026 for the first rule, July to November for the $2&ndash;$3 trial), paid at Betfair prices after 8% commission. The &ldquo;not the favourite&rdquo; trial is tested on 17&ndash;29 Nov 2026 only, at the starting price. Every rule was picked after seeing the results, which flatters it.
     &ldquo;Live&rdquo; counts only picks shown on this page before the jump, from 15 Nov 2026, as win bets &mdash; that is the real test.
     The favourite comes from live Ladbrokes odds, so a pick can come and go as the market moves.
     Ratings are the analyzer, PFAI, the time rating and the class rating.
@@ -803,7 +803,7 @@
 {% if total_bets == 0 %}
 <div class="no-bets-alert">
   <h4>No Picks</h4>
-  <p>No favourite in meetings uploaded in the last {{ hours_back }} hours fits a rule right now.</p>
+  <p>No horse in meetings uploaded in the last {{ hours_back }} hours fits a rule right now.</p>
   <p style="margin-bottom:4px;">Check:</p>
   <ul>
     <li>The meeting has been uploaded and run through the analyzer and the ML</li>

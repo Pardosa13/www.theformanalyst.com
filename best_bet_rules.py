@@ -1,4 +1,4 @@
-"""Best Bets rules: a favourite the ML model also picks.
+"""Best Bets rules: a favourite the ML model also picks, and (trial) the ML pick that is not the favourite.
 
 From 21 Nov 2026 a second, narrower rule runs as a trial: the favourite at
 $2-$3 that the ML and PFAI both have on top, where the analyzer does not.
@@ -58,6 +58,13 @@ RULES = (
          'Added 21 Nov 2026 as a trial. 130 bets Jul-Nov 2026: 61 won, +12.9% at the starting price, '
          '+21.2% at Betfair (87 bets with a Betfair price). Lost in Aug and Sep. Picked as the best of '
          'about 960 mixes and only works at $2-$3, so it is flattered and may be luck.'),
+    Rule('agree_ml_not_fav',
+         'ML top pick that is NOT the favourite',
+         'ML against the favourite', 'win', 71, 29.6, None, 20.8, None,
+         'Added 30 Nov 2026 as a trial. Under the champion promoted 17 Nov 2026: 71 bets, 21 won, '
+         '+20.8% at the starting price (no Betfair prices loaded yet, so the return shown is at SP). '
+         'All the profit came from $4-$7 (32 bets, +$242); under $4 lost. The champion before it '
+         'lost 22% on these picks. Too few bets to trust yet.'),
 )
 RULES_BY_KEY = {rule.key: rule for rule in RULES}
 ROUTE_KEYS = tuple(rule.key for rule in RULES)
@@ -177,6 +184,13 @@ def rules_for(signals, is_favourite, price, starters, has_ratings=True):
     if signals['ml'] and signals['pf'] and not signals['a'] and _in_band(price, 2.0, 3.0):
         keys.append('agree_fav_ml_pf_2to3')
     return [RULES_BY_KEY[key] for key in keys]
+
+
+def not_favourite_rules_for(signals, is_favourite):
+    """Rules for a runner that is NOT the favourite: the ML's top pick, when the market has another horse first."""
+    if not signals or is_favourite or not signals['ml']:
+        return []
+    return [RULES_BY_KEY['agree_ml_not_fav']]
 
 
 def _in_band(price, low, high):

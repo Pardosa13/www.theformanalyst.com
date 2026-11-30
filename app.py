@@ -12222,7 +12222,7 @@ def _recent_best_bet_meetings(hours_back):
 @app.route("/best-bets")
 @login_required
 def best_bets():
-    """Best Bets: favourites the ML model also picks (best_bet_rules.RULES).
+    """Best Bets: the ML model's picks, with and against the favourite (best_bet_rules.RULES).
 
     The rules need the live Ladbrokes market, so a pick is made and recorded
     only while the race is still to run. Once a race has started, the picks
@@ -12312,10 +12312,19 @@ def best_bets():
         market = evaluate_ladbrokes_best_bet_signals(race, meeting, odds, race_info)
         signals, has_ratings = best_bet_rules.race_signals(race)
         runners = len(signals)
+        has_favourite = any(v.get('is_ladbrokes_favourite') for v in market.values())
         for horse in race.horses:
             sig = signals.get(horse.id)
             lb = market.get(horse.id, {})
-            if not sig or not lb.get('is_ladbrokes_favourite'):
+            if not sig:
+                continue
+            if not lb.get('is_ladbrokes_favourite'):
+                # The ML's top pick when the market has another horse first (trial rule).
+                if has_favourite and lb.get('ladbrokes_fixed_win_price'):
+                    rules = best_bet_rules.not_favourite_rules_for(sig, False)
+                    if rules:
+                        merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})
+                        best_bets.append(_row(meeting, race, horse, rules, sig, runners, False, lb))
                 continue
             rules = best_bet_rules.rules_for(sig, True, lb.get('ladbrokes_fixed_win_price'), runners, has_ratings)
             if rules:

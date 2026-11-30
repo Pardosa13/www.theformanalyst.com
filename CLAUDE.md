@@ -105,7 +105,7 @@ These exist because each one was broken before. Keep them intact.
 ### Best Bets
 
 `best_bet_rules.py` holds the current rules (a favourite the ML also picks,
-plus one LAY rule). They need live Ladbrokes prices, so picks are made and
+a trial for the ML pick that is not the favourite, plus one LAY rule). They need live Ladbrokes prices, so picks are made and
 recorded when the Best Bets page is opened before the jump. Route keys are
 stored in `Prediction.best_bet_routes` and counted by prefix in
 `betfair_check.py` (`place*`, `lay*`, everything else is a win bet), so a new
