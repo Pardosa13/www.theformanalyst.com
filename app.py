@@ -6908,33 +6908,12 @@ def ml_data_analytics():
         db.session.rollback()
         logger.info("No feature ablation report to show yet: %s", e)
 
-    place_rules_record = None
-    place_rules_saved_at = None
-    try:
-        place_rules_record, place_rules_saved_at = place_bet.record_for_page(
-            db.session, date_from=date_from or None, date_to=date_to or None)
-    except Exception as e:
-        db.session.rollback()
-        logger.warning("Error calculating place rules record: %s", e, exc_info=True)
-
-    betfair_reality = None
-    try:
-        import betfair_check
-        betfair_reality = _ml_data_cached('betfair_reality', filter_key, lambda: betfair_check.pick_type_results(
-            db.session, date_from=date_from, date_to=date_to))
-    except Exception as e:
-        db.session.rollback()
-        logger.warning("Error calculating Betfair reality check: %s", e, exc_info=True)
-
     import data_checks
     data_check_failures = data_checks.latest_failures(db.session)
     logger.info("ML_DATA_TIMING section=page_total seconds=%.2f", _time.time() - page_started)
 
     return render_template("ml_data.html",
-        place_rules_age_min=place_bet.age_minutes(place_rules_saved_at),
         data_check_failures=data_check_failures,
-        betfair_reality=betfair_reality,
-        place_rules_record=place_rules_record,
         ablation_report=ablation_report,
         champion_scores_comparable=champion_scores_comparable(
             active_model_metadata, latest_challenger),
