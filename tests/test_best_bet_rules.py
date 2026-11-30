@@ -61,8 +61,9 @@ def test_ml_favourite_with_few_other_ratings():
 
 def test_rules_taken_off_the_page_no_longer_pick():
     """15 Nov 2026: ML + PFAI + favourite, 3+ ratings in 8-11 runners and 3+
-    ratings under $2 were removed. 21 Nov 2026: the $2-$3 ML + PFAI trial was added."""
-    assert _keys(bbr.RULES) == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3']
+    ratings under $2 were removed. 21 Nov 2026: the $2-$3 ML + PFAI trial was added.
+    30 Nov 2026: the ML-pick-not-the-favourite trial was added."""
+    assert _keys(bbr.RULES) == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav']
     # $3.00 is outside the trial's $2-$3 band, so only the quiet rule fits.
     assert _keys(bbr.rules_for(_sig(ml=True, pf=True), True, 3.0, 12)) == ['agree_ml_fav_quiet']
     assert _keys(bbr.rules_for(_sig(ml=True, pf=True, t=True), True, 3.0, 12)) == []
@@ -207,8 +208,10 @@ def test_chart_runs_a_line_per_rule_with_one_point_per_bet():
           (1,1,3.0,3.4),(2,5,3.0,3.0),(3,5,2.5,null),(4,1,2.0,null),(5,1,9.0,9.0);
     """)
     out = bbr.chart(s)
-    quiet, trial, lay = out['series']
-    assert [x['key'] for x in out['series']] == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'lay_fav_ml_other_3of4']
+    quiet, trial, not_fav, lay = out['series']
+    assert [x['key'] for x in out['series']] == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav',
+                                                 'lay_fav_ml_other_3of4']
+    assert not_fav['bets'] == 0
     # Quiet rule: +$20 (won at $3), then -$10. The pick listed after the jump is left out.
     assert (quiet['kind'], quiet['bets'], quiet['won'], quiet['profit']) == ('pick', 2, 1, 10.0)
     assert [h['cumulative'] for h in quiet['history']] == [20.0, 10.0]
@@ -227,3 +230,16 @@ def test_chart_runs_a_line_per_rule_with_one_point_per_bet():
     assert lay['estimated'] == 1 and quiet['estimated'] == 0
     s.c.execute("delete from predictions")
     assert all(x['bets'] == 0 and x['history'] == [] for x in bbr.chart(s)['series'])
+
+
+def test_ml_pick_that_is_not_the_favourite():
+    # Trial from 30 Nov 2026: the ML's top pick when the market has another horse first.
+    assert _keys(bbr.not_favourite_rules_for(_sig(ml=True), False)) == ['agree_ml_not_fav']
+    # The favourite never fits it; that is the favourite rules' job.
+    assert bbr.not_favourite_rules_for(_sig(ml=True), True) == []
+    # A runner the ML does not have on top never fits it.
+    assert bbr.not_favourite_rules_for(_sig(a=True, ml_other=True), False) == []
+    assert bbr.not_favourite_rules_for(None, False) == []
+    # It is a win bet to back, never a lay.
+    rule = bbr.RULES_BY_KEY['agree_ml_not_fav']
+    assert rule.bet == 'win' and bbr.bet_type([rule]) == 'win'
