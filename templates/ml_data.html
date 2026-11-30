@@ -487,7 +487,8 @@
   </div>
 </div>
 
-<!-- ML Overview tiles -->
+<!-- ML Overview tiles: the current champion's races only. -->
+{% if champion_since %}<p class="text-muted" style="font-size:13px;margin:0 0 8px">These results, the cumulative P&amp;L and the monthly table count only races the current champion scored, from {{ champion_since.strftime('%d %b %Y') }}. Every other section below uses all ML races.</p>{% endif %}
 {% if ml_performance_stats %}
 <div class="overview-grid">
   <div class="overview-tile">
@@ -543,65 +544,6 @@
 </div>
 {% endif %}
 
-<!-- Place rules (place_bet.py): the only Best Bets. Settled on the place at Betfair place SP. -->
-{% if not place_rules_record %}<p class="text-muted" style="font-size:13px">The place rules record is being worked out in the background. Refresh in a few minutes.</p>{% elif place_rules_age_min is not none %}<p class="text-muted" style="font-size:12px;margin:0 0 8px">Record updated {{ place_rules_age_min }} min ago (refreshes after each results check).</p>{% endif %}
-{% if place_rules_record %}
-<div class="section-card">
-  <div class="section-card-header" data-bs-toggle="collapse" data-bs-target="#mlPlaceRules" aria-expanded="true">
-    <h5>🥉 Place Rules: Every Best Bet ($10 Place, Betfair Place SP)</h5><i class="bi bi-chevron-down"></i>
-  </div>
-  <div id="mlPlaceRules" class="collapse show">
-    <div class="card-body">
-      <p class="text-muted mb-2">The six place rules from the 28 Oct 2026 audit: every condition and pair tested Feb&ndash;Sep 2026 against made-up worlds with no edge (24 place patterns passed, luck alone gave 1&ndash;5).
-        &ldquo;History&rdquo; is every settled runner that fits a rule. &ldquo;Live&rdquo; counts only picks shown on Best Bets before the jump, from 28 Oct 2026 &mdash; that is the real test.
-        Placed = top 3 with 8+ runners, top 2 with 5&ndash;7. ${{ "%.0f"|format(place_rules_record.stake) }} bets after {{ "%.0f"|format(place_rules_record.commission_pct) }}% commission.
-        Betfair place prices arrive monthly{% if place_rules_record.place_bsp_through %} (loaded up to {{ place_rules_record.place_bsp_through }}){% endif %}, so newer bets show a place % before they show a profit.</p>
-      <div class="table-responsive">
-        <table class="table table-striped">
-          <thead><tr><th>Rule</th><th>Feb&ndash;Sep test</th><th></th><th>Bets</th><th>Placed</th><th>Place %</th><th>Priced</th><th>Profit</th><th>ROI</th></tr></thead>
-          <tbody>
-          {% for r in place_rules_record.rules %}
-            {% for row in [r.history, r.live] %}
-            <tr>
-              {% if loop.first %}<td rowspan="2"><strong>{{ r.name }}</strong>{% if r.retired %}<div class="text-muted" style="font-size:11px;font-weight:400" title="{{ r.retired }}">Retired, no longer picks: {{ r.retired|replace('Retired ', '', 1) }}</div>{% endif %}</td><td rowspan="2" class="text-muted" style="font-size:12px">{{ r.audit }}</td>{% endif %}
-              <td style="font-size:12px">{{ 'History' if loop.first else 'Live' }}</td>
-              <td>{{ row.bets }}</td><td>{{ row.placed }}</td><td>{% if row.bets %}{{ "%.1f"|format(row.place_rate) }}%{% else %}&ndash;{% endif %}</td>
-              <td>{{ row.priced_bets }}</td>
-              <td class="{% if row.priced_bets and row.profit >= 0 %}profit{% elif row.priced_bets %}loss{% endif %}">{% if row.priced_bets %}{{ "%+.2f"|format(row.profit) }}{% else %}&ndash;{% endif %}</td>
-              <td class="{% if row.roi is not none and row.roi >= 0 %}profit{% elif row.roi is not none %}loss{% endif %}">{% if row.roi is not none %}{{ "%+.1f"|format(row.roi) }}%{% if row.estimate %}<span title="Includes Ladbrokes place prices until Betfair prices arrive">*</span>{% endif %}{% else %}&ndash;{% endif %}</td>
-            </tr>
-            {% endfor %}
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% set charted = place_rules_record.rules|selectattr('chart.history')|list %}
-      {% if charted %}
-      <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
-        <div>
-          <h5 style="margin:0;color:var(--ml-accent)">Cumulative P&amp;L by Place Rule</h5>
-          <p class="text-muted" style="font-size:12px;margin:0" id="placePnlSubtitle">$10 place bets</p>
-        </div>
-        <div style="text-align:right">
-          <span id="placePnlTotal" style="font-size:1.6rem;font-weight:800;font-family:'DM Mono',monospace"></span>
-          <div id="placePnlBets" style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em"></div>
-        </div>
-      </div>
-      <div id="placePnlButtons" class="d-flex flex-wrap gap-2 mb-3"></div>
-      <canvas id="placeRulesPnlChart" height="140"></canvas>
-      <script type="application/json" id="placeRulesHistory">{{ place_rules_record.rules|map(attribute='chart')|list|tojson }}</script>
-      <p class="text-muted mt-2" style="font-size:12px">Live bets only: picks shown on Best Bets before the jump, from 28 Oct 2026. A loss is &minus;$10 straight away. A place uses the Betfair place price; until that arrives, the Ladbrokes place price stands in (marked estimate in the tooltip). Tap a rule to turn it on or off. Tap All to show every rule together.
-        {% set waiting = place_rules_record.rules|map(attribute='chart.waiting')|sum %}{% if waiting %}<strong>{{ waiting }} placed bet{{ 's' if waiting != 1 }} not charted yet</strong>: no Betfair or Ladbrokes place price.{% endif %}</p>
-      {% else %}
-      <h5 class="mt-4 mb-1" style="color:var(--ml-accent)">Cumulative P&amp;L by Place Rule</h5>
-      <p class="text-muted" style="font-size:13px">No live bets settled yet. The chart starts with the first Best Bet from 28 Oct 2026 once its race is resulted.</p>
-      {% endif %}
-    </div>
-  </div>
-</div>
-{% endif %}
-
-<!-- Data audit, 24 Oct 2026: every pick type settled at bookie SP and at Betfair SP. -->
 {% if active_model_metadata and active_model_metadata.pf_lookup_current is false %}
 <div class="alert alert-warning" role="alert" style="margin-bottom:16px">
   <strong>The live model was trained on mismatched PuntingForm ratings.</strong>
@@ -609,38 +551,6 @@
   This model is served blanks for those inputs. The next nightly retrain learns them correctly.
 </div>
 {% endif %}
-{% if betfair_reality %}
-<div class="section-card">
-  <div class="section-card-header" data-bs-toggle="collapse" data-bs-target="#mlBetfairReality" aria-expanded="true">
-    <h5>⚖️ Reality Check: Bookie SP vs Betfair SP</h5><i class="bi bi-chevron-down"></i>
-  </div>
-  <div id="mlBetfairReality" class="collapse show">
-    <div class="card-body">
-      <p class="text-muted mb-3">Flat 1-unit win bets. Bookie SP carries a 20&ndash;30% margin; Betfair SP is the fairest price we hold (after {{ "%.0f"|format(betfair_reality.commission_pct) }}% commission on winnings). A pick is only worth backing if it beats <strong>Every runner</strong> and the <strong>Market favourite</strong> at Betfair SP. Only picks known before the jump count. Betfair prices are loaded up to {{ betfair_reality.bsp_through or 'n/a' }}{% if filters.date_from or filters.date_to %}; date filter applied{% endif %}.</p>
-      <div class="table-responsive">
-        <table class="table table-striped">
-          <thead><tr><th>Pick type</th><th>Bets</th><th>Wins</th><th>Strike rate</th><th>ROI at bookie SP</th><th>Bets with Betfair SP</th><th>ROI at Betfair SP</th></tr></thead>
-          <tbody>
-          {% for row in betfair_reality.rows %}
-            <tr{% if row.key in ('all', 'favourite') %} style="font-weight:600"{% endif %}>
-              <td title="{{ row.note }}">{{ row.label }}</td>
-              <td>{{ "{:,}".format(row.bets) }}</td>
-              <td>{{ "{:,}".format(row.wins) }}</td>
-              <td>{% if row.strike_rate is not none %}{{ "%.1f"|format(row.strike_rate) }}%{% else %}&ndash;{% endif %}</td>
-              <td class="{% if row.roi_sp is not none and row.roi_sp >= 0 %}profit{% else %}loss{% endif %}">{% if row.roi_sp is not none %}{{ "%+.1f"|format(row.roi_sp) }}%{% else %}&ndash;{% endif %}</td>
-              <td>{{ "{:,}".format(row.bsp_bets) }}</td>
-              <td class="{% if row.roi_bsp is not none and row.roi_bsp >= 0 %}profit{% else %}loss{% endif %}">{% if row.roi_bsp is not none %}{{ "%+.1f"|format(row.roi_bsp) }}%{% else %}&ndash;{% endif %}</td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      <p class="text-muted mb-0" style="font-size:12px">Audit finding (Feb&ndash;Sep 2026): no pick type beat the market at Betfair SP, and value-edge bets lost more as the claimed edge grew. Value edge, Kelly stakes and the Maiden route were removed from the site for this reason.</p>
-    </div>
-  </div>
-</div>
-{% endif %}
-
 <!-- Nightly feature ablation: which groups of inputs help the model. -->
 {% if ablation_report %}
 {% set verdict_words = {
@@ -721,7 +631,7 @@
 
 <div class="section-card">
   <div class="section-card-header" data-bs-toggle="collapse" data-bs-target="#mlPnlOverTime" aria-expanded="false">
-    <h5>📈 ML Cumulative P&L Over Time</h5><i class="bi bi-chevron-down"></i>
+    <h5>📈 ML Cumulative P&L: Current Champion</h5><i class="bi bi-chevron-down"></i>
   </div>
   <div id="mlPnlOverTime" class="collapse">
     <div class="card-body text-center"><p class="text-muted">Click to expand and load ML P&L chart...</p></div>
@@ -730,7 +640,7 @@
 
 <div class="section-card">
   <div class="section-card-header" data-bs-toggle="collapse" data-bs-target="#mlMonthlyPerformance" aria-expanded="false">
-    <h5>🗓️ ML Monthly Performance (Model Drift)</h5><i class="bi bi-chevron-down"></i>
+    <h5>🗓️ ML Monthly Performance: Current Champion</h5><i class="bi bi-chevron-down"></i>
   </div>
   <div id="mlMonthlyPerformance" class="collapse">
     <div class="card-body text-center"><p class="text-muted">Click to expand and load ML monthly breakdown...</p></div>
@@ -904,125 +814,6 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
 <script src="{{ url_for('static', filename='js/data-shared.js') }}?v=20261115c"></script>
 <script>
-// Cumulative P&L chart, one line per place rule. Each button turns its rule
-// on or off; "All" turns every rule on together.
-function renderSignalPnl(prefix, dataId, canvasId, opts) {
-    opts = Object.assign({ betWord: 'place', wonWord: 'PLACED', startAll: true }, opts || {});
-    const dataEl = document.getElementById(dataId);
-    const canvas = document.getElementById(canvasId);
-    if (!dataEl || !canvas || typeof Chart === 'undefined') return;
-    const signals = JSON.parse(dataEl.textContent).filter(s => s && s.history && s.history.length);
-    if (!signals.length) return;
-    const colours = ['#facc15', '#00e5b0', '#60a5fa', '#c084fc', '#fb923c', '#f472b6', '#a3e635'];
-    const buttonsEl = document.getElementById(prefix + 'Buttons');
-    const totalEl = document.getElementById(prefix + 'Total');
-    const betsEl = document.getElementById(prefix + 'Bets');
-    const subtitleEl = document.getElementById(prefix + 'Subtitle');
-    const on = new Set(opts.startAll ? signals.map((_, i) => i) : [0]);
-    let chart = null;
-
-    const money = v => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(2)}`;
-    const finalOf = s => s.history[s.history.length - 1].cumulative;
-
-    function datasetFor(i, single) {
-        const s = signals[i];
-        const final = finalOf(s);
-        const colour = single ? (final >= 0 ? '#00e5b0' : '#f87171') : colours[i % colours.length];
-        return {
-            label: s.label,
-            data: s.history.map((h, n) => ({ x: n + 1, y: h.cumulative })),
-            borderColor: colour,
-            backgroundColor: single ? (final >= 0 ? 'rgba(0,229,176,0.10)' : 'rgba(248,113,113,0.10)') : colour,
-            borderWidth: 2,
-            fill: single,
-            tension: 0.3,
-            pointRadius: s.history.length > 60 ? 0 : 3,
-            pointHoverRadius: 5,
-        };
-    }
-
-    function draw() {
-        const shownIdx = signals.map((_, i) => i).filter(i => on.has(i));
-        const shown = shownIdx.map(i => signals[i]);
-        const single = shown.length === 1;
-        const total = shown.reduce((sum, s) => sum + finalOf(s), 0);
-        const bets = shown.reduce((sum, s) => sum + s.history.length, 0);
-        if (shown.length) {
-            totalEl.textContent = money(total);
-            totalEl.style.color = total >= 0 ? '#00e5b0' : '#f87171';
-        } else {
-            totalEl.textContent = '';
-        }
-        betsEl.textContent = single ? `${bets} bets` : `${bets} bets · ${shown.length} rules`;
-        subtitleEl.textContent = !shown.length ? 'No rules on. Tap a rule to show it.'
-            : single ? `$10 ${opts.betWord} bets on this rule`
-            : shown.length === signals.length ? 'All rules on. Total adds every rule together.'
-            : `${shown.length} rules on. Total adds them together.`;
-        buttonsEl.querySelectorAll('button').forEach(b => {
-            const active = b.dataset.index === 'all' ? shown.length === signals.length : on.has(Number(b.dataset.index));
-            b.className = 'rule-toggle' + (active ? ' on' : '');
-            b.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-
-        if (chart) chart.destroy();
-        chart = new Chart(canvas, {
-            type: 'line',
-            data: { datasets: shownIdx.map(i => datasetFor(i, single)) },
-            options: {
-                responsive: true,
-                interaction: { mode: 'nearest', intersect: false },
-                scales: {
-                    x: {
-                        type: 'linear',
-                        title: { display: true, text: 'Bet number', color: '#9090a8' },
-                        ticks: { color: '#9090a8', font: { size: 10 }, precision: 0 },
-                        grid: { display: false }
-                    },
-                    y: {
-                        ticks: { color: '#9090a8', font: { size: 11 }, callback: v => '$' + v.toFixed(0) },
-                        grid: { color: ctx => ctx.tick.value === 0 ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.05)' }
-                    }
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        callbacks: {
-                            label: ctx => ` ${ctx.dataset.label}: ${money(ctx.parsed.y)}`,
-                            afterLabel: ctx => {
-                                const h = shown[ctx.datasetIndex].history[ctx.dataIndex];
-                                return ` ${h.date} | R${h.race} ${h.meeting}${h.horse ? ' | ' + h.horse : ''} | ${h.won ? opts.wonWord : 'Lost'} ${money(h.profit)}${h.estimate ? ' (Ladbrokes price, estimate)' : ''}`;
-                            }
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    const addButton = (label, index) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.dataset.index = String(index);
-        if (index !== 'all') {
-            const dot = document.createElement('span');
-            dot.className = 'rule-dot';
-            dot.style.cssText = `display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${colours[index % colours.length]}`;
-            b.appendChild(dot);
-        }
-        b.appendChild(document.createTextNode(label));
-        b.addEventListener('click', () => {
-            if (index === 'all') signals.forEach((_, i) => on.add(i));
-            else if (on.has(index)) on.delete(index);
-            else on.add(index);
-            draw();
-        });
-        buttonsEl.appendChild(b);
-    };
-    signals.forEach((s, i) => addButton(s.label, i));
-    if (signals.length > 1) addButton('All', 'all');
-    draw();
-}
-renderSignalPnl('placePnl', 'placeRulesHistory', 'placeRulesPnlChart', { betWord: 'place', wonWord: 'PLACED', startAll: true });
 
 const loadedSections = new Set();
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'}[char]));
@@ -1108,7 +899,7 @@ function loadMlStatePerformance() {
 function loadMlPnlOverTime() {
     const container = document.getElementById('mlPnlOverTime');
     container.innerHTML = '<div class="card-body text-center"><div class="spinner-border" role="status"></div><p class="mt-2">Loading ML P&L data...</p></div>';
-    fetch(`/api/data/pnl-over-time?${filterParams}`)
+    fetch(`/api/data/pnl-over-time?${filterParams}&since_champion=1`)
         .then(r => r.json())
         .then(data => { renderMlPnlOverTime(data); loadedSections.add('ml-pnl-over-time'); })
         .catch(err => { container.innerHTML = '<div class="card-body text-danger">Error loading ML P&L. Please try again.</div>'; console.error(err); });
@@ -1117,7 +908,7 @@ function loadMlPnlOverTime() {
 function loadMlMonthlyPerformance() {
     const container = document.getElementById('mlMonthlyPerformance');
     container.innerHTML = '<div class="card-body text-center"><div class="spinner-border" role="status"></div><p class="mt-2">Loading ML monthly data...</p></div>';
-    fetch(`/api/data/monthly-performance?${filterParams}`)
+    fetch(`/api/data/monthly-performance?${filterParams}&since_champion=1`)
         .then(r => r.json())
         .then(data => { renderMlMonthlyPerformance(data); loadedSections.add('ml-monthly-performance'); })
         .catch(err => { container.innerHTML = '<div class="card-body text-danger">Error loading ML monthly data. Please try again.</div>'; console.error(err); });
@@ -1373,6 +1164,13 @@ function renderMlPnlOverTime(data) {
     }
 
     const finalPnl = data.total_profit;
+    const sinceText = data.since ? `, current champion only (from ${escapeHtml(data.since.slice(0, 10))})` : '';
+    // Second line: only the races where the ML top pick was not the favourite.
+    let nfCum = 0, nfBets = 0, nfWins = 0;
+    const nfValues = data.data_points.map(r => {
+        if (r.not_fav) { nfCum += r.profit; nfBets += 1; if (r.won) nfWins += 1; }
+        return Math.round(nfCum * 100) / 100;
+    });
     const pnlColor = finalPnl >= 0 ? '#00e5b0' : '#f87171';
     const pnlSign  = finalPnl >= 0 ? '+' : '';
 
@@ -1380,7 +1178,7 @@ function renderMlPnlOverTime(data) {
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
                 <h5 style="margin:0;color:var(--ml-accent)">ML Cumulative P&L</h5>
-                <p class="text-muted" style="font-size:12px;margin:0">$10 flat stakes on every ML top pick</p>
+                <p class="text-muted" style="font-size:12px;margin:0">$10 on every ML top pick at the starting price${sinceText}</p>
             </div>
             <div style="text-align:right">
                 <span style="font-size:1.6rem;font-weight:800;font-family:'DM Mono',monospace;color:${pnlColor}">${pnlSign}$${finalPnl.toFixed(2)}</span>
@@ -1388,6 +1186,7 @@ function renderMlPnlOverTime(data) {
             </div>
         </div>
         <canvas id="mlPnlChart" height="140"></canvas>
+        <p class="text-muted mt-2 mb-0" style="font-size:12px"><span style="color:#facc15;font-weight:700">Yellow line:</span> only the races where the ML top pick was <strong>not</strong> the favourite. ${nfBets} bets, ${nfWins} won, ${nfCum >= 0 ? '+' : '-'}$${Math.abs(nfCum).toFixed(2)}. Being watched, not a Best Bet: too few bets to trust yet.</p>
         <div class="table-responsive mt-4">
             <table class="table table-sm table-hover">
                 <thead class="table-dark">
@@ -1427,6 +1226,15 @@ function renderMlPnlOverTime(data) {
                 tension: 0.3,
                 pointRadius: data.data_points.length > 60 ? 0 : 3,
                 pointHoverRadius: 5,
+            }, {
+                label: 'ML pick not the favourite ($)',
+                data: nfValues,
+                borderColor: '#facc15',
+                borderWidth: 2,
+                fill: false,
+                tension: 0.3,
+                pointRadius: 0,
+                pointHoverRadius: 4,
             }]
         },
         options: {
@@ -1451,8 +1259,9 @@ function renderMlPnlOverTime(data) {
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: ctx => ` ML Cumulative: $${ctx.parsed.y.toFixed(2)}`,
+                        label: ctx => ctx.datasetIndex === 0 ? ` All ML picks: $${ctx.parsed.y.toFixed(2)}` : ` Not the favourite: $${ctx.parsed.y.toFixed(2)}`,
                         afterLabel: ctx => {
+                            if (ctx.datasetIndex !== 0) return '';
                             const row = data.data_points[ctx.dataIndex];
                             return ` Race P&L: ${row.profit >= 0 ? '+' : ''}$${row.profit.toFixed(2)} | ${row.won ? 'WON' : 'Lost'} | R${row.race} ${row.meeting}`;
                         }

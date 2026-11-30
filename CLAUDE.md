@@ -109,8 +109,9 @@ plus one LAY rule). They need live Ladbrokes prices, so picks are made and
 recorded when the Best Bets page is opened before the jump. Route keys are
 stored in `Prediction.best_bet_routes` and counted by prefix in
 `betfair_check.py` (`place*`, `lay*`, everything else is a win bet), so a new
-key must not be a substring of another. `place_bet.py` keeps the retired place
-rules' record for the ML Data page.
+key must not be a substring of another. `place_bet.py` still holds the retired
+place rules and place-price helpers used elsewhere; its record is no longer
+shown on the ML Data page.
 
 ### Jobs that run outside the web app
 

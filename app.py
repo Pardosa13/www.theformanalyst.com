@@ -3525,16 +3525,65 @@ def _filter_ml_predictions(query):
     """
     return query.filter(Prediction.ml_score.isnot(None), ml_pre_race_clause(Prediction, Race))
 
+def current_champion_since():
+    """When the live champion model was promoted, or None when there is no champion.
+
+    The ML Data page's results (overview tiles, cumulative P&L, monthly table)
+    count only races this champion scored, so its own record is not mixed with
+    the models it replaced.
+    """
+    try:
+        value = db.session.execute(text(
+            "SELECT promoted_at FROM backtest_best_model WHERE is_active IS TRUE "
+            "AND promoted_at IS NOT NULL ORDER BY promoted_at DESC LIMIT 1")).scalar()
+    except Exception:
+        db.session.rollback()
+        return None
+    if isinstance(value, str):  # SQLite returns text
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return value
+
+
+def _filter_races_scored_since(query, since):
+    """Keep races that start after `since` and where no runner's ML score is older than it.
+
+    A race is counted whole or not at all, so its top pick always comes from
+    one model. The query must already join Race.
+    """
+    old_scores = db.session.query(Horse.race_id).join(
+        Prediction, Prediction.horse_id == Horse.id).filter(Prediction.ml_scored_at < since)
+    return query.filter(Race.start_time_utc >= since, ~Race.id.in_(old_scores))
+
+
+def _since_champion_arg():
+    """The current champion's start when the request asks for since_champion=1, else None."""
+    if request.args.get('since_champion') == '1':
+        return current_champion_since()
+    return None
+
+
 def _join_ml_predictions_for_race_ids(query):
     """Limit race-id discovery to races with ML scores written before the race started."""
     return query.join(Prediction, Prediction.horse_id == Horse.id).filter(
         Prediction.ml_score.isnot(None), ml_pre_race_clause(Prediction, Race)
     )
 
-def _build_ml_performance_race_results(track_filter="", date_from="", date_to=""):
-    """Return settled ML race results ordered exactly like the Machine Learning page."""
+def _build_ml_performance_race_results(track_filter="", date_from="", date_to="", since=None):
+    """Return settled ML race results ordered exactly like the Machine Learning page.
+
+    since: count only races the champion promoted at that time scored
+    (see _filter_races_scored_since).
+    """
     params = {}
     filters = []
+    if since:
+        filters.append("rc.start_time_utc >= :since AND NOT EXISTS (SELECT 1 FROM horses h3 "
+                       "JOIN predictions p3 ON p3.horse_id = h3.id "
+                       "WHERE h3.race_id = rc.id AND p3.ml_scored_at < :since)")
+        params["since"] = since
     if track_filter:
         filters.append("LOWER(m.meeting_name) LIKE :track_filter")
         params["track_filter"] = f"%{track_filter.lower()}%"
@@ -3597,7 +3646,7 @@ def _build_ml_performance_race_results(track_filter="", date_from="", date_to=""
         top_a = max(horses, key=lambda x: x.analyzer_score or 0)
         top_m = max(horses, key=lambda x: x.ml_score or 0)
         sort_value = top_m.meeting_date or top_m.latest_result_at or top_m.meeting_uploaded_at
-        sort_key = sort_value.isoformat() if sort_value else ''
+        sort_key = sort_value.isoformat() if hasattr(sort_value, 'isoformat') else str(sort_value or '')
         race_results.append({
             'race_id': race_id,
             'race_number': top_m.race_number or 0,
@@ -4089,9 +4138,9 @@ def calculate_ml_performance_windows(track_filter="", date_from="", date_to=""):
     return windows
 
 
-def calculate_ml_performance_stats(track_filter="", date_from="", date_to="", limit_param="all"):
+def calculate_ml_performance_stats(track_filter="", date_from="", date_to="", limit_param="all", since=None):
     """Calculate ML top-pick performance using the Machine Learning page calculation."""
-    race_results = _build_ml_performance_race_results(track_filter, date_from, date_to)
+    race_results = _build_ml_performance_race_results(track_filter, date_from, date_to, since=since)
     if limit_param != 'all':
         limit = int(limit_param) if str(limit_param).isdigit() else 200
         race_results = race_results[:limit]
@@ -6821,7 +6870,8 @@ def ml_data_analytics():
     date_from = request.args.get('date_from', '')
     date_to = request.args.get('date_to', '')
     limit_param = request.args.get('limit', 'all')
-    filter_key = (track_filter, date_from, date_to, limit_param)
+    champion_since = current_champion_since()
+    filter_key = (track_filter, date_from, date_to, limit_param, champion_since)
     import time as _time
     page_started = _time.time()
 
@@ -6892,6 +6942,7 @@ def ml_data_analytics():
             date_from=date_from,
             date_to=date_to,
             limit_param=limit_param,
+            since=champion_since,
         ))
     except Exception as e:
         # Rolled back for the same reason as above: whichever of these three
@@ -6908,33 +6959,13 @@ def ml_data_analytics():
         db.session.rollback()
         logger.info("No feature ablation report to show yet: %s", e)
 
-    place_rules_record = None
-    place_rules_saved_at = None
-    try:
-        place_rules_record, place_rules_saved_at = place_bet.record_for_page(
-            db.session, date_from=date_from or None, date_to=date_to or None)
-    except Exception as e:
-        db.session.rollback()
-        logger.warning("Error calculating place rules record: %s", e, exc_info=True)
-
-    betfair_reality = None
-    try:
-        import betfair_check
-        betfair_reality = _ml_data_cached('betfair_reality', filter_key, lambda: betfair_check.pick_type_results(
-            db.session, date_from=date_from, date_to=date_to))
-    except Exception as e:
-        db.session.rollback()
-        logger.warning("Error calculating Betfair reality check: %s", e, exc_info=True)
-
     import data_checks
     data_check_failures = data_checks.latest_failures(db.session)
     logger.info("ML_DATA_TIMING section=page_total seconds=%.2f", _time.time() - page_started)
 
     return render_template("ml_data.html",
-        place_rules_age_min=place_bet.age_minutes(place_rules_saved_at),
+        champion_since=champion_since,
         data_check_failures=data_check_failures,
-        betfair_reality=betfair_reality,
-        place_rules_record=place_rules_record,
         ablation_report=ablation_report,
         champion_scores_comparable=champion_scores_comparable(
             active_model_metadata, latest_challenger),
@@ -9209,8 +9240,12 @@ def api_pnl_over_time():
     ).join(Result,    Result.horse_id      == Horse.id
     ).filter(Result.finish_position > 0, Race.results_incomplete.isnot(True))
 
+    since = None
     if use_ml:
         q = _filter_ml_predictions(q)
+        since = _since_champion_arg()
+        if since:
+            q = _filter_races_scored_since(q, since)
     if track_filter:
         q = q.filter(Meeting.meeting_name.ilike(f'%{track_filter}%'))
     if date_from:
@@ -9247,6 +9282,9 @@ def api_pnl_over_time():
     for key in all_keys:
         horses = races[key]
         top = max(horses, key=lambda x: x[sort_key])
+        priced = [h['sp'] for h in horses if h['sp'] > 0]
+        # The pick is not the favourite (shortest starting price of the runners counted).
+        not_fav = bool(priced) and top['sp'] > min(priced)
         won   = top['finish_pos'] == 1
         sp    = top['sp']
         profit = (sp * stake - stake) if won else -stake
@@ -9258,7 +9296,8 @@ def api_pnl_over_time():
 
         data_points.append({
             'date': date_str, 'meeting': meeting_name, 'race': race_num,
-            'profit': round(profit, 2), 'cumulative': round(cumulative, 2), 'won': won
+            'profit': round(profit, 2), 'cumulative': round(cumulative, 2), 'won': won,
+            'not_fav': not_fav, 'sp': sp
         })
 
         if month_key not in monthly:
@@ -9283,7 +9322,8 @@ def api_pnl_over_time():
         'data_points': data_points,
         'monthly': monthly_list,
         'total_profit': round(cumulative, 2),
-        'total_races': len(data_points)
+        'total_races': len(data_points),
+        'since': since.isoformat() if since else None,
     })
 
 @app.route("/api/data/sole-leader-analysis")
@@ -10041,6 +10081,9 @@ def api_monthly_performance():
 
     if use_ml:
         q = _filter_ml_predictions(q)
+        since = _since_champion_arg()
+        if since:
+            q = _filter_races_scored_since(q, since)
     if track_filter:
         q = q.filter(Meeting.meeting_name.ilike(f'%{track_filter}%'))
     if date_from:
