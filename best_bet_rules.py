@@ -60,7 +60,7 @@ RULES = (
          'about 960 mixes and only works at $2-$3, so it is flattered and may be luck.'),
     Rule('agree_ml_not_fav',
          'ML top pick that is NOT the favourite',
-         'ML against the favourite', 'win', 71, 29.6, None, 20.8, None,
+         'ML pick, not the favourite', 'win', 71, 29.6, None, 20.8, None,
          'Added 30 Nov 2026 as a trial. Under the champion promoted 17 Nov 2026: 71 bets, 21 won, '
          '+20.8% at the starting price (no Betfair prices loaded yet, so the return shown is at SP). '
          'All the profit came from $4-$7 (32 bets, +$242); under $4 lost. The champion before it '
@@ -209,6 +209,30 @@ def lay_rules_for(signals, is_favourite, has_ratings=True):
     if signals['n4'] >= 3 and signals['ml_other']:
         return [LAY_RULES_BY_KEY['lay_fav_ml_other_3of4']]
     return []
+
+
+def stale_rule_keys(routes, signals):
+    """Saved rule keys a runner no longer fits on the ML's newest score.
+
+    A pick is saved the first time it fits, often hours before the jump. The
+    ML scores each race again close to the start and its top pick can change.
+    Every back rule needs the runner to be the ML's top pick; the lay rule
+    needs the ML to pick another runner. signals is None for a scratched
+    runner, which keeps no pick. The market is not checked here: who is
+    favourite can only be read from live prices.
+    """
+    saved = {r.strip() for r in str(routes or '').split(',') if r.strip()}
+    stale = []
+    for rule in ALL_RULES:
+        if rule.key not in saved:
+            continue
+        if not signals:
+            stale.append(rule.key)
+        elif rule.bet == 'lay' and not signals['ml_other']:
+            stale.append(rule.key)
+        elif rule.bet != 'lay' and not signals['ml']:
+            stale.append(rule.key)
+    return stale
 
 
 def recorded_rules(routes):

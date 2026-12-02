@@ -321,6 +321,21 @@ def record_routes(db, races):
         log.exception('Recording Best Bets routes failed')
 
 
+def drop_stale_settled_routes():
+    """Take Best Bets picks off started races where the ML's last pre-race
+    score no longer backs them (app.drop_stale_settled_best_bet_routes).
+    Never fatal."""
+    from app import db, drop_stale_settled_best_bet_routes
+    try:
+        dropped = drop_stale_settled_best_bet_routes()
+        db.session.commit()
+        if dropped:
+            log.info('Best Bets: %s stale pick(s) dropped from started races', dropped)
+    except Exception:
+        db.session.rollback()
+        log.exception('Dropping stale Best Bets picks failed')
+
+
 def fetch_bookie_tracks(day_str):
     """Track names Ladbrokes offers markets on for the day, or None if the
     list could not be fetched. Non-TAB meetings (e.g. Stanthorpe, Yea) are
@@ -501,6 +516,7 @@ def main(argv=None):
     summary = {'imported': [], 'rescored': [], 'ml_scored': 0, 'errors': 0, 'ml_note': None}
     with app.app_context():
         run_pass(app, day, summary)
+        drop_stale_settled_routes()
         # Data repair + checks (data_checks.py): saved horse data must match
         # the form. Repairs any horse whose saved last start is an older run
         # (once for everything since 1 Oct 2026, then today's meetings every

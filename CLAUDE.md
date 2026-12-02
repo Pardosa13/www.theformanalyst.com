@@ -106,7 +106,10 @@ These exist because each one was broken before. Keep them intact.
 
 `best_bet_rules.py` holds the current rules (a favourite the ML also picks,
 a trial for the ML pick that is not the favourite, plus one LAY rule). They need live Ladbrokes prices, so picks are made and
-recorded when the Best Bets page is opened before the jump. Route keys are
+recorded when the Best Bets page is opened before the jump. A saved pick is
+dropped when the ML's newer pre-race score no longer backs it
+(`drop_stale_best_bet_routes` in `app.py`, run by the page, `daily_run.py`
+and, for started races, each daily-run pass). Route keys are
 stored in `Prediction.best_bet_routes` and counted by prefix in
 `betfair_check.py` (`place*`, `lay*`, everything else is a win bet), so a new
 key must not be a substring of another. `place_bet.py` still holds the retired
