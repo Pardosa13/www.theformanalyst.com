@@ -60,7 +60,7 @@ RULES = (
          'about 960 mixes and only works at $2-$3, so it is flattered and may be luck.'),
     Rule('agree_ml_not_fav',
          'ML top pick that is NOT the favourite',
-         'ML against the favourite', 'win', 71, 29.6, None, 20.8, None,
+         'ML pick, not the favourite', 'win', 71, 29.6, None, 20.8, None,
          'Added 30 Nov 2026 as a trial. Under the champion promoted 17 Nov 2026: 71 bets, 21 won, '
          '+20.8% at the starting price (no Betfair prices loaded yet, so the return shown is at SP). '
          'All the profit came from $4-$7 (32 bets, +$242); under $4 lost. The champion before it '
