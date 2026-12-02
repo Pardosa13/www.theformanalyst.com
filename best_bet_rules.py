@@ -211,6 +211,30 @@ def lay_rules_for(signals, is_favourite, has_ratings=True):
     return []
 
 
+def stale_rule_keys(routes, signals):
+    """Saved rule keys a runner no longer fits on the ML's newest score.
+
+    A pick is saved the first time it fits, often hours before the jump. The
+    ML scores each race again close to the start and its top pick can change.
+    Every back rule needs the runner to be the ML's top pick; the lay rule
+    needs the ML to pick another runner. signals is None for a scratched
+    runner, which keeps no pick. The market is not checked here: who is
+    favourite can only be read from live prices.
+    """
+    saved = {r.strip() for r in str(routes or '').split(',') if r.strip()}
+    stale = []
+    for rule in ALL_RULES:
+        if rule.key not in saved:
+            continue
+        if not signals:
+            stale.append(rule.key)
+        elif rule.bet == 'lay' and not signals['ml_other']:
+            stale.append(rule.key)
+        elif rule.bet != 'lay' and not signals['ml']:
+            stale.append(rule.key)
+    return stale
+
+
 def recorded_rules(routes):
     """Rules named in a saved Prediction.best_bet_routes value: back rules, then lay rules."""
     saved = {r.strip() for r in str(routes or '').split(',')}

@@ -20,7 +20,7 @@ from security import (
     init_security, rate_limit_key, default_rate_limit, login_username_key,
     log_security_event, session_fingerprint, client_ip,
 )
-from sqlalchemy import text, bindparam, func, inspect as sa_inspect
+from sqlalchemy import text, bindparam, func, or_, inspect as sa_inspect
 from sqlalchemy.orm import defer
 import uuid
 
@@ -139,14 +139,70 @@ def best_bet_routes_for_horse(horse, race=None, signal_top_ids=None, components=
     return [], {}, False
 
 
+def drop_stale_best_bet_routes(race):
+    """Take Best Bets picks off runners the ML no longer backs (best_bet_rules.stale_rule_keys).
+
+    Run on races still to run after each ML rescore, and once on settled
+    races whose ML score was written before the start, so every pick counted
+    fits the ML's last pre-race score. Returns how many runners lost a pick.
+    The caller commits.
+    """
+    signals, _has_ratings = best_bet_rules.race_signals(race)
+    dropped = 0
+    for horse in race.horses:
+        prediction = getattr(horse, 'prediction', None)
+        if not prediction or not prediction.best_bet_routes:
+            continue
+        stale = best_bet_rules.stale_rule_keys(prediction.best_bet_routes, signals.get(horse.id))
+        if stale:
+            keep = [r for r in prediction.best_bet_routes.split(',') if r and r not in stale]
+            prediction.best_bet_routes = ','.join(keep) or None
+            if not keep and not prediction.best_bet_flagged_at:
+                # betfair_check counts any runner with a qualified time as a bet.
+                prediction.best_bet_qualified_at = None
+            dropped += 1
+    return dropped
+
+
+BEST_BETS_RULES_FROM = datetime(2026, 11, 15)
+
+
+def drop_stale_settled_best_bet_routes():
+    """drop_stale_best_bet_routes for started races that hold a pick, from 15 Nov 2026.
+
+    Only races where every runner's ML score was written before the start:
+    then the saved score is the ML's last pre-race view. Safe to run often:
+    a race already cleaned has nothing left to drop. Returns runners changed.
+    The caller commits.
+    """
+    keys = [rule.key for rule in best_bet_rules.ALL_RULES]
+    now = datetime.utcnow()
+    race_ids = {row[0] for row in db.session.query(Horse.race_id).join(
+        Prediction, Prediction.horse_id == Horse.id).join(Race, Race.id == Horse.race_id).filter(
+        Race.start_time_utc >= BEST_BETS_RULES_FROM,
+        or_(*[Prediction.best_bet_routes.like(f'%{key}%') for key in keys])).distinct()}
+    dropped = 0
+    for race in Race.query.filter(Race.id.in_(race_ids)).all() if race_ids else []:
+        if race.start_time_utc > now:
+            continue
+        scored = [h.prediction.ml_scored_at for h in race.horses
+                  if getattr(h, 'prediction', None) and h.prediction.ml_score is not None]
+        if not scored or any(t is None or t >= race.start_time_utc for t in scored):
+            continue
+        dropped += drop_stale_best_bet_routes(race)
+    return dropped
+
+
 def record_best_bet_routes(races):
     """Save the Best Bets routes of every qualifying runner in `races`.
 
     Callers pass only races still to run, so every route saved is a pre-race
-    one. Returns how many runners qualified. The caller commits.
+    one. Picks the ML no longer backs are dropped first. Returns how many
+    runners qualified. The caller commits.
     """
     recorded = 0
     for race in races:
+        drop_stale_best_bet_routes(race)
         for horse in race.horses:
             if getattr(horse, 'is_scratched', False) or not getattr(horse, 'prediction', None):
                 continue
@@ -12306,6 +12362,7 @@ def best_bets():
         }
 
     for (meeting, race, _track, _date), (race_info, odds) in zip(open_races, odds_by_race):
+        drop_stale_best_bet_routes(race)
         if race_info is None:
             races_without_prices += 1
             continue
