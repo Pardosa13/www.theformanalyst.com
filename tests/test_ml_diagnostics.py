@@ -51,3 +51,29 @@ def test_both_diagnostics_run(caplog):
     assert summary['t10'] is not None and summary['t10']['races'] > 0
     # The opening price here is noisier than the starting price.
     assert summary['opening']['sp_vs_price'] < 0
+
+
+def test_sameday_inputs_use_only_earlier_races():
+    rows = []
+    hid = 0
+    # Meeting 1: race 1 won by a leader, race 2 by a backmarker, race 3 by a leader.
+    for race, winner_rp in ((1, 'LEADER'), (2, 'BACKMARKER'), (3, 'LEADER'), (4, 'MIDFIELD')):
+        for i, rp in enumerate(('LEADER', 'MIDFIELD', 'BACKMARKER')):
+            hid += 1
+            rows.append({'horse_id': hid, 'race_id': race, 'meeting_id': 1, 'race_number': race,
+                         'barrier': i + 1, 'rp': rp, 'finish_position': 1 if rp == winner_rp else 5})
+    info = pd.DataFrame(rows)
+    out = ml_diagnostics.sameday_features(info)
+    race = {h: r for h, r in zip(info['horse_id'], info['race_number'])}
+    r1 = out[[race[h] == 1 for h in out.index]]
+    assert r1['sd_prev_races'].isna().all()          # nothing run yet
+    r2 = out[[race[h] == 2 for h in out.index]]
+    assert (r2['sd_prev_races'] == 1).all() and (r2['sd_lead_win_share'] == 1.0).all()
+    r3 = out[[race[h] == 3 for h in out.index]]
+    assert (r3['sd_prev_races'] == 2).all() and (r3['sd_lead_win_share'] == 0.5).all()
+    r4 = out[[race[h] == 4 for h in out.index]]
+    # Race 4's own winner (a midfielder) is never counted; races 1-3 are.
+    assert (r4['sd_prev_races'] == 3).all()
+    assert abs(r4['sd_lead_win_share'].iloc[0] - 2 / 3) < 1e-9
+    leader4 = out.loc[[h for h in out.index if race[h] == 4 and info.set_index('horse_id').loc[h, 'rp'] == 'LEADER']]
+    assert leader4['sd_onpace_x_bias'].iloc[0] > 0
