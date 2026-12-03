@@ -142,3 +142,62 @@ def test_track_test_and_own_picks_report():
                           'meeting_name': ['260101_Track %d' % (r % 3) for r in rids]})
     top = ml_diagnostics.own_picks_report(picks)
     assert len(top) == len(set(rids))
+
+
+def _meeting_df():
+    """Two meetings. Day 2 is heavy: races 1-3 won by wet-form horses."""
+    rows = []
+    hid = 0
+    def add(meeting, date, cond, race, runners):
+        nonlocal hid
+        for i, (won, wet_wins, rp, sire) in enumerate(runners):
+            hid += 1
+            rows.append({'horse_id': hid, 'race_id': meeting * 100 + race, 'meeting_id': meeting,
+                         'meeting_date': date, 'track_condition': cond, 'finish_position': 1 if won else 5,
+                         'csv_data': {'race number': str(race), 'horse record heavy': f'3:{wet_wins}-0-0',
+                                      'horse record soft': '0:0-0-0', 'runningPosition': rp,
+                                      'horse sire': sire}})
+    # Day 1 (good): sire 'mud' has a wet... no wet races, so no wet history yet.
+    add(1, '2026-01-01', 'Good 4', 1, [(1, 0, 'LEADER', 'mud'), (0, 0, 'BACKMARKER', 'dry')])
+    for race in (1, 2, 3, 4):
+        add(2, '2026-01-02', 'Heavy 8', race, [(1, 1, 'LEADER', 'mud'), (0, 0, 'BACKMARKER', 'dry'),
+                                               (0, 0, 'MIDFIELD', 'dry'), (0, 1, 'BACKMARKER', 'mud')])
+    return pd.DataFrame(rows)
+
+
+def test_wetday_features_read_only_earlier_races():
+    feats = ml_diagnostics.wetday_features(ml_diagnostics.meeting_runner_frame(_meeting_df()))
+    day2 = feats.loc[feats['wd_is_wet'] == 1]
+    first, fourth = day2.iloc[0], day2.iloc[-4]
+    # Race 1 of the day has no earlier race to read.
+    assert first['wd_prev_races'] == 0 and np.isnan(first['wd_wet_winner_edge'])
+    # Race 4 reads races 1-3: the wet-form winner each time, from a field half wet-form.
+    assert fourth['wd_prev_races'] == 3
+    assert abs(fourth['wd_wet_winner_edge'] - 0.5) < 1e-9
+    assert fourth['wd_lead_winner_edge'] > 0
+    assert fourth['wd_wetform_x_day'] > 0
+    # Sire 'mud' had no wet runs before day 2, so its wet rate is still the neutral prior.
+    assert abs(first['wd_sire_wet_rate'] - ml_diagnostics.SIRE_BASE_WIN_RATE) < 1e-9
+
+
+def test_wetday_test_runs():
+    X, y, sp, rids, hids, dates, _ = _ordered_data()
+    feats = pd.DataFrame({c: np.random.default_rng(1).normal(size=len(hids))
+                          for c in ml_diagnostics.WETDAY_FEATURES}, index=[int(h) for h in hids])
+    feats['wd_is_wet'] = (feats['wd_is_wet'] > 0).astype(float)
+    feats['wd_prev_races'] = 3
+    results = ml_diagnostics.wetday_test(backtest._with_market_column(X, sp, rids), y, sp, rids, hids, feats)
+    assert results['all+meeting']['mean_gap'] is not None
+
+
+def test_sire_wet_rate_uses_earlier_days_only():
+    df = _meeting_df()
+    extra = df[df['meeting_id'] == 1].copy()
+    extra['meeting_id'], extra['meeting_date'], extra['track_condition'] = 3, '2026-01-05', 'Soft 6'
+    extra['horse_id'] += 1000
+    extra['race_id'] += 1000
+    feats = ml_diagnostics.wetday_features(ml_diagnostics.meeting_runner_frame(pd.concat([df, extra])))
+    day3 = feats.loc[extra['horse_id'].tolist()]
+    # 'mud' sired 4 heavy winners from 8 runs on day 2 (day 3's own win not counted).
+    expected = (4 + 30 * 0.10) / (8 + 30)
+    assert abs(day3.iloc[0]['wd_sire_wet_rate'] - expected) < 1e-9

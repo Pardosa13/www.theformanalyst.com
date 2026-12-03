@@ -34,7 +34,7 @@ It prints lines that start with `DIAG|` to the log.
    track), ownbets (where the live model's own top picks were overconfident).
 
 ML_DIAGNOSTICS_TESTS picks which to run (comma list of ablation, early,
-sameday, weights, fresh, moves, track, ownbets; default all).
+sameday, weights, fresh, moves, track, ownbets, wetday; default all).
 ML_DIAG_FRESH_WEEKS sets how many recent weeks the fresh test replays (4).
 
 Run on the training service for one day only: set ML_DIAGNOSTICS_ON to
@@ -64,7 +64,7 @@ SAMEDAY_FEATURES = (
     'sd_onpace_x_bias', 'sd_back_x_bias', 'sd_inside_x_bias',
 )
 ONPACE = ('LEADER', 'ONPACE')
-ALL_TESTS = ('ablation', 'early', 'sameday', 'weights', 'fresh', 'moves', 'track', 'ownbets')
+ALL_TESTS = ('ablation', 'early', 'sameday', 'weights', 'fresh', 'moves', 'track', 'ownbets', 'wetday')
 
 
 def tests_requested():
@@ -836,6 +836,192 @@ def own_picks_report(picks):
     return top
 
 
+# ── 9. Today's meeting: wet-track and leader patterns, live ─────────────────
+# On a heavy day, are horses with wet form (or by wet-track sires) winning
+# more than their share of the field? On a leaders' day, are on-pace runners?
+# Each reading is built only from EARLIER races at the same meeting, so live
+# scoring can update it after every result. Unlike the `sameday` test, a
+# day's pattern is measured against the field that ran, not a fixed average.
+WETDAY_FEATURES = (
+    'wd_is_wet', 'wd_prev_races', 'wd_wet_winner_edge', 'wd_lead_winner_edge',
+    'wd_runner_wetform', 'wd_runner_heavy_wins', 'wd_runner_onpace',
+    'wd_sire_wet_rate', 'wd_sire_wet_edge',
+    'wd_wetform_x_day', 'wd_sire_x_day', 'wd_onpace_x_day',
+)
+WET_WORDS = ('soft', 'heavy')
+SIRE_PRIOR_RUNS = 30.0
+SIRE_BASE_WIN_RATE = 0.10
+
+
+def _csv(value):
+    if isinstance(value, dict):
+        return value
+    try:
+        return json.loads(value) if value else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def meeting_runner_frame(df):
+    """One row per runner from the training rows (finished, clean races)."""
+    from backtest import parse_record
+    rows = []
+    for r in df.drop_duplicates(subset=['horse_id']).itertuples(index=False):
+        cd = _csv(getattr(r, 'csv_data', None))
+        soft = parse_record(cd.get('horse record soft', ''))
+        heavy = parse_record(cd.get('horse record heavy', ''))
+        rp = str(cd.get('runningposition', cd.get('runningPosition', '')) or '').upper().strip()
+        try:
+            race_number = int(float(cd.get('race number')))
+        except (TypeError, ValueError):
+            race_number = None
+        rows.append({
+            'horse_id': int(r.horse_id), 'race_id': r.race_id, 'meeting_id': r.meeting_id,
+            'date': r.meeting_date, 'race_number': race_number,
+            'is_wet': float(any(w in str(r.track_condition or '').lower() for w in WET_WORDS)),
+            'won': int(r.finish_position == 1),
+            'wetform': float(soft[1] + heavy[1] > 0), 'heavy_wins': float(heavy[1]),
+            'onpace': (float(rp in ONPACE) if rp else np.nan),
+            'sire': str(cd.get('horse sire') or '').strip().lower() or None,
+        })
+    return pd.DataFrame(rows)
+
+
+def _sire_rates(f):
+    """Point-in-time sire win rate on wet tracks and overall, from earlier days."""
+    f = f.copy()
+    f['date'] = pd.to_datetime(f['date'], errors='coerce').dt.normalize()
+    s = f[f['sire'].notna() & f['date'].notna()]
+
+    def running(sub, tag):
+        # Totals up to and including each day the sire had runners.
+        daily = sub.groupby(['sire', 'date']).agg(R=('won', 'size'), W=('won', 'sum')).reset_index()
+        daily = daily.sort_values('date')
+        g = daily.groupby('sire')
+        daily[f'R_{tag}'] = g['R'].cumsum().astype(float)
+        daily[f'W_{tag}'] = g['W'].cumsum().astype(float)
+        return daily[['sire', 'date', f'R_{tag}', f'W_{tag}']].sort_values('date')
+
+    # For each day, the totals from the sire's last day STRICTLY before it,
+    # so a day's own results never count.
+    days = s[['sire', 'date']].drop_duplicates().sort_values('date')
+    out = days
+    for tag, sub in (('wet', s[s['is_wet'] == 1]), ('all', s)):
+        out = pd.merge_asof(out.sort_values('date'), running(sub, tag), on='date', by='sire',
+                            direction='backward', allow_exact_matches=False)
+    for c in ('R_wet', 'W_wet', 'R_all', 'W_all'):
+        out[c] = out[c].fillna(0.0)
+    m, b = SIRE_PRIOR_RUNS, SIRE_BASE_WIN_RATE
+    out['wd_sire_wet_rate'] = (out['W_wet'] + m * b) / (out['R_wet'] + m)
+    out['wd_sire_wet_edge'] = out['wd_sire_wet_rate'] / ((out['W_all'] + m * b) / (out['R_all'] + m))
+    return out[['sire', 'date', 'wd_sire_wet_rate', 'wd_sire_wet_edge']]
+
+
+def wetday_features(f):
+    """{horse_id: features} using only earlier races at the same meeting."""
+    f = f.copy()
+    f['date'] = pd.to_datetime(f['date'], errors='coerce').dt.normalize()
+    f = f.merge(_sire_rates(f), on=['sire', 'date'], how='left')
+    f['wd_sire_wet_rate'] = f['wd_sire_wet_rate'].fillna(SIRE_BASE_WIN_RATE)
+    f['wd_sire_wet_edge'] = f['wd_sire_wet_edge'].fillna(1.0)
+    f['sire_good_wet'] = (f['wd_sire_wet_edge'] > 1.0).astype(float)
+
+    # Per race: did the winner have the trait, and what share of the field had it?
+    # Winner minus field share = how much the trait beat its fair share.
+    races = f[f['race_number'].notna()].groupby(['meeting_id', 'race_number'])
+    per = pd.DataFrame({
+        'one_winner': races['won'].sum() == 1,
+        'wet_edge': races.apply(lambda g: float((g['wetform'] * g['won']).sum() - g['wetform'].mean())),
+        'sire_edge': races.apply(lambda g: float((g['sire_good_wet'] * g['won']).sum() - g['sire_good_wet'].mean())),
+        'lead_edge': races.apply(lambda g: float((g['onpace'] * g['won']).sum() - g['onpace'].mean())
+                                 if g['onpace'].notna().all() else np.nan),
+    }).reset_index()
+    per = per[per['one_winner']].sort_values(['meeting_id', 'race_number'])
+    g = per.groupby('meeting_id')
+    per['n'] = g.cumcount() + 1
+    for c in ('wet_edge', 'sire_edge'):
+        per[f'cum_{c}'] = g[c].cumsum() / per['n']
+    per['lead_n'] = g['lead_edge'].transform(lambda s: s.notna().cumsum())
+    per['cum_lead_edge'] = g['lead_edge'].transform(lambda s: s.fillna(0).cumsum()) / per['lead_n'].replace(0, np.nan)
+
+    # For each race, the reading after the last finished race BEFORE it.
+    f['race_number'] = pd.to_numeric(f['race_number'], errors='coerce').astype(float)
+    per['race_number'] = per['race_number'].astype(float)
+    target = f[['meeting_id', 'race_number']].dropna().drop_duplicates()
+    target = target.assign(rn_before=target['race_number'] - 1e-6).sort_values('rn_before')
+    reading = pd.merge_asof(target, per.sort_values('race_number').rename(columns={'race_number': 'rn_before'})
+                            [['meeting_id', 'rn_before', 'n', 'cum_wet_edge', 'cum_sire_edge', 'cum_lead_edge']],
+                            on='rn_before', by='meeting_id', direction='backward')
+    f = f.merge(reading[['meeting_id', 'race_number', 'n', 'cum_wet_edge', 'cum_sire_edge', 'cum_lead_edge']],
+                on=['meeting_id', 'race_number'], how='left')
+    weight = f['n'].clip(upper=4).fillna(0) / 4.0
+    out = pd.DataFrame({
+        'horse_id': f['horse_id'],
+        'wd_is_wet': f['is_wet'],
+        'wd_prev_races': f['n'].fillna(0),
+        'wd_wet_winner_edge': f['cum_wet_edge'],
+        'wd_lead_winner_edge': f['cum_lead_edge'],
+        'wd_runner_wetform': f['wetform'],
+        'wd_runner_heavy_wins': f['heavy_wins'],
+        'wd_runner_onpace': f['onpace'],
+        'wd_sire_wet_rate': f['wd_sire_wet_rate'],
+        'wd_sire_wet_edge': f['wd_sire_wet_edge'],
+    })
+    out['wd_wetform_x_day'] = (f['wetform'] - 0.5) * f['cum_wet_edge'] * weight
+    out['wd_sire_x_day'] = (f['wd_sire_wet_edge'] - 1.0) * f['cum_sire_edge'] * weight
+    out['wd_onpace_x_day'] = (f['onpace'] - 0.5) * f['cum_lead_edge'] * weight
+    return out.set_index('horse_id')
+
+
+def wetday_test(X_mkt, y, sp, rids, hids, feats):
+    from backtest import WALK_FORWARD_EMBARGO_ROWS, WALK_FORWARD_N_SPLITS, _safe_time_series_splits
+
+    wd = feats.reindex([int(h) if h is not None else -1 for h in hids])[list(WETDAY_FEATURES)].reset_index(drop=True)
+    wet_rows = wd['wd_is_wet'] == 1
+    emit('wetday_coverage', {
+        'runners': int(len(wd)), 'wet_day_runners': int(wet_rows.sum()),
+        'with_reading_from_earlier_races': int((wd['wd_prev_races'] > 0).sum()),
+        'with_leader_reading': int(wd['wd_lead_winner_edge'].notna().sum()),
+        'runners_with_wet_win': int((wd['wd_runner_wetform'] == 1).sum()),
+    })
+    X_plus = pd.concat([X_mkt.reset_index(drop=True), wd], axis=1)
+    X_only = pd.concat([wd, X_mkt[[MARKET_COL()]].reset_index(drop=True)], axis=1)
+    X_const = pd.DataFrame({'const': np.zeros(len(X_mkt)), MARKET_COL(): X_mkt[MARKET_COL()].to_numpy()})
+    variants = [('market_only', X_const, _offset_model(42)), ('all', X_mkt, _offset_model(42)),
+                ('all seed2', X_mkt, _offset_model(7)), ('all+meeting', X_plus, _offset_model(42)),
+                ('all+meeting seed2', X_plus, _offset_model(7)), ('only-meeting', X_only, _offset_model(42))]
+    results = _run_variants('wetday', variants, y, sp, rids)
+    _verdict('wetday', results)
+
+    # Simple rules on the same test windows, at the starting price.
+    splits = _safe_time_series_splits(len(X_mkt), WALK_FORWARD_N_SPLITS, WALK_FORWARD_EMBARGO_ROWS)
+    won = pd.Series(y).to_numpy(dtype=int)
+    spa = np.asarray(sp, dtype=float)
+    three = wd['wd_prev_races'] >= 3
+    rules = {
+        'wet day, wet-form winners beat their share, back wet-form runners':
+            wet_rows & three & (wd['wd_wet_winner_edge'] >= 0.25) & (wd['wd_runner_wetform'] == 1),
+        'wet day, same but runners with NO wet win (should lose)':
+            wet_rows & three & (wd['wd_wet_winner_edge'] >= 0.25) & (wd['wd_runner_wetform'] == 0),
+        'wet day, wet-sire winners beat their share, back wet-sire runners':
+            wet_rows & three & (wd['wd_sire_x_day'] > 0.02),
+        'leaders beat their share, back on-pace runners':
+            three & (wd['wd_lead_winner_edge'] >= 0.25) & (wd['wd_runner_onpace'] == 1),
+    }
+    out = {}
+    for name, mask in rules.items():
+        per_fold = []
+        for fold_idx, (_tr, test_idx) in enumerate(splits):
+            idx = np.asarray(test_idx)[mask.to_numpy()[test_idx]]
+            idx = idx[np.isfinite(spa[idx]) & (spa[idx] > 1)]
+            pnl = np.where(won[idx] == 1, spa[idx] - 1.0, -1.0)
+            per_fold.append({'fold': fold_idx, 'bets': int(len(idx)), 'won': int(won[idx].sum()),
+                             'roi_sp_pct': round(100.0 * float(pnl.mean()), 1) if len(idx) else None})
+        out[name] = per_fold
+    emit('wetday_rules', out)
+    return results
+
+
 def main():
     from backtest import _with_market_column, build_training_set, engine, load_historical_data
     started = time.time()
@@ -875,6 +1061,7 @@ def main():
         ('moves', lambda: moves_test(X, y, sp, rids, hids, load_price_moves(engine, hids))),
         ('track', lambda: track_test(X_mkt, y, sp, rids, dates, race_tracks(df, rids))),
         ('ownbets', lambda: own_picks_report(load_own_picks(engine))),
+        ('wetday', lambda: wetday_test(X_mkt, y, sp, rids, hids, wetday_features(meeting_runner_frame(df)))),
     )
     for name, run in learning:
         if name not in tests:
