@@ -45,7 +45,7 @@ from sqlalchemy import text
 # before load_model() is ever called.
 import model_classes  # noqa: F401
 from model_classes import (
-    MARKET_BLEND_ALPHA_ATTR, MARKET_BLEND_BETA_ATTR, MARKET_OFFSET_COL, RaceConditionalLogit,
+    MARKET_BLEND_ALPHA_ATTR, MARKET_BLEND_BETA_ATTR, MARKET_OFFSET_COL, NATIVE_MISSING_ATTR, RaceConditionalLogit,
     model_uses_market, race_conditional_logit, solve_joint_kelly,
 )
 from market_probability import blend_probabilities, blend_weights, fair_probabilities
@@ -754,6 +754,10 @@ def _fill_missing_features(model, X):
     at train time. Falls back to 0 only for models saved before this fix (no
     stored medians) or for a feature the stored medians don't cover.
     """
+    if getattr(model, NATIVE_MISSING_ATTR, False):
+        # Trained with gaps left as gaps (Dec 2026): pass them through the
+        # same way. Filling here would be the very skew this guards against.
+        return X
     feature_medians = getattr(model, '_form_analyst_feature_medians', None) or {}
     if feature_medians:
         X = X.fillna(pd.Series(feature_medians))

@@ -24,6 +24,9 @@ import numpy as np
 # exists twice is a name that can drift. alpha travels with the pkl exactly
 # like _form_analyst_feature_medians does.
 MARKET_BLEND_ALPHA_ATTR = '_form_analyst_market_blend_alpha'
+# Set on artifacts trained with gaps left as gaps (Dec 2026): live scoring then
+# passes missing inputs through as NaN instead of filling them with a median.
+NATIVE_MISSING_ATTR = '_form_analyst_native_missing'
 # Benter's second weight (on the market), stamped beside alpha when the blend
 # was fitted with two free weights. Absent on older artifacts, which keep the
 # single-alpha meaning (market weight = 1 - alpha).
