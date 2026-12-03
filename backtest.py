@@ -7766,6 +7766,14 @@ def main():
     log.info(f"Time: {datetime.utcnow().isoformat()}")
     log.info("=" * 80)
 
+    # One-day diagnostic instead of training (ml_diagnostics.py): set
+    # ML_DIAGNOSTICS_ON to today's UTC date. Saves nothing, promotes nothing.
+    import ml_diagnostics
+    if ml_diagnostics.requested_today():
+        log.info("ML_DIAGNOSTICS_ON is today: running ml_diagnostics instead of training.")
+        ml_diagnostics.main()
+        return
+
     ensure_tables()
     ensure_component_analysis_table()
 
