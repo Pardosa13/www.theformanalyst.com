@@ -28,8 +28,14 @@ It prints lines that start with `DIAG|` to the log.
    the same folds. Also scores the simple rule (back leaders and on-pace
    runners after leaders won 75%+ of 3+ earlier races) on the same races.
 
+4-8. How the model learns (Dec 2026): see the "Learning tests" section.
+   weights (recent races / big prices count more), fresh (retrain every race
+   day vs once a week), moves (price moves as inputs), track (knowing the
+   track), ownbets (where the live model's own top picks were overconfident).
+
 ML_DIAGNOSTICS_TESTS picks which to run (comma list of ablation, early,
-sameday; default all).
+sameday, weights, fresh, moves, track, ownbets; default all).
+ML_DIAG_FRESH_WEEKS sets how many recent weeks the fresh test replays (4).
 
 Run on the training service for one day only: set ML_DIAGNOSTICS_ON to
 today's UTC date (YYYY-MM-DD) and start the job. backtest.main() then runs
@@ -58,10 +64,11 @@ SAMEDAY_FEATURES = (
     'sd_onpace_x_bias', 'sd_back_x_bias', 'sd_inside_x_bias',
 )
 ONPACE = ('LEADER', 'ONPACE')
+ALL_TESTS = ('ablation', 'early', 'sameday', 'weights', 'fresh', 'moves', 'track', 'ownbets')
 
 
 def tests_requested():
-    value = (os.environ.get('ML_DIAGNOSTICS_TESTS') or 'ablation,early,sameday').lower()
+    value = (os.environ.get('ML_DIAGNOSTICS_TESTS') or ','.join(ALL_TESTS)).lower()
     return {t.strip() for t in value.split(',') if t.strip()}
 
 
@@ -413,13 +420,429 @@ def early_price_test(X, X_mkt, y, sp, rids, hids, prices):
     return summary
 
 
+# ── 4-9. Learning tests (Dec 2026) ──────────────────────────────────────────
+# Five questions about how the model learns, each answered the same honest
+# way: train on older races, score on newer ones it never saw, and compare
+# with the market on the same races (gap below zero = better than the market).
+#   weights : should recent races count more? should big-price runners count more?
+#   fresh   : does retraining every race day beat retraining once a week?
+#   moves   : do price moves (opening -> 1 hour out -> 10 minutes out) help?
+#   track   : does the model gain from knowing which track it is at?
+#   ownbets : where was the live model overconfident in its own picks?
+# (Letting the model drop inputs that do not help is the `ablation` test.)
+AGE_COL = '__diag_age_days'
+PRICE_COL = '__diag_sp'
+DIAG_COLS = (AGE_COL, PRICE_COL)
+HALF_LIVES = (45, 90, 180, 365)
+PRICE_POWERS = (0.5, 1.0)
+MOVE_FEATURES = ('mv_open_to_t10', 'mv_t60_to_t10', 'mv_open_to_t60', 'mv_rank_in_race', 'mv_snapshots')
+TRACK_MARKET_FEATURES = ('trk_races', 'trk_fav_ae', 'trk_long_ae', 'trk_runner_ae')
+TRACK_PRIOR_WINS = 10.0
+
+
+def _diag_offset_class():
+    """A Market Offset model that can weight its training rows. Diagnostic only,
+    never saved, so it can live here rather than in model_classes."""
+    from model_classes import MARKET_OFFSET_COL, MarketOffsetClassifier
+
+    class DiagOffset(MarketOffsetClassifier):
+        def __init__(self, half_life_days=None, price_power=0.0, cat_cols=(), n_estimators=300,
+                     learning_rate=0.03, num_leaves=15, min_child_samples=200, subsample=0.8,
+                     colsample_bytree=0.6, reg_lambda=10.0, random_state=42):
+            super().__init__(n_estimators=n_estimators, learning_rate=learning_rate, num_leaves=num_leaves,
+                             min_child_samples=min_child_samples, subsample=subsample,
+                             colsample_bytree=colsample_bytree, reg_lambda=reg_lambda, random_state=random_state)
+            self.half_life_days = half_life_days
+            self.price_power = price_power
+            self.cat_cols = cat_cols
+
+        def _inputs(self, X):
+            out = X.drop(columns=[c for c in (MARKET_OFFSET_COL,) + DIAG_COLS if c in X.columns])
+            for c in self.cat_cols:
+                if c in out.columns:
+                    out[c] = out[c].astype('category')
+            return out
+
+        def _weights(self, X):
+            w = np.ones(len(X))
+            if self.half_life_days and AGE_COL in X.columns:
+                age = np.asarray(X[AGE_COL], dtype=float)
+                # Days before the newest training race, so each fold weighs
+                # its own past, never the races it is tested on.
+                w *= 0.5 ** ((np.nanmax(age) - age) / float(self.half_life_days))
+            if self.price_power and PRICE_COL in X.columns:
+                sp = np.asarray(X[PRICE_COL], dtype=float)
+                sp = np.where(np.isfinite(sp) & (sp > 1), sp, np.nan)
+                sp = np.where(np.isnan(sp), np.nanmedian(sp) if np.isfinite(sp).any() else 5.0, sp)
+                w *= np.clip(sp, 1.01, 100.0) ** float(self.price_power)
+            return w / w.mean()
+
+        def fit(self, X, y):
+            from lightgbm import LGBMClassifier
+            self.feature_names_in_ = np.asarray(list(X.columns))
+            self.model_ = LGBMClassifier(
+                n_estimators=self.n_estimators, learning_rate=self.learning_rate,
+                num_leaves=self.num_leaves, min_child_samples=self.min_child_samples,
+                subsample=self.subsample, subsample_freq=1, colsample_bytree=self.colsample_bytree,
+                reg_lambda=self.reg_lambda, random_state=self.random_state, n_jobs=-1, verbosity=-1,
+            )
+            self.model_.fit(self._inputs(X), np.asarray(y, dtype=int), init_score=self._offset(X),
+                            sample_weight=self._weights(X))
+            self.classes_ = np.array([0, 1])
+            return self
+
+    return DiagOffset
+
+
+def _diag_model(seed=42, **kwargs):
+    from model_classes import RaceConditionalLogit
+    return RaceConditionalLogit(_diag_offset_class()(random_state=seed, **kwargs))
+
+
+def _run_variants(block, variants, y, sp, rids):
+    """variants: [(name, X, model)]. Emits and returns {name: summary}."""
+    from backtest import _walk_forward_metrics_for_model
+    results = {}
+    for name, Xv, model in variants:
+        started = time.time()
+        try:
+            results[name] = _summary(_walk_forward_metrics_for_model(model, Xv, y, sp, rids))
+        except Exception as exc:
+            log.exception("DIAG %s variant %s failed", block, name)
+            results[name] = {'error': str(exc)}
+        results[name]['seconds'] = round(time.time() - started)
+        emit(block, {'variant': name, **results[name]})
+    return results
+
+
+def _verdict(block, results, base='all', noise_pair=('all', 'all seed2')):
+    """Each variant's gap minus the base's. Negative = it helped. The two seeds
+    of the same model show how much of a difference is just chance."""
+    def gap(n):
+        return (results.get(n) or {}).get('mean_gap')
+    a, b = gap(noise_pair[0]), gap(noise_pair[1])
+    noise = round(abs(a - b), 5) if a is not None and b is not None else None
+    vs_base = {n: round(gap(n) - gap(base), 5) for n in results
+               if n != base and gap(n) is not None and gap(base) is not None}
+    emit(f'{block}_verdict', {'base_gap': gap(base), 'noise_floor': noise, 'change_vs_base': vs_base})
+
+
+def _age_days(dates):
+    d = pd.to_datetime(pd.Series(dates).reset_index(drop=True), errors='coerce')
+    return ((d - d.min()).dt.days).astype(float).to_numpy()
+
+
+# ── 4. Recent races and big prices ──────────────────────────────────────────
+def weights_test(X_mkt, y, sp, rids, dates):
+    Xw = X_mkt.reset_index(drop=True).copy()
+    Xw[AGE_COL] = _age_days(dates)
+    Xw[PRICE_COL] = np.asarray(sp, dtype=float)
+    variants = [('all', Xw, _diag_model(42)), ('all seed2', Xw, _diag_model(7))]
+    for hl in HALF_LIVES:
+        variants.append((f'half_life_{hl}d', Xw, _diag_model(42, half_life_days=hl)))
+    for pw in PRICE_POWERS:
+        variants.append((f'price_power_{pw}', Xw, _diag_model(42, price_power=pw)))
+    variants.append(('half_life_180d+price_0.5', Xw, _diag_model(42, half_life_days=180, price_power=0.5)))
+    results = _run_variants('weights', variants, y, sp, rids)
+    _verdict('weights', results)
+    return results
+
+
+# ── 5. Retrain every race day vs once a week ────────────────────────────────
+def fresh_test(X_mkt, y, sp, rids, dates, weeks=None):
+    from backtest import _fit_candidate, _predict_win_scores
+    from market_probability import fair_probabilities_by_race
+    weeks = int(weeks or os.environ.get('ML_DIAG_FRESH_WEEKS', '4'))
+    d = pd.to_datetime(pd.Series(dates).reset_index(drop=True), errors='coerce').dt.normalize()
+    X_mkt = X_mkt.reset_index(drop=True)
+    y = pd.Series(y).reset_index(drop=True)
+    spa = np.asarray(sp, dtype=float)
+    last = d.max()
+    test_days = sorted(pd.Timestamp(x) for x in d.dropna().unique() if x > last - pd.Timedelta(days=7 * weeks))
+    totals = {'races': 0, 'll_market': 0.0, 'll_weekly': 0.0, 'll_daily': 0.0,
+              'weekly_bets': [0, 0, 0.0], 'daily_bets': [0, 0, 0.0]}
+    weekly_models = {}
+
+    def fit_before(cutoff):
+        tr = np.flatnonzero((d < cutoff).to_numpy())
+        model = _diag_model(42)
+        _fit_candidate(model, X_mkt.iloc[tr], y.iloc[tr], race_ids=[rids[i] for i in tr])
+        return model
+
+    for day in test_days:
+        te = np.flatnonzero((d == day).to_numpy())
+        r = [rids[i] for i in te]
+        if len(set(r)) < 5:
+            continue
+        week_start = day - pd.Timedelta(days=int(pd.Timestamp(day).weekday()))
+        if week_start not in weekly_models:
+            weekly_models[week_start] = fit_before(week_start)
+        daily = fit_before(day)
+        won = y.iloc[te].to_numpy(dtype=int)
+        mkt, _ = fair_probabilities_by_race(list(spa[te]), r)
+        mkt = np.array([0.0 if m is None else m for m in mkt], dtype=float)
+        ll_m, races = _race_ll(mkt, won, r)
+        if not races:
+            continue
+        row = {'day': str(pd.Timestamp(day).date()), 'races': races,
+               'days_since_weekly_fit': int((day - week_start).days)}
+        for name, model in (('weekly', weekly_models[week_start]), ('daily', daily)):
+            pred = _predict_win_scores(model, X_mkt.iloc[te], race_ids=r)
+            ll, _ = _race_ll(pred, won, r)
+            totals[f'll_{name}'] += ll * races
+            row[f'gap_{name}'] = round(ll - ll_m, 5)
+            # Top pick in each race when the model rates it above the price, at SP.
+            frame = pd.DataFrame({'rid': r, 'p': pred, 'm': mkt, 'won': won, 'sp': spa[te]})
+            top = frame.loc[frame.groupby('rid')['p'].idxmax()]
+            top = top[(top['m'] > 0) & (top['p'] > top['m']) & np.isfinite(top['sp'])]
+            b = totals[f'{name}_bets']
+            b[0] += len(top); b[1] += int(top['won'].sum())
+            b[2] += float(np.where(top['won'] == 1, top['sp'] - 1.0, -1.0).sum())
+        totals['races'] += races
+        totals['ll_market'] += ll_m * races
+        emit('fresh_day', row)
+    n = totals['races']
+    summary = {'test_days': len(test_days), 'races': n}
+    if n:
+        for name in ('weekly', 'daily'):
+            b = totals[f'{name}_bets']
+            summary[name] = {'gap_vs_market': round((totals[f'll_{name}'] - totals['ll_market']) / n, 5),
+                             'top_pick_beats_price': {'bets': b[0], 'won': b[1],
+                                                      'roi_sp_pct': round(100.0 * b[2] / b[0], 1) if b[0] else None}}
+        summary['daily_minus_weekly'] = round((totals['ll_daily'] - totals['ll_weekly']) / n, 5)
+    emit('fresh_summary', summary)
+    return summary
+
+
+# ── 6. Price moves ──────────────────────────────────────────────────────────
+def load_price_moves(engine, horse_ids):
+    """early prices plus how many snapshots each runner has."""
+    from sqlalchemy import text
+    prices = load_early_prices(engine, horse_ids)
+    ids = sorted(prices)
+    if not ids:
+        return prices
+    sql = text("""
+        SELECT o.horse_id, COUNT(*) AS n
+        FROM live_odds_snapshots o JOIN races rc ON rc.id = o.race_id
+        WHERE o.horse_id = ANY(:ids) AND o.odds > 1 AND rc.start_time_utc IS NOT NULL
+          AND o.captured_at <= rc.start_time_utc - INTERVAL '10 minutes'
+        GROUP BY o.horse_id
+    """)
+    with engine.connect() as conn:
+        for i in range(0, len(ids), 20000):
+            for row in conn.execute(sql, {'ids': ids[i:i + 20000]}):
+                prices[int(row.horse_id)]['snapshots'] = int(row.n)
+    return prices
+
+
+def move_features(hids, rids, prices):
+    """Price-move inputs, all from prices known 10 minutes before the jump.
+    Positive = the price shortened (money came for it)."""
+    p = pd.DataFrame([(prices.get(int(h)) or {}) if h is not None else {} for h in hids])
+    for c in ('opening', 't60', 't10', 'snapshots'):
+        if c not in p.columns:
+            p[c] = np.nan
+    o, h, t = (pd.to_numeric(p[c], errors='coerce') for c in ('opening', 't60', 't10'))
+    out = pd.DataFrame({
+        'mv_open_to_t10': np.log(o / t),
+        'mv_t60_to_t10': np.log(h / t),
+        'mv_open_to_t60': np.log(o / h),
+        'mv_snapshots': pd.to_numeric(p['snapshots'], errors='coerce'),
+    })
+    out['mv_rank_in_race'] = out.groupby(pd.Series(list(rids)))['mv_open_to_t10'].rank(ascending=False, pct=True)
+    return out[list(MOVE_FEATURES)], pd.to_numeric(p['t10'], errors='coerce').to_numpy()
+
+
+def moves_test(X, y, sp, rids, hids, prices):
+    from backtest import _with_market_column
+    X = X.reset_index(drop=True)
+    mv, t10 = move_features(hids, rids, prices)
+    frame = pd.DataFrame({'rid': list(rids), 'ok': mv[['mv_open_to_t10', 'mv_t60_to_t10']].notna().all(axis=1)})
+    full = frame.groupby('rid')['ok'].transform('all').to_numpy()
+    idx = np.flatnonzero(full)
+    emit('moves_coverage', {'runners': int(len(idx)), 'races': int(len(set(rids[i] for i in idx)))})
+    if len(set(rids[i] for i in idx)) < 300:
+        emit('moves_skipped', {'reason': 'fewer than 300 races with saved prices'})
+        return None
+    r = [rids[i] for i in idx]
+    ys = pd.Series(y).iloc[idx].reset_index(drop=True)
+    out = {}
+    # The price you can bet (10 minutes out) is both the starting point and
+    # the price bets are settled at. The starting price version is a check.
+    for label, price in (('t10', list(t10[idx])), ('sp', [sp[i] for i in idx])):
+        base = _with_market_column(X.iloc[idx].reset_index(drop=True), price, r)
+        plus = pd.concat([base, mv.iloc[idx].reset_index(drop=True)], axis=1)
+        const = pd.DataFrame({'const': np.zeros(len(idx)), MARKET_COL(): base[MARKET_COL()].to_numpy()})
+        only = pd.concat([mv.iloc[idx].reset_index(drop=True), base[[MARKET_COL()]]], axis=1)
+        variants = [('market_only', const, _offset_model(42)), ('all', base, _offset_model(42)),
+                    ('all seed2', base, _offset_model(7)), ('all+moves', plus, _offset_model(42)),
+                    ('all+moves seed2', plus, _offset_model(7)), ('only-moves', only, _offset_model(42))]
+        res = _run_variants(f'moves_{label}', variants, ys, price, r)
+        _verdict(f'moves_{label}', res)
+        out[label] = res
+    return out
+
+
+def MARKET_COL():
+    from model_classes import MARKET_OFFSET_COL
+    return MARKET_OFFSET_COL
+
+
+# ── 7. Per track ────────────────────────────────────────────────────────────
+def race_tracks(df, rids):
+    from backtest import _meeting_track_from_name
+    from track_bias import track_key
+    if 'meeting_name' not in df.columns:
+        return [None] * len(rids)
+    m = df.drop_duplicates(subset=['race_id']).set_index('race_id')['meeting_name']
+    lookup = {str(k): track_key(_meeting_track_from_name(v)) or None for k, v in m.items()}
+    return [lookup.get(str(r)) for r in rids]
+
+
+def track_market_features(tracks, dates, rids, market, won):
+    """How favourites and long shots have gone against their price at this
+    track, from races on EARLIER days only. A/E = winners / winners the price
+    expected; 1.0 = exactly as the price said. Pulled towards 1.0 when the
+    track has little history."""
+    f = pd.DataFrame({'track': tracks, 'date': pd.to_datetime(pd.Series(dates).reset_index(drop=True)).dt.normalize(),
+                      'rid': list(rids), 'p': np.asarray(market, dtype=float), 'won': np.asarray(won, dtype=int)})
+    f['p'] = f['p'].where(np.isfinite(f['p']), np.nan)
+    rank = f.groupby('rid')['p'].rank(ascending=False, method='first')
+    f['grp'] = np.where(rank == 1, 'fav', np.where(f['p'] < 0.09, 'long', 'mid'))
+    f.loc[f['p'].isna(), 'grp'] = 'none'
+
+    def prior(keys):
+        daily = (f[f['p'].notna()].groupby(keys + ['date'])
+                 .agg(W=('won', 'sum'), E=('p', 'sum')).reset_index().sort_values('date'))
+        g = daily.groupby(keys)
+        daily['W'] = g['W'].cumsum() - daily['W']
+        daily['E'] = g['E'].cumsum() - daily['E']
+        return daily
+
+    def ae(frame):
+        return (frame['W'] + TRACK_PRIOR_WINS) / (frame['E'] + TRACK_PRIOR_WINS)
+
+    by_grp = prior(['track', 'grp'])
+    by_grp['ae'] = ae(by_grp)
+    out = f[['track', 'date', 'grp']].copy()
+    for name, grp in (('trk_fav_ae', 'fav'), ('trk_long_ae', 'long')):
+        sub = by_grp[by_grp['grp'] == grp][['track', 'date', 'ae']].rename(columns={'ae': name})
+        out = out.merge(sub, on=['track', 'date'], how='left')
+    out = out.merge(by_grp[['track', 'grp', 'date', 'ae']].rename(columns={'ae': 'trk_runner_ae'}),
+                    on=['track', 'grp', 'date'], how='left')
+    races = (f.drop_duplicates('rid').groupby(['track', 'date']).size().rename('n').reset_index()
+             .sort_values('date'))
+    races['trk_races'] = races.groupby('track')['n'].cumsum() - races['n']
+    out = out.merge(races[['track', 'date', 'trk_races']], on=['track', 'date'], how='left')
+    # A day with no earlier history at that track reads 1.0 (as the price says)
+    # with trk_races 0.
+    return out[list(TRACK_MARKET_FEATURES)].reset_index(drop=True)
+
+
+def track_test(X_mkt, y, sp, rids, dates, tracks):
+    from track_bias import TRACK_BIAS_FEATURES
+    base = X_mkt.reset_index(drop=True)
+    names = sorted({t for t in tracks if t})
+    code = pd.Series([names.index(t) if t else np.nan for t in tracks], dtype=float)
+    tm = track_market_features(tracks, dates, rids, base[MARKET_COL()].to_numpy(), pd.Series(y).to_numpy())
+    emit('track_coverage', {'tracks': len(names), 'runners_with_track': int(code.notna().sum()),
+                            **{c: round(100.0 * float(tm[c].notna().mean()), 1) for c in TRACK_MARKET_FEATURES}})
+    with_code = base.assign(trk_code=code.to_numpy())
+    with_mkt = pd.concat([base, tm], axis=1)
+    with_both = pd.concat([with_code, tm], axis=1)
+    no_bias = base.drop(columns=[c for c in TRACK_BIAS_FEATURES if c in base.columns])
+    cat = ('trk_code',)
+    variants = [('all', base, _diag_model(42)), ('all seed2', base, _diag_model(7)),
+                ('all-trackbias', no_bias, _diag_model(42)),
+                ('all+track_name', with_code, _diag_model(42, cat_cols=cat)),
+                ('all+track_market', with_mkt, _diag_model(42)),
+                ('all+track_market seed2', with_mkt, _diag_model(7)),
+                ('all+both', with_both, _diag_model(42, cat_cols=cat))]
+    results = _run_variants('track', variants, y, sp, rids)
+    _verdict('track', results)
+    return results
+
+
+# ── 8. The live model's own picks ───────────────────────────────────────────
+def load_own_picks(engine):
+    """Every runner the live ML scored before the jump, in clean finished races."""
+    from sqlalchemy import text
+    sql = text("""
+        SELECT rc.id AS race_id, h.id AS horse_id, p.ml_win_probability AS p, r.finish_position, r.sp, r.bsp,
+               m.meeting_name
+        FROM predictions p
+        JOIN horses h ON h.id = p.horse_id
+        JOIN races rc ON rc.id = h.race_id
+        JOIN meetings m ON m.id = rc.meeting_id
+        JOIN results r ON r.horse_id = h.id
+        WHERE p.ml_win_probability IS NOT NULL AND p.ml_scored_at IS NOT NULL
+          AND rc.start_time_utc IS NOT NULL AND p.ml_scored_at < rc.start_time_utc
+          AND COALESCE(rc.results_incomplete, FALSE) = FALSE
+          AND r.finish_position > 0 AND r.sp IS NOT NULL AND r.sp > 1
+    """)
+    with engine.connect() as conn:
+        return pd.DataFrame(conn.execute(sql).fetchall(),
+                            columns=['race_id', 'horse_id', 'p', 'finish_position', 'sp', 'bsp', 'meeting_name'])
+
+
+def own_picks_report(picks):
+    """Where was the live model too sure of itself? Its top pick per race,
+    grouped by how far it rated the runner above the price. A/E below 1 means
+    those picks won less often than the model said."""
+    from backtest import _meeting_track_from_name
+    from market_probability import fair_probabilities_by_race
+    from track_bias import track_key
+    if picks is None or picks.empty:
+        emit('ownbets_skipped', {'reason': 'no forward ML scores with results'})
+        return None
+    f = picks.copy()
+    f['won'] = (f['finish_position'] == 1).astype(int)
+    f['p'] = f['p'] / f.groupby('race_id')['p'].transform('sum')
+    mkt, _ = fair_probabilities_by_race(f['sp'].tolist(), f['race_id'].tolist())
+    f['m'] = [np.nan if v is None else v for v in mkt]
+    one_winner = f.groupby('race_id')['won'].transform('sum') == 1
+    f = f[one_winner & f['m'].notna()]
+    top = f.loc[f.groupby('race_id')['p'].idxmax()].copy()
+    top['edge'] = top['p'] / top['m']
+    top['band'] = pd.cut(top['edge'], [0, 0.8, 1.0, 1.1, 1.25, 1.5, 2.0, np.inf], right=False).astype(str)
+    top['price'] = pd.cut(top['sp'], [1, 2, 3, 5, 8, 13, np.inf], right=False).astype(str)
+    bsp_net = np.where(top['won'] == 1, (top['bsp'] - 1.0) * 0.92, -1.0)
+    top['pnl_sp'] = np.where(top['won'] == 1, top['sp'] - 1.0, -1.0)
+    top['pnl_bsp'] = np.where(top['bsp'].notna() & (top['bsp'] > 1), bsp_net, np.nan)
+    top['track'] = top['meeting_name'].map(lambda n: track_key(_meeting_track_from_name(n)))
+
+    def table(key, min_bets=1):
+        rows = []
+        for k, g in top.groupby(key):
+            if len(g) < min_bets:
+                continue
+            rows.append({key: k, 'bets': int(len(g)), 'won': int(g['won'].sum()),
+                         'model_expected': round(float(g['p'].sum()), 1),
+                         'price_expected': round(float(g['m'].sum()), 1),
+                         'ae_vs_model': round(float(g['won'].sum() / g['p'].sum()), 2),
+                         'roi_sp_pct': round(100.0 * float(g['pnl_sp'].mean()), 1),
+                         'bsp_bets': int(g['pnl_bsp'].notna().sum()),
+                         'roi_bsp_after_8pct': (round(100.0 * float(g['pnl_bsp'].mean()), 1)
+                                                if g['pnl_bsp'].notna().any() else None)})
+        return rows
+
+    emit('ownbets_total', {'races': int(len(top)), 'won': int(top['won'].sum()),
+                           'model_expected': round(float(top['p'].sum()), 1),
+                           'price_expected': round(float(top['m'].sum()), 1)})
+    emit('ownbets_by_edge', table('band'))
+    emit('ownbets_by_price', table('price'))
+    emit('ownbets_by_track', sorted(table('track', min_bets=30), key=lambda r: -r['bets']))
+    return top
+
+
 def main():
     from backtest import _with_market_column, build_training_set, engine, load_historical_data
     started = time.time()
     emit('start', {'at': datetime.utcnow().isoformat()})
     df, strike_rate_data = load_historical_data()
     X, _y_roi, y_won, sp_values, race_ids, horse_ids, meeting_dates = build_training_set(df, strike_rate_data)
-    X, y, sp, rids, hids, _dates = _ordered(X, y_won, sp_values, race_ids, horse_ids, meeting_dates)
+    X, y, sp, rids, hids, dates = _ordered(X, y_won, sp_values, race_ids, horse_ids, meeting_dates)
     X_mkt = _with_market_column(X, sp, rids)
     emit('data', {'rows': len(X), 'races': len(set(rids)), 'inputs': X.shape[1]})
 
@@ -446,6 +869,21 @@ def main():
         except Exception as exc:
             log.exception("DIAG same-day test failed")
             emit('sameday_failed', {'error': str(exc)})
+    learning = (
+        ('weights', lambda: weights_test(X_mkt, y, sp, rids, dates)),
+        ('fresh', lambda: fresh_test(X_mkt, y, sp, rids, dates)),
+        ('moves', lambda: moves_test(X, y, sp, rids, hids, load_price_moves(engine, hids))),
+        ('track', lambda: track_test(X_mkt, y, sp, rids, dates, race_tracks(df, rids))),
+        ('ownbets', lambda: own_picks_report(load_own_picks(engine))),
+    )
+    for name, run in learning:
+        if name not in tests:
+            continue
+        try:
+            run()
+        except Exception as exc:
+            log.exception("DIAG %s test failed", name)
+            emit(f'{name}_failed', {'error': str(exc)})
     emit('done', {'seconds': round(time.time() - started)})
 
 

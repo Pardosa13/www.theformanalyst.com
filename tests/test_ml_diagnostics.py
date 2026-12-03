@@ -77,3 +77,68 @@ def test_sameday_inputs_use_only_earlier_races():
     assert abs(r4['sd_lead_win_share'].iloc[0] - 2 / 3) < 1e-9
     leader4 = out.loc[[h for h in out.index if race[h] == 4 and info.set_index('horse_id').loc[h, 'rp'] == 'LEADER']]
     assert leader4['sd_onpace_x_bias'].iloc[0] > 0
+
+
+def _ordered_data(n_races=700):
+    df, prices = _data(n_races)
+    X, y, sp, rids, hids, dates = ml_diagnostics._ordered(
+        df[['f1', 'f2']], df['won'], df['sp'].tolist(), df['race_id'].tolist(), df['horse_id'].tolist(),
+        df['date'].tolist())
+    return X, y, sp, rids, hids, dates, prices
+
+
+def test_weighted_model_fits_and_weights_recent_rows_more():
+    X, y, sp, rids, hids, dates, _ = _ordered_data()
+    Xw = backtest._with_market_column(X, sp, rids)
+    Xw[ml_diagnostics.AGE_COL] = ml_diagnostics._age_days(dates)
+    Xw[ml_diagnostics.PRICE_COL] = sp
+    model = ml_diagnostics._diag_offset_class()(half_life_days=30)
+    w = model._weights(Xw)
+    assert w[-1] > w[0] and abs(w.mean() - 1.0) < 1e-9
+    # Weights and the extra columns never reach the trees as inputs.
+    assert ml_diagnostics.AGE_COL not in model._inputs(Xw).columns
+    results = ml_diagnostics.weights_test(backtest._with_market_column(X, sp, rids), y, sp, rids, dates)
+    assert results['all']['mean_gap'] is not None
+    assert results['half_life_90d']['mean_gap'] is not None
+
+
+def test_fresh_test_trains_only_on_earlier_days():
+    X, y, sp, rids, hids, dates, _ = _ordered_data()
+    summary = ml_diagnostics.fresh_test(backtest._with_market_column(X, sp, rids), y, sp, rids, dates, weeks=1)
+    assert summary['races'] > 0
+    assert 'daily_minus_weekly' in summary
+
+
+def test_move_features_and_moves_test():
+    X, y, sp, rids, hids, dates, prices = _ordered_data(900)
+    mv, t10 = ml_diagnostics.move_features(hids, rids, prices)
+    has = mv['mv_open_to_t10'].notna()
+    assert has.any() and (~has).any()
+    out = ml_diagnostics.moves_test(X, y, sp, rids, hids, prices)
+    assert out['t10']['all+moves']['mean_gap'] is not None
+
+
+def test_track_market_features_use_only_earlier_days():
+    tracks = ['a'] * 4 + ['a'] * 4
+    dates = [pd.Timestamp('2026-01-01')] * 4 + [pd.Timestamp('2026-01-02')] * 4
+    rids = [1, 1, 2, 2, 3, 3, 4, 4]
+    market = [0.6, 0.4, 0.7, 0.3, 0.6, 0.4, 0.5, 0.5]
+    won = [1, 0, 1, 0, 0, 1, 0, 1]
+    f = ml_diagnostics.track_market_features(tracks, dates, rids, market, won)
+    # Day one has no history yet, so it reads neutral; day two sees day one
+    # only (favourites won 2 where the price expected 1.3).
+    assert (f['trk_fav_ae'].iloc[:4] == 1.0).all() and (f['trk_races'].iloc[:4] == 0).all()
+    assert abs(f['trk_fav_ae'].iloc[4] - (2 + 10) / (1.3 + 10)) < 1e-9
+    assert f['trk_races'].iloc[4] == 2
+
+
+def test_track_test_and_own_picks_report():
+    X, y, sp, rids, hids, dates, _ = _ordered_data()
+    tracks = ['t%d' % (r % 5) for r in rids]
+    results = ml_diagnostics.track_test(backtest._with_market_column(X, sp, rids), y, sp, rids, dates, tracks)
+    assert results['all+track_name']['mean_gap'] is not None
+    picks = pd.DataFrame({'race_id': rids, 'horse_id': hids, 'p': np.exp(X['f1']),
+                          'finish_position': np.where(y == 1, 1, 5), 'sp': sp, 'bsp': np.array(sp) * 1.05,
+                          'meeting_name': ['260101_Track %d' % (r % 3) for r in rids]})
+    top = ml_diagnostics.own_picks_report(picks)
+    assert len(top) == len(set(rids))
