@@ -160,6 +160,24 @@ def _score_meeting_ml(db, meeting_id):
         if race_id in open_race_ids
     }
 
+    # The weekly champion's own view of the same races, saved beside the
+    # daily refit's (daily_refit.py) so the two can be compared before the
+    # jump. Never allowed to stop the real scores being written.
+    weekly_probabilities = {}
+    try:
+        from ml_predict import daily_refit_enabled
+        if daily_refit_enabled():
+            _w_scores, _w_by_race, weekly_by_race = predict_meeting(
+                meeting_id, db.session, return_probabilities=True, use_refit=False,
+            )
+            weekly_probabilities = {
+                horse_id: probability
+                for race_probabilities in (weekly_by_race or {}).values()
+                for horse_id, probability in race_probabilities.items()
+            }
+    except Exception as exc:
+        log.warning("ML shadow: weekly champion comparison for meeting %s failed: %s", meeting_id, exc)
+
     updated = 0
     scored_at = datetime.utcnow()
     for horse_id, ml_score in all_scores.items():
@@ -171,6 +189,7 @@ def _score_meeting_ml(db, meeting_id):
             before = snapshot(pred)
             pred.ml_score = ml_score
             pred.ml_win_probability = win_probabilities.get(horse_id)
+            pred.ml_weekly_win_probability = weekly_probabilities.get(horse_id)
             pred.ml_scored_at = scored_at
             log_score_change(db.session, pred, race_id, 'ml', before)
             updated += 1

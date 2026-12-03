@@ -7760,6 +7760,27 @@ def write_component_analysis_cache(payload, run_id):
 # ─────────────────────────────────────────────
 # MAIN
 # ─────────────────────────────────────────────
+WEEKDAYS = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
+
+
+def job_mode(today=None):
+    """'train' (the weekly competition, then a refit) or 'refit' (refit only).
+
+    ML_JOB_MODE=train|refit forces one. Otherwise it is 'train' on the
+    Melbourne weekday named by ML_TRAINING_WEEKDAY (default tue) and 'refit'
+    on every other day, so the job can run every morning.
+    """
+    forced = (os.environ.get('ML_JOB_MODE') or '').strip().lower()
+    if forced in ('train', 'refit'):
+        return forced
+    if today is None:
+        from zoneinfo import ZoneInfo
+        today = datetime.now(ZoneInfo('Australia/Melbourne')).date()
+    day = (os.environ.get('ML_TRAINING_WEEKDAY') or 'tue').strip().lower()[:3]
+    training_day = WEEKDAYS.index(day) if day in WEEKDAYS else 1
+    return 'train' if today.weekday() == training_day else 'refit'
+
+
 def main():
     log.info("=" * 80)
     log.info("BACKTEST JOB STARTING")
@@ -7772,6 +7793,15 @@ def main():
     if ml_diagnostics.requested_today():
         log.info("ML_DIAGNOSTICS_ON is today: running ml_diagnostics instead of training.")
         ml_diagnostics.main()
+        return
+
+    # Daily refit (daily_refit.py): on days that are not the weekly training
+    # day, refit the current champion on every race up to yesterday and stop.
+    mode = job_mode()
+    log.info("Job mode: %s", mode)
+    if mode == 'refit':
+        import daily_refit
+        daily_refit.main()
         return
 
     ensure_tables()
@@ -7940,6 +7970,16 @@ def main():
         # walk-forward fold. Zero active champions is a supported end state
         # (live scoring shows no picks), not a pipeline failure.
         ensure_champion_exists_after_run(run_id=run_id)
+
+        # The champion just chosen was fitted on the oldest 80% of races only.
+        # Refit it on all of them before the day's racing. Never fatal: live
+        # scoring keeps the weekly champion when there is no usable refit.
+        try:
+            import daily_refit
+            daily_refit.main()
+        except Exception as e:
+            log.warning(f"Daily refit after training failed (live scoring keeps the weekly champion): {e}",
+                        exc_info=True)
 
         # Final summary
         log.info("=" * 80)

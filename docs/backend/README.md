@@ -33,7 +33,8 @@ repository root because Railway starts the app from there (`gunicorn app:app`).
 
 | File | Job |
 |---|---|
-| `backtest.py` | Weekly backtest and model training (Railway cron, Tuesdays 02:00 UTC) |
+| `backtest.py` | Model training (Railway cron). On the training day (`ML_TRAINING_WEEKDAY`, default Tuesday, Melbourne) it runs the weekly competition and then the daily refit; on other days only the daily refit (`ML_JOB_MODE` forces either) |
+| `daily_refit.py` | Refits the active champion on every race up to yesterday, checks it against the champion and saves it to `ml_daily_refit`. Live scoring uses a fresh usable refit, else the weekly champion |
 | `point_in_time_rates.py` | Jockey/trainer form as it stood before each past race, so training never sees later results |
 | `ml_predict.py` | Scores runners with the active champion model |
 | `ml_shadow_routes.py` | Shadow ML pages and APIs |

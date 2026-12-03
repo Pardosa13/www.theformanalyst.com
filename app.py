@@ -864,6 +864,7 @@ with app.app_context():
                 'pfai_score': 'FLOAT',
                 'calibrated_win_prob': 'FLOAT',
                 'calibrated_price': 'FLOAT',
+                'ml_weekly_win_probability': 'FLOAT',
             },
         }
         with db.engine.connect() as conn:
