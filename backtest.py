@@ -84,7 +84,7 @@ from strike_rate_matching import (
 )
 from model_classes import (
     MARKET_BLEND_ALPHA_ATTR, MARKET_BLEND_BETA_ATTR, ConsensusRegressor, RaceConditionalLogit,
-    MARKET_OFFSET_COL, USES_MARKET_OFFSET_ATTR, LeanLightGBMClassifier, MarketOffsetClassifier,
+    MARKET_OFFSET_COL, USES_MARKET_OFFSET_ATTR, LeanLightGBMClassifier, MarketOffsetClassifier, NATIVE_MISSING_ATTR,
     RaceGroupedRanker, fit_benter_blend, model_blend_spec, race_winner_log_loss, set_race_context,
     solve_joint_kelly,
 )
@@ -124,6 +124,7 @@ from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import mean_squared_error, log_loss, brier_score_loss
 from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
 from sklearn.neural_network import MLPClassifier
 import joblib
 import warnings
@@ -3006,7 +3007,21 @@ CHAMPION_ROLLBACK_RETENTION_DAYS = int(os.environ.get('ML_CHAMPION_ROLLBACK_RETE
 # only ever rejected a totally broken model. Raised to a floor that's still well
 # below normal top-pick strike rates (so genuine value/longshot-leaning models
 # aren't blocked) but actually screens out degenerate models.
-MIN_PROMOTION_STRIKE_RATE_PCT = float(os.environ.get('ML_MIN_PROMOTION_STRIKE_RATE_PCT', '15.0'))
+# Dec 2026: 0 by default. A 15% floor let a favourite-picker through and
+# blocked a model backing $6-$8 value runners (they win 12-15% of the time).
+# Champion Score already judges accuracy against the market.
+MIN_PROMOTION_STRIKE_RATE_PCT = float(os.environ.get('ML_MIN_PROMOTION_STRIKE_RATE_PCT', '0.0'))
+# Least weight a market blend may give the model's own view. A blend at 0 is
+# the starting price with nothing of the model left in it: it scored a race
+# log loss gap of exactly 0 and so beat every real model by default, which is
+# how a pure market copy became champion on 17 Nov 2026.
+MIN_MODEL_BLEND_WEIGHT = float(os.environ.get('ML_MIN_MODEL_BLEND_WEIGHT', '0.05'))
+# Leave missing inputs as missing (Dec 2026). Filling them with the training
+# median made "no data" look like "an average horse". Much of the data exists
+# only for recent races (the PF form feed covers about a quarter of them), so
+# old and new rows meant different things. The tree models read gaps
+# natively; the neural net imputes inside its own pipeline.
+NATIVE_MISSING = os.environ.get('ML_NATIVE_MISSING', '1').strip().lower() not in ('0', 'false', 'no', 'off')
 
 # ── Walk-forward methodology constants (pipeline-wide, not per-run) ────────
 # Every model compared against every other model (RF/XGBoost/LightGBM/CatBoost,
@@ -3015,7 +3030,8 @@ MIN_PROMOTION_STRIKE_RATE_PCT = float(os.environ.get('ML_MIN_PROMOTION_STRIKE_RA
 # not apples-to-apples. Fix these as constants instead of literals scattered
 # across call sites so a future change to methodology can't silently apply to
 # only some candidates in a run.
-WALK_FORWARD_N_SPLITS = int(os.environ.get('ML_WALK_FORWARD_N_SPLITS', '3'))
+# 5 since Dec 2026: the Champion Score rested on 3 noisy numbers.
+WALK_FORWARD_N_SPLITS = int(os.environ.get('ML_WALK_FORWARD_N_SPLITS', '5'))
 # Row-count gap purged between a fold's training prefix and its test slice
 # (sklearn TimeSeriesSplit's `gap`). Data is chronologically sorted one row
 # per horse-per-race, so this approximates a purge/embargo window that keeps
@@ -4132,9 +4148,11 @@ def _walk_forward_metrics_for_alphas(model, X_all, y_won_all, sp_all, race_ids_a
             # Impute with this fold's own training-prefix median only, matching
             # the same never-use-future-rows rule as the main train/val split.
             fold_X_train = X_all.iloc[train_idx]
-            fold_median = _training_medians(fold_X_train)
-            fold_X_train = fold_X_train.fillna(fold_median)
-            fold_X_test = X_all.iloc[test_idx].fillna(fold_median)
+            fold_X_test = X_all.iloc[test_idx]
+            if not NATIVE_MISSING:
+                fold_median = _training_medians(fold_X_train)
+                fold_X_train = fold_X_train.fillna(fold_median)
+                fold_X_test = fold_X_test.fillna(fold_median)
 
             fold_model = _clone_for_fold_fit(model, fold_y_train)
             # Race grouping is computed from THIS fold's own training slice,
@@ -4698,6 +4716,10 @@ def _blended_candidate(result, walk_forward_by_alpha, fold_boundaries,
         if gap is None or alpha >= NO_BLEND_ALPHA:
             # alpha = 1.0 IS the unblended candidate: recorded, never chosen.
             continue
+        if alpha < MIN_MODEL_BLEND_WEIGHT:
+            # Too little of the model left to be a model: alpha = 0 is the
+            # starting price alone. Recorded, never chosen.
+            continue
         # <= walking upward: on a tie the higher alpha (less market) wins.
         if best is None or gap <= best[0]:
             best = (gap, alpha, walk_forward, 'grid')
@@ -4716,7 +4738,10 @@ def _blended_candidate(result, walk_forward_by_alpha, fold_boundaries,
             benter = fit_benter_blend(pooled_pred, pooled_market, pooled_won, pooled_races)
             if benter.get('status') == 'fitted':
                 spec = (benter['a'], benter['b'])
-                if blend_weights(spec) is not None:
+                if benter['a'] < MIN_MODEL_BLEND_WEIGHT:
+                    log.info("Benter blend for %s gives the model weight %.4f, under the %.2f floor: "
+                             "not a candidate.", model_type, benter['a'], MIN_MODEL_BLEND_WEIGHT)
+                elif blend_weights(spec) is not None:
                     template = next(iter(walk_forward_by_alpha.values()), {}) or {}
                     walk_forward = _walk_forward_from_oof(oof_folds, spec, template)
                     gap = _fold_gap_criterion(walk_forward)
@@ -4865,8 +4890,11 @@ def run_model_competition(X, y_roi, y_won, sp_values, race_ids, meeting_dates, d
     # median dict is persisted on every candidate below (_form_analyst_feature_medians)
     # so live scoring (ml_predict.py) reuses it instead of defaulting to 0.
     train_median = _training_medians(X_train)
-    X_train = X_train.fillna(train_median)
-    X_val = X_val.fillna(train_median)
+    if not NATIVE_MISSING:
+        X_train = X_train.fillna(train_median)
+        X_val = X_val.fillna(train_median)
+    log.info("Track E missing inputs: %s", "left as gaps (models read them natively)" if NATIVE_MISSING
+             else "filled with the training median")
 
     rf_params = {
         'n_estimators': 250, 'max_depth': 10, 'min_samples_leaf': 15, 'max_features': 'sqrt',
@@ -4902,11 +4930,13 @@ def run_model_competition(X, y_roi, y_won, sp_values, race_ids, meeting_dates, d
         # matters (log-loss/Brier/ECE, ensemble averaging, EV-vs-market checks).
         # CalibratedClassifierCV rescales the output without touching what the
         # forest itself learned or how it ranks runners.
-        'random_forest': CalibratedClassifierCV(
-            RandomForestClassifier(random_state=42, n_jobs=-1, class_weight='balanced_subsample', **rf_params),
-            method='isotonic',
-            cv=TimeSeriesSplit(n_splits=WALK_FORWARD_N_SPLITS),
-        )
+        #
+        # Dec 2026: no class weighting and no isotonic wrapper. The wrapper
+        # fitted the forest on time slices and averaged them, so the model that
+        # shipped never saw all the data (the earliest slice saw about a
+        # quarter). Unweighted forest probabilities are usable as they are, and
+        # RaceConditionalLogit below fits the race-level calibration.
+        'random_forest': RandomForestClassifier(random_state=42, n_jobs=-1, **rf_params),
     }
     log.info(
         "Track E split for random_forest: total_candidate_rows=%s train_rows=%s validation_rows=%s "
@@ -4946,7 +4976,15 @@ def run_model_competition(X, y_roi, y_won, sp_values, race_ids, meeting_dates, d
                     model = _optional_classifier(model_type, trial)
                     model.fit(X_tune_train, y_tune_train)
                     scores = np.clip(_predict_win_scores(model, X_tune_eval), 1e-6, 1 - 1e-6)
-                    return -float(log_loss(y_tune_eval, scores, labels=[0, 1]))
+                    # Tuned on what it is judged on: the share of each race
+                    # given to the runner that won (Dec 2026; was per-horse
+                    # yes/no log loss).
+                    race_ll, _races = race_winner_log_loss(
+                        scores, np.asarray(y_tune_eval, dtype=int), list(race_ids_tune_eval),
+                    )
+                    if race_ll is None:
+                        return -float(log_loss(y_tune_eval, scores, labels=[0, 1]))
+                    return -float(race_ll)
 
                 # CatBoost gets a bigger trial budget by default (see the wider
                 # search space in _optional_classifier above) — compute freed
@@ -4968,11 +5006,10 @@ def run_model_competition(X, y_roi, y_won, sp_values, race_ids, meeting_dates, d
                 # were never actually corrected, only scored down for being
                 # uncalibrated. Same treatment as random_forest: calibration is
                 # part of fitting the candidate, not a post-hoc score penalty.
-                candidates[mt] = CalibratedClassifierCV(
-                    _optional_classifier(mt, study.best_trial),
-                    method='isotonic',
-                    cv=TimeSeriesSplit(n_splits=WALK_FORWARD_N_SPLITS),
-                )
+                # Dec 2026: fitted once on the whole training window. The old
+                # isotonic wrapper averaged fits on time slices; the race-level
+                # conditional logit below does the calibration.
+                candidates[mt] = _optional_classifier(mt, study.best_trial)
             except Exception as e:
                 log.warning(f"Skipping {mt} challenger; training/tuning failed: {e}")
     except Exception as e:
@@ -4987,6 +5024,9 @@ def run_model_competition(X, y_roi, y_won, sp_values, race_ids, meeting_dates, d
     # configuration was validated. Not added to the consensus ensemble below —
     # only the standalone candidate was tested.
     candidates['mlp'] = Pipeline([
+        # The only candidate that cannot read a gap: it fills its own, from
+        # its own training rows, inside the artifact.
+        ('impute', SimpleImputer(strategy='median', keep_empty_features=True)),
         ('scaler', StandardScaler()),
         ('mlp', MLPClassifier(
             hidden_layer_sizes=(64, 32), alpha=1e-3, batch_size=512,
@@ -5356,6 +5396,7 @@ def run_model_competition(X, y_roi, y_won, sp_values, race_ids, meeting_dates, d
     train_median_dict = train_median.to_dict()
     for result in results:
         result['model']._form_analyst_feature_medians = train_median_dict
+        setattr(result['model'], NATIVE_MISSING_ATTR, NATIVE_MISSING)
 
     n_candidates = len(fitted)
     agreement_summary = {f'{n}_of_{n_candidates}': 0 for n in range(n_candidates, 0, -1)}
@@ -6308,10 +6349,11 @@ def _heal_stale_champion(champion_id, champion_metrics, run_id=None):
             sp_val = sp_values[val_mask].values
             race_ids_val = [r for r, keep in zip(race_ids, val_mask) if keep]
 
-            feature_medians = getattr(model, '_form_analyst_feature_medians', None) or {}
-            if feature_medians:
-                X_val = X_val.fillna(pd.Series(feature_medians))
-            X_val = X_val.fillna(0)
+            if not getattr(model, NATIVE_MISSING_ATTR, False):
+                feature_medians = getattr(model, '_form_analyst_feature_medians', None) or {}
+                if feature_medians:
+                    X_val = X_val.fillna(pd.Series(feature_medians))
+                X_val = X_val.fillna(0)
 
             try:
                 full_metrics = evaluate_model_on_validation(model, X_val, y_won_val, race_ids_val, sp_val)

@@ -453,7 +453,9 @@ def test_single_alpha_blend_is_unchanged():
     assert sum(partial) == pytest.approx(1.0)
 
 
-def test_blended_candidate_prefers_the_benter_fit_when_it_is_more_accurate():
+def test_blended_candidate_prefers_the_benter_fit_when_it_is_more_accurate(monkeypatch):
+    # The fitted model weight here is small; the floor is tested on its own below.
+    monkeypatch.setattr(backtest, 'MIN_MODEL_BLEND_WEIGHT', 0.0)
     rng = np.random.default_rng(1)
 
     def fold(fold_idx, n_races=300):
@@ -491,3 +493,33 @@ def test_blended_candidate_prefers_the_benter_fit_when_it_is_more_accurate():
     # at least as accurate on the folds, and it is what gets stamped.
     assert blended['metrics']['market_blend_alpha_selected_on'] == 'benter_mle_on_walk_forward_oof'
     assert getattr(blended['model'], backtest.MARKET_BLEND_BETA_ATTR) == pytest.approx(benter['b'])
+
+
+def test_a_blend_with_no_model_left_in_it_is_never_a_candidate():
+    """Dec 2026: alpha 0 is the starting price alone. It scored a gap of exactly
+    0 and beat every real model by default, so a pure market copy became champion."""
+    rng = np.random.default_rng(3)
+    oof = []
+    for f in range(3):
+        preds, won, races, sp = [], [], [], []
+        for race in range(200):
+            true = rng.dirichlet(np.ones(8) * 2)
+            winner = rng.choice(8, p=true)
+            junk = rng.dirichlet(np.ones(8))  # a model with no information at all
+            for i in range(8):
+                preds.append(junk[i]); won.append(int(i == winner))
+                races.append(f"{f}-{race}"); sp.append(1.0 / (true[i] * 1.15))
+        oof.append({'fold': f, 'pred': np.array(preds), 'won': np.array(won),
+                    'race_ids': races, 'sp': np.array(sp)})
+    template = {'n_splits_requested': 3, 'embargo_rows': 50}
+    by_alpha = {None: backtest._walk_forward_from_oof(oof, None, template)}
+    for alpha in backtest.MARKET_BLEND_ALPHA_GRID:
+        by_alpha[alpha] = backtest._walk_forward_from_oof(oof, alpha, template)
+    val = oof[0]
+    result = {'model_type': 'lightgbm', 'model_name': 'LightGBM',
+              'model': backtest._FixedPredictions(val['pred']), 'metrics': {}}
+    blended = backtest._blended_candidate(
+        result, by_alpha, [], pd.DataFrame(index=range(len(val['pred']))), pd.Series(val['won']),
+        val['race_ids'], val['sp'], oof_folds=oof)
+    if blended is not None:
+        assert blended['metrics']['market_blend_alpha'] >= backtest.MIN_MODEL_BLEND_WEIGHT
