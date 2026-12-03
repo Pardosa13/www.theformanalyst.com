@@ -392,7 +392,7 @@ def test_predict_meeting_reports_zero_missing_and_zero_defaulted_features(monkey
     meeting = FakeMeeting()
     session = FakeSession(meeting, [FakeRace(horses)])
 
-    monkeypatch.setattr(ml_predict, 'load_model', lambda: FullContractModel())
+    monkeypatch.setattr(ml_predict, 'load_model', lambda **_kw: FullContractModel())
 
     with caplog.at_level(logging.INFO, logger='ml_predict'):
         all_scores, by_race = ml_predict.predict_meeting(1667, session)

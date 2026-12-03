@@ -172,7 +172,7 @@ class _Model:
 
 @pytest.fixture
 def scored_meeting(monkeypatch):
-    monkeypatch.setattr(ml_predict, 'load_model', lambda: _Model())
+    monkeypatch.setattr(ml_predict, 'load_model', lambda **_kw: _Model())
     monkeypatch.setattr(ml_predict, '_model_feature_names', lambda _model: ['horse_weight'])
 
     def score(fail_on):

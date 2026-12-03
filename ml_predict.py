@@ -1030,8 +1030,51 @@ def _log_live_feature_audit(model, meeting_id, race, feature_rows, raw_X, final_
             meeting_id, getattr(race, 'race_number', None), model_id, source_missing_summary,
         )
 
-def load_model():
-    """Load only the active Champion model from DB, with filesystem fallback for local dev."""
+def daily_refit_enabled():
+    """ML_USE_DAILY_REFIT=0 makes live scoring ignore daily refits."""
+    return os.environ.get('ML_USE_DAILY_REFIT', '1').strip().lower() not in ('0', 'false', 'no', 'off')
+
+
+def _load_daily_refit(conn, champion_id, expected_feature_count):
+    """The newest usable refit of this champion made in the last
+    REFIT_MAX_AGE_HOURS hours (daily_refit.py), or None. Any problem means
+    None: the weekly champion is always the fallback."""
+    import io, joblib
+    from sqlalchemy import text
+    from daily_refit import REFIT_MAX_AGE_HOURS, champion_features
+    try:
+        row = conn.execute(text("""
+            SELECT id, trained_through, pkl_data FROM ml_daily_refit
+            WHERE champion_id = :cid AND is_usable = TRUE AND pkl_data IS NOT NULL
+              AND created_at > NOW() - make_interval(hours => :hours)
+            ORDER BY created_at DESC, id DESC LIMIT 1
+        """), {'cid': champion_id, 'hours': REFIT_MAX_AGE_HOURS}).fetchone()
+    except Exception as exc:
+        log.info("No daily refit available (%s); using the weekly champion.", exc)
+        return None
+    if not row:
+        return None
+    try:
+        model = joblib.load(io.BytesIO(bytes(row[2])))
+    except Exception as exc:
+        log.warning("Daily refit id=%s could not be loaded (%s); using the weekly champion.", row[0], exc)
+        return None
+    count = len(champion_features(model) or [])
+    if expected_feature_count and count != int(expected_feature_count):
+        log.warning("Daily refit id=%s has %s inputs, champion expects %s; using the weekly champion.",
+                    row[0], count, expected_feature_count)
+        return None
+    model._form_analyst_refit_id = row[0]
+    model._form_analyst_refit_trained_through = row[1]
+    return model
+
+
+def load_model(use_refit=True):
+    """Load only the active Champion model from DB, with filesystem fallback for local dev.
+
+    use_refit: when a fresh, checked daily refit of the champion exists
+    (daily_refit.py), return that instead: the same model, retrained on every
+    race up to yesterday. Pass False for the weekly champion itself."""
     try:
         from sqlalchemy import create_engine, text
         import io, joblib
@@ -1052,7 +1095,11 @@ def load_model():
                 """
             )).fetchone()
             if row and row[5]:
-                model = joblib.load(io.BytesIO(bytes(row[5])))
+                model = None
+                if use_refit and daily_refit_enabled():
+                    model = _load_daily_refit(conn, row[0], row[11])
+                if model is None:
+                    model = joblib.load(io.BytesIO(bytes(row[5])))
                 build_metadata = getattr(model, '_form_analyst_build_metadata', {}) or {}
                 model._form_analyst_model_id = row[0]
                 model._form_analyst_run_id = row[1]
@@ -1086,6 +1133,12 @@ def load_model():
                         f"db_expected={row[11]} artifact={feature_count}. Live ML scoring is producing no "
                         "picks rather than falling back to the on-disk artifact, which has not passed promotion."
                     )
+                if getattr(model, '_form_analyst_refit_id', None):
+                    model._form_analyst_artifact_path = (
+                        f"db://ml_daily_refit/{model._form_analyst_refit_id}"
+                    )
+                    log.info("ML_DAILY_REFIT_IN_USE refit_id=%s champion_id=%s trained_through=%s",
+                             model._form_analyst_refit_id, row[0], model._form_analyst_refit_trained_through)
                 log.info(
                     "ML_ACTIVE_MODEL_LOADED source=db active_algorithm=%s artifact_path=%s artifact_filename=%s training_run_id=%s training_date=%s model_version=%s feature_count=%s selected_overall_champion=%s selection_metrics=%s class=%s",
                     row[6], model._form_analyst_artifact_path, model._form_analyst_artifact_filename,
@@ -1670,7 +1723,7 @@ def _blend_race_with_live_market(raw_preds, horse_ids, live_odds, blend_alpha):
     return out, {'priced_runners': priced, 'applied': True}
 
 
-def predict_meeting(meeting_id, db_session, strike_rate_data=None, return_probabilities=False):
+def predict_meeting(meeting_id, db_session, strike_rate_data=None, return_probabilities=False, use_refit=True):
     """
     Generate ML scores for all non-scratched horses in a meeting.
 
@@ -1679,6 +1732,8 @@ def predict_meeting(meeting_id, db_session, strike_rate_data=None, return_probab
         db_session: SQLAlchemy session
         strike_rate_data: optional dict {'jockeys': {...}, 'trainers': {...}}
         return_probabilities: also return each race's win probabilities
+        use_refit: score with the champion's daily refit when a checked one
+            exists (load_model). False scores with the weekly champion.
 
     Returns:
         dict {horse_id: ml_score}  — higher = model likes this horse more
@@ -1701,7 +1756,7 @@ def predict_meeting(meeting_id, db_session, strike_rate_data=None, return_probab
         return _empty()
 
     try:
-        model = load_model()
+        model = load_model(use_refit=use_refit)
     except NoActiveChampionError:
         # Deliberately propagated, unlike FileNotFoundError below: callers must
         # be able to tell "no champion, show no picks" apart from "scored zero

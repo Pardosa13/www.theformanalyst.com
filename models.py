@@ -203,6 +203,11 @@ class Prediction(db.Model):
     kelly_stake_pct = db.Column(db.Float, nullable=True)
     # When ml_score / ml_win_probability were last written.
     ml_scored_at = db.Column(db.DateTime, nullable=True)
+    # The weekly champion's own win probability, saved beside
+    # ml_win_probability when live scoring used the daily refit of it
+    # (daily_refit.py), so the two can be compared on the same races before
+    # the jump. Raw, like ml_win_probability.
+    ml_weekly_win_probability = db.Column(db.Float, nullable=True)
     # The two inputs to `score`, kept apart so we can tell which one carries
     # an edge. analyzer_raw_score is analyzer.js's own points total before any
     # blending; pfai_score is PuntingForm's PFAI rating (NULL when missing).

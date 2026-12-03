@@ -72,7 +72,10 @@ AFL tables live in `afl_db.py` and UFC tables in `mma_models.py`, not in
 2. **PFAI**: PuntingForm's own score, read from the CSV/API data stored on
    `Horse.csv_data`.
 3. **ML** (`ml_predict.py`): the active "champion" model, blended with the
-   market. `backtest.py` trains challengers weekly and promotes a champion.
+   market. `backtest.py` trains challengers weekly and promotes a champion;
+   `daily_refit.py` refits that champion every morning on all races up to
+   yesterday, and live scoring uses the refit when its checks pass
+   (`ML_USE_DAILY_REFIT=0` turns that off).
    Having no active champion is a supported state: the site then shows no ML
    picks.
 
@@ -120,7 +123,7 @@ shown on the ML Data page.
 
 Each is a root script with a `__main__` block, run as its own Railway cron
 service: `daily_run.py` (every 30 minutes: import, score, rescore, re-price),
-`odds_ingest.py` (live odds every 5 minutes), `backtest.py` (weekly training),
+`odds_ingest.py` (live odds every 5 minutes), `backtest.py` (weekly training, daily refit on other days),
 `pattern_finder.py`, `calibrate.py`, `results_settle.py`, `afl_sync.py`,
 `mma_sync.py`. GitHub Actions run the tests, fetch AFL stats with R twice a day
 (committing `data/afl_2026_stats.csv` back to the repository), and run a weekly
