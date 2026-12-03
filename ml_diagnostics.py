@@ -20,6 +20,17 @@ It prints lines that start with `DIAG|` to the log.
    as its starting point, the way live scoring gives it the live price. Bets
    on runners the model rates above the early price are settled at that price.
 
+3. Does the model learn today's track pattern? (Dec 2026)
+   Adds "today so far" inputs, built only from earlier races at the same
+   meeting: how many have been run, the share won by leaders or on-pace
+   runners, by backmarkers and by inside barriers, and how this runner fits
+   that pattern. Then trains the Market Offset model with and without them on
+   the same folds. Also scores the simple rule (back leaders and on-pace
+   runners after leaders won 75%+ of 3+ earlier races) on the same races.
+
+ML_DIAGNOSTICS_TESTS picks which to run (comma list of ablation, early,
+sameday; default all).
+
 Run on the training service for one day only: set ML_DIAGNOSTICS_ON to
 today's UTC date (YYYY-MM-DD) and start the job. backtest.main() then runs
 this instead of training. A forgotten variable does nothing the next day.
@@ -39,6 +50,19 @@ log = logging.getLogger('ml_diagnostics')
 PRICE_POINTS = ('opening', 't60', 't10')
 EDGE_RATIOS = (1.0, 1.1, 1.2, 1.3, 1.5)
 BLEND_ALPHAS = (0.05, 0.1, 0.2, 0.3, 0.5)
+
+
+SAMEDAY_FEATURES = (
+    'sd_prev_races', 'sd_lead_win_share', 'sd_back_win_share', 'sd_inside_win_share',
+    'sd_runner_onpace', 'sd_runner_back', 'sd_runner_inside',
+    'sd_onpace_x_bias', 'sd_back_x_bias', 'sd_inside_x_bias',
+)
+ONPACE = ('LEADER', 'ONPACE')
+
+
+def tests_requested():
+    value = (os.environ.get('ML_DIAGNOSTICS_TESTS') or 'ablation,early,sameday').lower()
+    return {t.strip() for t in value.split(',') if t.strip()}
 
 
 def requested_today(today=None):
@@ -140,6 +164,117 @@ def offset_ablation(X_mkt, y, sp, rids):
         }
     emit('ablation_verdicts', {'noise_floor': noise, 'market_only_gap': gap('market_only'),
                                'all_gap': gap('all'), 'groups': verdicts})
+    return results
+
+
+# ── 3. Today's track pattern ────────────────────────────────────────────────
+def load_runner_day_info(engine):
+    """One row per runner: meeting, race order, speed-map position, barrier, finish."""
+    from sqlalchemy import text
+    sql = text("""
+        SELECT h.id AS horse_id, rc.id AS race_id, rc.meeting_id, rc.race_number,
+               h.barrier, UPPER(COALESCE(h.csv_data->>'runningPosition', '')) AS rp,
+               r.finish_position
+        FROM horses h
+        JOIN races rc ON rc.id = h.race_id
+        LEFT JOIN results r ON r.horse_id = h.id
+        WHERE h.is_scratched = FALSE
+    """)
+    with engine.connect() as conn:
+        return pd.DataFrame(conn.execute(sql).fetchall(),
+                            columns=['horse_id', 'race_id', 'meeting_id', 'race_number', 'barrier', 'rp',
+                                     'finish_position'])
+
+
+def sameday_features(info):
+    """{horse_id: {feature: value}} built only from EARLIER races at the same meeting.
+
+    A race's own result and later races never feed it. An earlier race counts
+    only when its winner is known and had a speed-map position.
+    """
+    info = info.copy()
+    info['onpace'] = info['rp'].isin(ONPACE)
+    info['back'] = info['rp'].eq('BACKMARKER')
+    info['inside'] = info['barrier'].between(1, 4)
+    winners = info[(info['finish_position'] == 1) & (info['rp'] != '')]
+    per_race = (winners.groupby(['meeting_id', 'race_number'])
+                .agg(lead_win=('onpace', 'max'), back_win=('back', 'max'), inside_win=('inside', 'max'))
+                .reset_index().sort_values(['meeting_id', 'race_number']))
+    g = per_race.groupby('meeting_id')
+    per_race['prev'] = g.cumcount()
+    for col in ('lead_win', 'back_win', 'inside_win'):
+        per_race[f'prev_{col}'] = g[col].cumsum() - per_race[col].astype(int)
+    races = info[['meeting_id', 'race_number']].drop_duplicates()
+    # For every race, the last race with a known winner that ran BEFORE it.
+    rows = []
+    for meeting_id, grp in per_race.groupby('meeting_id'):
+        nums = grp['race_number'].to_numpy()
+        prev_counts = (grp['prev'] + 1).to_numpy()
+        cum = {c: (grp[f'prev_{c}'] + grp[c].astype(int)).to_numpy() for c in ('lead_win', 'back_win', 'inside_win')}
+        for rn in races.loc[races['meeting_id'] == meeting_id, 'race_number']:
+            k = int(np.searchsorted(nums, rn, side='left')) - 1
+            if k < 0:
+                continue
+            n = int(prev_counts[k])
+            rows.append((meeting_id, rn, n, cum['lead_win'][k] / n, cum['back_win'][k] / n, cum['inside_win'][k] / n))
+    day = pd.DataFrame(rows, columns=['meeting_id', 'race_number', 'n', 'day_lead', 'day_back', 'day_inside'])
+    merged = info.merge(day, on=['meeting_id', 'race_number'], how='left')
+    has_map = merged['rp'] != ''
+    weight = (merged['n'].clip(upper=5) / 5.0)
+    out = pd.DataFrame({
+        'horse_id': merged['horse_id'],
+        'sd_prev_races': merged['n'],
+        'sd_lead_win_share': merged['day_lead'],
+        'sd_back_win_share': merged['day_back'],
+        'sd_inside_win_share': merged['day_inside'],
+        'sd_runner_onpace': np.where(has_map, merged['onpace'].astype(float), np.nan),
+        'sd_runner_back': np.where(has_map, merged['back'].astype(float), np.nan),
+        'sd_runner_inside': np.where(merged['barrier'].fillna(0) > 0, merged['inside'].astype(float), np.nan),
+    })
+    # Centred on a normal day (about 40% of winners lead or sit handy, 15% come
+    # from the back, 45% from inside barriers) and scaled by how many races
+    # back the reading, so 1 race of evidence counts for less than 5.
+    out['sd_onpace_x_bias'] = out['sd_runner_onpace'] * (out['sd_lead_win_share'] - 0.40) * weight
+    out['sd_back_x_bias'] = out['sd_runner_back'] * (out['sd_back_win_share'] - 0.15) * weight
+    out['sd_inside_x_bias'] = out['sd_runner_inside'] * (out['sd_inside_win_share'] - 0.45) * weight
+    return out.set_index('horse_id')
+
+
+def sameday_test(X_mkt, y, sp, rids, hids, feats):
+    from backtest import WALK_FORWARD_EMBARGO_ROWS, WALK_FORWARD_N_SPLITS, _safe_time_series_splits, \
+        _walk_forward_metrics_for_model
+    from model_classes import MARKET_OFFSET_COL
+
+    sd = feats.reindex([int(h) if h is not None else -1 for h in hids])[list(SAMEDAY_FEATURES)].reset_index(drop=True)
+    coverage = {c: round(100.0 * float(sd[c].notna().mean()), 1) for c in SAMEDAY_FEATURES}
+    emit('sameday_coverage', coverage)
+    X_plus = pd.concat([X_mkt.reset_index(drop=True), sd], axis=1)
+    X_only = pd.concat([sd, X_mkt[[MARKET_OFFSET_COL]].reset_index(drop=True)], axis=1)
+    X_const = pd.DataFrame({'const': np.zeros(len(X_mkt)), MARKET_OFFSET_COL: X_mkt[MARKET_OFFSET_COL].to_numpy()})
+    variants = [('market_only', X_const, 42), ('all', X_mkt, 42), ('all+sameday', X_plus, 42),
+                ('all+sameday seed2', X_plus, 7), ('all seed2', X_mkt, 7), ('only-sameday', X_only, 42)]
+    results = {}
+    for name, Xv, seed in variants:
+        try:
+            wf = _walk_forward_metrics_for_model(_offset_model(seed), Xv, y, sp, rids)
+            results[name] = _summary(wf)
+        except Exception as exc:
+            results[name] = {'error': str(exc)}
+        emit('sameday', {'variant': name, **results[name]})
+
+    # The simple rule on the same test windows, at the starting price.
+    splits = _safe_time_series_splits(len(X_mkt), WALK_FORWARD_N_SPLITS, WALK_FORWARD_EMBARGO_ROWS)
+    rule = []
+    won = y.to_numpy(dtype=int)
+    spa = np.asarray(sp, dtype=float)
+    for fold_idx, (_tr, test_idx) in enumerate(splits):
+        t = sd.iloc[test_idx]
+        pick = ((t['sd_prev_races'] >= 3) & (t['sd_lead_win_share'] >= 0.75) & (t['sd_runner_onpace'] == 1)).to_numpy()
+        idx = np.asarray(test_idx)[pick]
+        pnl = np.where(won[idx] == 1, spa[idx] - 1.0, -1.0)
+        rule.append({'fold': fold_idx, 'bets': int(len(idx)), 'won': int(won[idx].sum()),
+                     'roi_sp_pct': round(100.0 * float(pnl.mean()), 1) if len(idx) else None})
+    emit('sameday_rule', rule)
     return results
 
 
@@ -288,18 +423,29 @@ def main():
     X_mkt = _with_market_column(X, sp, rids)
     emit('data', {'rows': len(X), 'races': len(set(rids)), 'inputs': X.shape[1]})
 
-    try:
-        offset_ablation(X_mkt, y, sp, rids)
-    except Exception as exc:
-        log.exception("DIAG offset ablation failed")
-        emit('ablation_failed', {'error': str(exc)})
-    try:
-        prices = load_early_prices(engine, hids)
-        emit('early_prices', {'runners_with_prices': len(prices)})
-        early_price_test(X, X_mkt, y, sp, rids, hids, prices)
-    except Exception as exc:
-        log.exception("DIAG early-price test failed")
-        emit('early_failed', {'error': str(exc)})
+    tests = tests_requested()
+    emit('tests', sorted(tests))
+    if 'ablation' in tests:
+        try:
+            offset_ablation(X_mkt, y, sp, rids)
+        except Exception as exc:
+            log.exception("DIAG offset ablation failed")
+            emit('ablation_failed', {'error': str(exc)})
+    if 'early' in tests:
+        try:
+            prices = load_early_prices(engine, hids)
+            emit('early_prices', {'runners_with_prices': len(prices)})
+            early_price_test(X, X_mkt, y, sp, rids, hids, prices)
+        except Exception as exc:
+            log.exception("DIAG early-price test failed")
+            emit('early_failed', {'error': str(exc)})
+    if 'sameday' in tests:
+        try:
+            feats = sameday_features(load_runner_day_info(engine))
+            sameday_test(X_mkt, y, sp, rids, hids, feats)
+        except Exception as exc:
+            log.exception("DIAG same-day test failed")
+            emit('sameday_failed', {'error': str(exc)})
     emit('done', {'seconds': round(time.time() - started)})
 
 
