@@ -237,3 +237,37 @@ def test_formblend_runs_and_reports_favourite_share(monkeypatch):
     assert summary['form_weight_0.0']['gap_vs_market'] == 0.0
     assert summary['form_weight_0.0']['top_pick_is_favourite_pct'] == 100.0
     assert any(b == 'formblend_chosen_ahead' for b, _ in out)
+
+
+def test_history_replay_only_scores_races_after_run_date():
+    from datetime import date
+    import numpy as np
+    import pandas as pd
+    from sklearn.linear_model import LogisticRegression
+    import ml_diagnostics as d
+    rng = np.random.default_rng(5)
+    rows, ys, sps, rids, hids, days = [], [], [], [], [], []
+    for r in range(120):
+        p = rng.dirichlet(np.ones(6))
+        w = rng.choice(6, p=p)
+        for i in range(6):
+            rows.append({'a': p[i] + rng.normal(scale=0.05), 'b': rng.normal()})
+            ys.append(int(i == w))
+            sps.append(round(1.0 / (p[i] * 0.85), 2))
+            rids.append(r)
+            hids.append(r * 10 + i)
+            days.append(pd.Timestamp('2026-01-01') + pd.Timedelta(days=r))
+    X = pd.DataFrame(rows)
+    y = pd.Series(ys)
+    model = LogisticRegression().fit(X, y)
+    bsp = {h: s * 1.05 for h, s in zip(hids, sps)}
+    out = d.replay_model(model, X, X.assign(market=0.0), y, sps, rids, hids, pd.Series(days), bsp,
+                         after=date(2026, 3, 31))
+    # Races 0..89 fall on or before 31 Mar; only the 30 after it are scored.
+    assert out['races'] == 30
+    assert out['first_race'] == '2026-04'
+    assert out['bsp_races'] == 30
+    assert out['top_pick_bsp']['bets'] == 30
+    gone = d.replay_model(model, X[['a']], X[['a']], y, sps, rids, hids, pd.Series(days), bsp,
+                          after=date(2026, 1, 1))
+    assert 'skipped' in gone
