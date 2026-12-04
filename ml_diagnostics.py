@@ -34,7 +34,8 @@ It prints lines that start with `DIAG|` to the log.
    track), ownbets (where the live model's own top picks were overconfident).
 
 ML_DIAGNOSTICS_TESTS picks which to run (comma list of ablation, early,
-sameday, weights, fresh, moves, track, ownbets, wetday, formblend; default all).
+sameday, weights, fresh, moves, track, ownbets, wetday, formblend, history;
+default all).
 ML_DIAG_FRESH_WEEKS sets how many recent weeks the fresh test replays (4).
 
 Run on the training service for one day only: set ML_DIAGNOSTICS_ON to
@@ -65,7 +66,7 @@ SAMEDAY_FEATURES = (
 )
 ONPACE = ('LEADER', 'ONPACE')
 ALL_TESTS = ('ablation', 'early', 'sameday', 'weights', 'fresh', 'moves', 'track', 'ownbets', 'wetday',
-             'formblend')
+             'formblend', 'history')
 FORM_WEIGHTS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0)
 
 
@@ -1145,6 +1146,177 @@ def formblend_test(X, y, sp, rids):
     return summary
 
 
+# ── 11. Every saved model, replayed on races after it was trained (Dec 2026) ─
+# Lists every model ever saved (backtest_best_model, ml_daily_refit), then
+# scores each one that can still be loaded on the races dated AFTER its run
+# date, so it never sees a race it was trained or judged on. It is scored the
+# way live scoring would: its own inputs, its own medians, its own market
+# blend. The market it is given is the starting price, which is sharper than
+# the price a bettor gets earlier, so these are a best case.
+# Reports, per model: log loss vs the market, how often its top pick is the
+# favourite, and its top pick and value bets at BSP after 8% (races where
+# every runner has a BSP) and at SP. Plus top pick at BSP by month, so models
+# can be compared on the same months.
+
+HISTORY_VALUE_EDGES = (1.1, 1.2, 1.3)
+
+
+def load_model_list(engine):
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        models = [dict(r._mapping) for r in conn.execute(text("""
+            SELECT id, run_date, model_name, model_type, model_version, is_active, promoted_at,
+                   deactivated_at, expected_feature_count, validation_bets, validation_roi,
+                   validation_strike_rate, combined_score, promotion_reason,
+                   (pkl_data IS NOT NULL AND length(pkl_data) > 0) AS has_file
+            FROM backtest_best_model ORDER BY id
+        """))]
+        try:
+            refits = [dict(r._mapping) for r in conn.execute(text("""
+                SELECT id, champion_id, trained_through, is_usable, pkl_data IS NOT NULL AS has_file, checks
+                FROM ml_daily_refit ORDER BY id
+            """))]
+        except Exception:
+            refits = []
+    return models, refits
+
+
+def load_bsp(engine, horse_ids):
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT horse_id, bsp FROM results WHERE bsp IS NOT NULL AND bsp > 1")).fetchall()
+    return {int(h): float(b) for h, b in rows}
+
+
+def _load_saved(engine, model_id):
+    import io
+    import joblib
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        blob = conn.execute(text("SELECT pkl_data FROM backtest_best_model WHERE id = :i"), {'i': model_id}).scalar()
+    return joblib.load(io.BytesIO(bytes(blob))) if blob else None
+
+
+def _model_inputs(model, X, X_mkt):
+    """The model's own inputs, gaps filled as it was trained. Returns
+    (frame, missing input names)."""
+    from daily_refit import champion_features
+    from model_classes import MARKET_OFFSET_COL, NATIVE_MISSING_ATTR
+    features = champion_features(model)
+    if not features:
+        raise ValueError('model carries no input list')
+    base = X_mkt if MARKET_OFFSET_COL in features else X
+    missing = [f for f in features if f not in base.columns]
+    out = base.reindex(columns=features)
+    if not getattr(model, NATIVE_MISSING_ATTR, False):
+        cols = [c for c in features if c != MARKET_OFFSET_COL]
+        medians = getattr(model, '_form_analyst_feature_medians', None) or {}
+        fill = {c: medians.get(c) for c in cols}
+        fill = {c: v for c, v in fill.items() if v is not None}
+        out[cols] = out[cols].fillna(fill)
+        out[cols] = out[cols].fillna(out[cols].median()).fillna(0.0)
+    return out, missing
+
+
+def _per_race_norm(p, rids):
+    s = pd.Series(np.clip(np.asarray(p, dtype=float), 1e-12, None))
+    return (s / s.groupby(pd.Series(list(rids))).transform('sum')).to_numpy()
+
+
+def _bets(pick, won, odds, commission=0.0):
+    n = int(pick.sum())
+    if not n:
+        return {'bets': 0, 'won': 0, 'roi_pct': None}
+    pnl = np.where(won[pick] == 1, (odds[pick] - 1.0) * (1.0 - commission), -1.0)
+    return {'bets': n, 'won': int(won[pick].sum()), 'roi_pct': round(100.0 * float(pnl.mean()), 1)}
+
+
+def replay_model(model, X, X_mkt, y, sp, rids, hids, dates, bsp, after):
+    """Score one saved model on races dated after `after`."""
+    from backtest import _predict_win_scores
+    from market_probability import blend_probabilities_by_race, fair_probabilities_by_race
+    from model_classes import model_blend_spec
+    keep = np.flatnonzero((dates.dt.date > after).to_numpy())
+    if not len(keep):
+        return {'skipped': 'no races after its run date'}
+    Xi, missing = _model_inputs(model, X.iloc[keep], X_mkt.iloc[keep])
+    if len(missing) > 0.2 * Xi.shape[1]:
+        return {'skipped': f'{len(missing)} of {Xi.shape[1]} inputs no longer exist', 'missing_examples': missing[:5]}
+    r = [rids[i] for i in keep]
+    raw = np.asarray(_predict_win_scores(model, Xi, race_ids=r), dtype=float)
+    mkt, _ = fair_probabilities_by_race([sp[i] for i in keep], r)
+    mkt = np.array([np.nan if m is None else m for m in mkt], dtype=float)
+    spec = model_blend_spec(model)
+    if spec is not None:
+        filled = np.where(np.isfinite(mkt), mkt, np.nan)
+        raw = blend_probabilities_by_race(raw, list(filled), r, spec)
+    frame = pd.DataFrame({'rid': r, 'p': _per_race_norm(raw, r), 'won': y.iloc[keep].to_numpy(dtype=int),
+                          'sp': np.array([np.nan if sp[i] is None else float(sp[i]) for i in keep]),
+                          'bsp': np.array([bsp.get(int(hids[i]), np.nan) if hids[i] is not None else np.nan for i in keep]),
+                          'month': dates.iloc[keep].dt.strftime('%Y-%m').to_numpy(), 'mkt': mkt})
+    frame = frame[frame.groupby('rid')['mkt'].transform(lambda s: s.notna().all())].reset_index(drop=True)
+    if frame.empty:
+        return {'skipped': 'no priced races after its run date'}
+    won = frame.won.to_numpy()
+    top = np.zeros(len(frame), dtype=bool)
+    top[frame.groupby('rid')['p'].idxmax().to_numpy()] = True
+    fav = np.zeros(len(frame), dtype=bool)
+    fav[frame.groupby('rid')['mkt'].idxmax().to_numpy()] = True
+    ll_model, races = _race_ll(frame.p.to_numpy(), won, frame.rid.tolist())
+    ll_mkt, _ = _race_ll(frame.mkt.to_numpy(), won, frame.rid.tolist())
+    out = {'races': races, 'first_race': frame.month.min(), 'last_race': frame.month.max(),
+           'inputs_missing': len(missing), 'market_blend': str(spec),
+           'gap_vs_market': round(ll_model - ll_mkt, 5),
+           'top_pick_is_favourite_pct': round(100.0 * (top & fav).sum() / races, 1),
+           'top_pick_sp': _bets(top, won, frame.sp.to_numpy())}
+    full_bsp = frame.groupby('rid')['bsp'].transform(lambda s: s.notna().all()).to_numpy()
+    b = frame[full_bsp].reset_index(drop=True)
+    if len(b):
+        bw = b.won.to_numpy()
+        bmkt = _per_race_norm(1.0 / b.bsp.to_numpy(), b.rid.tolist())
+        btop = np.zeros(len(b), dtype=bool)
+        btop[b.groupby('rid')['p'].idxmax().to_numpy()] = True
+        out['bsp_races'] = int(b.rid.nunique())
+        out['top_pick_bsp'] = _bets(btop, bw, b.bsp.to_numpy(), 0.08)
+        ratio = b.p.to_numpy() / np.clip(bmkt, 1e-9, None)
+        for e in HISTORY_VALUE_EDGES:
+            out[f'rated_{e}x_bsp'] = _bets(ratio >= e, bw, b.bsp.to_numpy(), 0.08)
+        out['top_pick_bsp_by_month'] = {
+            m: _bets(btop & (b.month.to_numpy() == m), bw, b.bsp.to_numpy(), 0.08)
+            for m in sorted(b.month.unique())}
+    return out
+
+
+def history_test(engine, X, X_mkt, y, sp, rids, hids, dates):
+    models, refits = load_model_list(engine)
+    for m in models:
+        emit('history_model', {k: (str(v) if v is not None and not isinstance(v, (int, float, bool)) else v)
+                               for k, v in m.items()})
+    emit('history_counts', {'models': len(models), 'with_file': sum(1 for m in models if m['has_file']),
+                            'daily_refits': len(refits),
+                            'refits_usable': sum(1 for r in refits if r.get('is_usable'))})
+    for r in refits:
+        emit('history_refit', {k: str(v) for k, v in r.items()})
+    bsp = load_bsp(engine, hids)
+    emit('history_bsp', {'runners_with_bsp': len(bsp)})
+    for m in models:
+        if not m['has_file']:
+            continue
+        started = time.time()
+        try:
+            model = _load_saved(engine, m['id'])
+            after = pd.Timestamp(m['run_date']).date()
+            out = replay_model(model, X, X_mkt, y, sp, rids, hids, dates, bsp, after)
+        except Exception as exc:
+            log.exception("DIAG history replay failed for model %s", m['id'])
+            out = {'error': f'{type(exc).__name__}: {exc}'[:300]}
+        finally:
+            model = None
+        emit('history_replay', {'id': m['id'], 'name': m['model_name'], 'run_date': str(m['run_date']),
+                                'was_active': bool(m['is_active'] or m['promoted_at']),
+                                'seconds': round(time.time() - started), **out})
+
+
 def main():
     from backtest import _with_market_column, build_training_set, engine, load_historical_data
     started = time.time()
@@ -1186,6 +1358,7 @@ def main():
         ('ownbets', lambda: own_picks_report(load_own_picks(engine))),
         ('wetday', lambda: wetday_test(X_mkt, y, sp, rids, hids, wetday_features(meeting_runner_frame(df)))),
         ('formblend', lambda: formblend_test(X, y, sp, rids)),
+        ('history', lambda: history_test(engine, X, X_mkt, y, sp, rids, hids, dates)),
     )
     for name, run in learning:
         if name not in tests:
