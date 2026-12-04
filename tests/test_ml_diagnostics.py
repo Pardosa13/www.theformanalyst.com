@@ -201,3 +201,39 @@ def test_sire_wet_rate_uses_earlier_days_only():
     # 'mud' sired 4 heavy winners from 8 runs on day 2 (day 3's own win not counted).
     expected = (4 + 30 * 0.10) / (8 + 30)
     assert abs(day3.iloc[0]['wd_sire_wet_rate'] - expected) < 1e-9
+
+
+def test_mix_ends_are_market_and_form():
+    import numpy as np
+    import ml_diagnostics as d
+    mkt = np.array([0.6, 0.3, 0.1, 0.5, 0.5])
+    form = np.array([0.2, 0.2, 0.6, 0.9, 0.1])
+    rids = [1, 1, 1, 2, 2]
+    assert np.allclose(d._mix(mkt, form, 0.0, rids), mkt)
+    assert np.allclose(d._mix(mkt, form, 1.0, rids), form)
+    half = d._mix(mkt, form, 0.5, rids)
+    assert np.allclose([half[:3].sum(), half[3:].sum()], [1.0, 1.0])
+
+
+def test_formblend_runs_and_reports_favourite_share(monkeypatch):
+    import numpy as np
+    import pandas as pd
+    import ml_diagnostics as d
+    rng = np.random.default_rng(3)
+    rows, ys, sps, rids = [], [], [], []
+    for r in range(300):
+        n = 8
+        skill = rng.normal(size=n)
+        p = np.exp(skill) / np.exp(skill).sum()
+        w = rng.choice(n, p=p)
+        for i in range(n):
+            rows.append({'a': skill[i] + rng.normal(scale=0.5), 'b': rng.normal()})
+            ys.append(int(i == w))
+            sps.append(round(1.0 / (p[i] * 0.85), 2))
+            rids.append(r)
+    out = []
+    monkeypatch.setattr(d, 'emit', lambda block, payload: out.append((block, payload)))
+    summary = d.formblend_test(pd.DataFrame(rows), pd.Series(ys), sps, rids)
+    assert summary['form_weight_0.0']['gap_vs_market'] == 0.0
+    assert summary['form_weight_0.0']['top_pick_is_favourite_pct'] == 100.0
+    assert any(b == 'formblend_chosen_ahead' for b, _ in out)
