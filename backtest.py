@@ -2652,6 +2652,14 @@ def parse_components_from_notes(notes_text):
     return components
 
 
+def _shift_points(value, up, step):
+    """Move a component's points up (better for the runner) or down by `step`
+    of their size. A penalty moved up shrinks toward zero; moved down it grows."""
+    value = float(value)
+    factor = 1.0 + step if (value >= 0) == up else 1.0 - step
+    return round(value * factor, 1)
+
+
 def run_component_analysis(df):
     """
     Track B: Parse all prediction notes, calculate per-component ROI.
@@ -2710,7 +2718,8 @@ def run_component_analysis(df):
             component_data[comp_name]['wins'] += 1 if won else 0
             component_data[comp_name]['sps'].append(sp)
             component_data[comp_name]['scores'].append(comp_score)
-            component_data[comp_name]['roi_contributions'].append(sp if won else -1.0)
+            # Profit on a 1-unit bet: a winner returns the price less the stake.
+            component_data[comp_name]['roi_contributions'].append(sp - 1.0 if won else -1.0)
 
     results = []
 
@@ -2730,15 +2739,18 @@ def run_component_analysis(df):
 
         roi_delta = roi - baseline_roi
 
+        # BOOST means "rate these runners higher": more points for a bonus,
+        # a smaller penalty for a penalty. REDUCE and MONITOR mean "rate them
+        # lower": fewer points for a bonus, a bigger penalty for a penalty.
         if roi > 10:
             verdict = 'BOOST'
-            suggested_value = round(current_value * 1.3, 1)
+            suggested_value = _shift_points(current_value, up=True, step=0.3)
         elif roi < -10:
             verdict = 'REDUCE'
-            suggested_value = round(current_value * 0.5, 1)
+            suggested_value = _shift_points(current_value, up=False, step=0.5)
         elif roi < -5:
             verdict = 'MONITOR'
-            suggested_value = round(current_value * 0.75, 1)
+            suggested_value = _shift_points(current_value, up=False, step=0.25)
         else:
             verdict = 'OK'
             suggested_value = current_value
