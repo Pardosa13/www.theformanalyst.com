@@ -257,8 +257,10 @@ def lay_return(won, betfair_price, commission=0.08):
     return -1.0 if won else (1 - commission) / (betfair_price - 1)
 
 
-def lay_record(session):
+def lay_record(session, since=None):
     """Live record of each lay rule: picks recorded on Best Bets before the jump.
+
+    since: count only races starting at or after it.
 
     {key: {'bets', 'priced', 'horse_lost_rate', 'roi'}}. roi is the return
     per 100 risked at the Betfair price, over the bets that have one.
@@ -272,8 +274,9 @@ def lay_record(session):
             "JOIN results r ON r.horse_id = h.id "
             "WHERE p.best_bet_routes LIKE :route AND r.finish_position > 0 "
             "AND rc.results_incomplete IS NOT TRUE AND p.best_bet_qualified_at IS NOT NULL "
-            "AND rc.start_time_utc IS NOT NULL AND p.best_bet_qualified_at < rc.start_time_utc"),
-            {'route': f'%{rule.key}%'}).fetchall()
+            "AND rc.start_time_utc IS NOT NULL AND p.best_bet_qualified_at < rc.start_time_utc"
+            + _since_sql(since)),
+            _params(rule, since)).fetchall()
         priced = [lay_return(row[0] == 1, row[1]) for row in rows if row[1] and row[1] > 1]
         out[rule.key] = {
             'bets': len(rows),
@@ -287,7 +290,18 @@ def lay_record(session):
 CHART_STAKE = 10.0
 
 
-def chart(session):
+def _since_sql(since):
+    return " AND rc.start_time_utc >= :since" if since else ""
+
+
+def _params(rule, since):
+    params = {'route': f'%{rule.key}%'}
+    if since:
+        params['since'] = since
+    return params
+
+
+def chart(session, since=None):
     """Running profit of each rule, one point per bet, for the Best Bets graph.
 
     Only bets listed on the Best Bets page before the jump count, in the
@@ -302,6 +316,7 @@ def chart(session):
     'profit', 'estimated', 'history': [{'date', 'meeting', 'race', 'horse',
     'price', 'won', 'profit', 'cumulative', 'estimate'} per bet]}]}.
     A horse that fits two rules is a bet on each rule's line.
+    since: count only races starting at or after it.
     """
     from sqlalchemy import text
     series = []
@@ -313,9 +328,9 @@ def chart(session):
             "JOIN meetings m ON m.id = rc.meeting_id JOIN results r ON r.horse_id = h.id "
             "WHERE p.best_bet_routes LIKE :route AND r.finish_position > 0 "
             "AND rc.results_incomplete IS NOT TRUE AND p.best_bet_qualified_at IS NOT NULL "
-            "AND rc.start_time_utc IS NOT NULL AND p.best_bet_qualified_at < rc.start_time_utc "
-            "ORDER BY rc.start_time_utc, h.id"),
-            {'route': f'%{rule.key}%'}).fetchall()
+            "AND rc.start_time_utc IS NOT NULL AND p.best_bet_qualified_at < rc.start_time_utc"
+            + _since_sql(since) + " ORDER BY rc.start_time_utc, h.id"),
+            _params(rule, since)).fetchall()
         lay = rule.bet == 'lay'
         history, good, profit, estimated = [], 0, 0.0, 0
         for day, meeting, race, horse, fin, sp, bsp in rows:

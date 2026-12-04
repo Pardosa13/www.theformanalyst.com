@@ -3578,9 +3578,22 @@ def dashboard():
 def _filter_ml_predictions(query):
     """Limit ML performance analytics to real ML scores written before the race started.
 
-    The query must already join Race.
+    With since_champion=1 on the request (the ML Data page sends it on every
+    call), also keep only races the current champion scored, so no section
+    mixes its record with the models it replaced. The query must already join
+    Race.
     """
-    return query.filter(Prediction.ml_score.isnot(None), ml_pre_race_clause(Prediction, Race))
+    query = query.filter(Prediction.ml_score.isnot(None), ml_pre_race_clause(Prediction, Race))
+    return _limit_to_champion_if_asked(query)
+
+
+def _limit_to_champion_if_asked(query):
+    """Apply the current champion's start when the request asks for it."""
+    from flask import has_request_context
+    if not has_request_context():
+        return query
+    since = _since_champion_arg()
+    return _filter_races_scored_since(query, since) if since else query
 
 def current_champion_since():
     """When the live champion model was promoted, or None when there is no champion.
@@ -3623,10 +3636,12 @@ def _since_champion_arg():
 
 
 def _join_ml_predictions_for_race_ids(query):
-    """Limit race-id discovery to races with ML scores written before the race started."""
-    return query.join(Prediction, Prediction.horse_id == Horse.id).filter(
+    """Limit race-id discovery to races with ML scores written before the race started
+    (and, with since_champion=1, to races the current champion scored)."""
+    query = query.join(Prediction, Prediction.horse_id == Horse.id).filter(
         Prediction.ml_score.isnot(None), ml_pre_race_clause(Prediction, Race)
     )
+    return _limit_to_champion_if_asked(query)
 
 def _build_ml_performance_race_results(track_filter="", date_from="", date_to="", since=None):
     """Return settled ML race results ordered exactly like the Machine Learning page.
@@ -12423,10 +12438,14 @@ def best_bets():
 
     # Live record of each rule's picks as win bets (betfair_check counts every
     # route that does not start with "place").
+    # The record, the LAY record and the graph restart with the current ML
+    # champion: these rules ride on its picks, so older models' bets are left out.
+    record_since = current_champion_since()
+
     live_record = {}
     try:
         import betfair_check
-        for row in betfair_check.best_bets_record(db.session).get('by_route', []):
+        for row in betfair_check.best_bets_record(db.session, since=record_since).get('by_route', []):
             live_record[row['key']] = row
     except Exception as e:
         db.session.rollback()
@@ -12434,14 +12453,14 @@ def best_bets():
 
     lay_record = {}
     try:
-        lay_record = best_bet_rules.lay_record(db.session)
+        lay_record = best_bet_rules.lay_record(db.session, since=record_since)
     except Exception as e:
         db.session.rollback()
         logger.warning("Best Bets lay record unavailable: %s", e, exc_info=True)
 
     record_chart = {'series': []}
     try:
-        record_chart = best_bet_rules.chart(db.session)
+        record_chart = best_bet_rules.chart(db.session, since=record_since)
     except Exception as e:
         db.session.rollback()
         logger.warning("Best Bets graph unavailable: %s", e, exc_info=True)
@@ -12450,6 +12469,7 @@ def best_bets():
     data_check_failures = data_checks.latest_failures(db.session)
 
     return render_template("best_bets.html",
+        record_since=record_since,
         data_check_failures=data_check_failures,
         record_chart=record_chart,
         rules=best_bet_rules.RULES,

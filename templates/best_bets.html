@@ -605,7 +605,7 @@
   <h5 style="margin:0 0 6px;font-weight:700">📒 The Rules &amp; How They Tested</h5>
   <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px">
     &ldquo;Tested&rdquo; is every runner that fit the rule in past races (February to November 2026 for the first rule, July to November for the $2&ndash;$3 trial), paid at Betfair prices after 8% commission. The &ldquo;not the favourite&rdquo; trial is tested on 17&ndash;29 Nov 2026 only, at the starting price. Every rule was picked after seeing the results, which flatters it.
-    &ldquo;Live&rdquo; counts only picks shown on this page before the jump, from 15 Nov 2026, as win bets &mdash; that is the real test.
+    &ldquo;Live&rdquo; counts only picks shown on this page before the jump{% if record_since %}, from {{ record_since.strftime('%d %b %Y') }} when the current ML model took over{% endif %}, as win bets &mdash; that is the real test. Bets made under older models are left out.
     The favourite comes from live Ladbrokes odds, so a pick can come and go as the market moves.
     Ratings are the analyzer, PFAI, the time rating and the class rating.
   </p>
