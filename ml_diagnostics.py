@@ -34,7 +34,7 @@ It prints lines that start with `DIAG|` to the log.
    track), ownbets (where the live model's own top picks were overconfident).
 
 ML_DIAGNOSTICS_TESTS picks which to run (comma list of ablation, early,
-sameday, weights, fresh, moves, track, ownbets, wetday; default all).
+sameday, weights, fresh, moves, track, ownbets, wetday, formblend; default all).
 ML_DIAG_FRESH_WEEKS sets how many recent weeks the fresh test replays (4).
 
 Run on the training service for one day only: set ML_DIAGNOSTICS_ON to
@@ -64,7 +64,9 @@ SAMEDAY_FEATURES = (
     'sd_onpace_x_bias', 'sd_back_x_bias', 'sd_inside_x_bias',
 )
 ONPACE = ('LEADER', 'ONPACE')
-ALL_TESTS = ('ablation', 'early', 'sameday', 'weights', 'fresh', 'moves', 'track', 'ownbets', 'wetday')
+ALL_TESTS = ('ablation', 'early', 'sameday', 'weights', 'fresh', 'moves', 'track', 'ownbets', 'wetday',
+             'formblend')
+FORM_WEIGHTS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0)
 
 
 def tests_requested():
@@ -1022,6 +1024,127 @@ def wetday_test(X_mkt, y, sp, rids, hids, feats):
     return results
 
 
+# ── 10. Form-only model blended with the market (Dec 2026) ─────────────────
+# The live model starts from the market's price, so its top pick is nearly
+# always the favourite. This trains a model that never sees today's price
+# (form, ratings, jockey, trainer, speed map) and mixes it with the market:
+#     strength = (1 - w) * log(market) + w * log(form model)
+# w = 0 is the market alone, w = 1 the form model alone. Each fold trains on
+# older races only and is scored on newer ones. "chosen ahead" uses, in each
+# fold, the weight that did best in the earlier folds, so it is a weight a
+# punter could really have picked. Bets settle at SP (fixed odds, no
+# commission); the market is the SP with the favourite-longshot bias removed.
+
+def _mix(market, form, w, rids):
+    m = np.log(np.clip(market, 1e-9, 1.0))
+    f = np.log(np.clip(form, 1e-9, 1.0))
+    s = pd.Series((1.0 - w) * m + w * f)
+    g = pd.Series(list(rids))
+    e = np.exp(s - s.groupby(g).transform('max'))
+    return (e / e.groupby(g).transform('sum')).to_numpy()
+
+
+def _new_book():
+    return {'races': 0, 'll': 0.0, 'fav_top': 0, 'top': [0, 0, 0.0], 'value_top': [0, 0, 0.0],
+            **{f'edge_{e}': [0, 0, 0.0] for e in EDGE_RATIOS}}
+
+
+def _settle(book, pick, won, odds):
+    book[0] += int(pick.sum())
+    book[1] += int(won[pick].sum())
+    book[2] += float(np.where(won[pick] == 1, odds[pick] - 1.0, -1.0).sum())
+
+
+def _score_mix(book, p, mkt, won, odds, rids):
+    ll, races = _race_ll(p, won, rids)
+    book['races'] += races
+    book['ll'] += ll * races
+    frame = pd.DataFrame({'rid': list(rids), 'p': p, 'm': mkt})
+    top = np.zeros(len(p), dtype=bool)
+    top[frame.groupby('rid')['p'].idxmax().to_numpy()] = True
+    fav = np.zeros(len(p), dtype=bool)
+    fav[frame.groupby('rid')['m'].idxmax().to_numpy()] = True
+    book['fav_top'] += int((top & fav).sum())
+    _settle(book['top'], top, won, odds)
+    ratio = p / np.clip(mkt, 1e-9, None)
+    _settle(book['value_top'], top & (ratio > 1.0), won, odds)
+    for e in EDGE_RATIOS:
+        _settle(book[f'edge_{e}'], ratio >= e, won, odds)
+
+
+def _book_out(book, ll_market):
+    if not book['races']:
+        return None
+    roi = lambda b: {'bets': b[0], 'won': b[1], 'roi_sp_pct': round(100.0 * b[2] / b[0], 1) if b[0] else None}
+    return {'races': book['races'],
+            'gap_vs_market': round(book['ll'] / book['races'] - ll_market, 5),
+            'top_pick_is_favourite_pct': round(100.0 * book['fav_top'] / book['races'], 1),
+            'top_pick': roi(book['top']),
+            'top_pick_above_market': roi(book['value_top']),
+            **{f'rated_{e}x_market': roi(book[f'edge_{e}']) for e in EDGE_RATIOS}}
+
+
+def formblend_test(X, y, sp, rids):
+    from backtest import WALK_FORWARD_EMBARGO_ROWS, WALK_FORWARD_N_SPLITS, _safe_time_series_splits, _fit_candidate, \
+        _predict_win_scores
+    from market_probability import fair_probabilities_by_race
+
+    splits = _safe_time_series_splits(len(X), WALK_FORWARD_N_SPLITS, WALK_FORWARD_EMBARGO_ROWS)
+    books = {w: _new_book() for w in FORM_WEIGHTS}
+    ahead = _new_book()
+    ahead_market = [0.0, 0]
+    ll_market_total, races_total = 0.0, 0
+    fold_gaps = {w: [] for w in FORM_WEIGHTS}
+    for fold_idx, (train_idx, test_idx) in enumerate(splits):
+        form = _form_model()
+        _fit_candidate(form, X.iloc[train_idx], y.iloc[train_idx], race_ids=[rids[i] for i in train_idx])
+        t_rids = [rids[i] for i in test_idx]
+        mkt, _ = fair_probabilities_by_race([sp[i] for i in test_idx], t_rids)
+        mkt = np.array([np.nan if v is None else v for v in mkt], dtype=float)
+        odds = np.array([np.nan if sp[i] is None else float(sp[i]) for i in test_idx], dtype=float)
+        bad = set(r for r, m, o in zip(t_rids, mkt, odds) if not (np.isfinite(m) and np.isfinite(o) and o > 1))
+        keep = np.array([r not in bad for r in t_rids])
+        if keep.sum() == 0:
+            continue
+        idx = np.asarray(test_idx)[keep]
+        r = [x for x, k in zip(t_rids, keep) if k]
+        mkt, odds = mkt[keep], odds[keep]
+        won = y.iloc[idx].to_numpy(dtype=int)
+        form_p = np.asarray(_predict_win_scores(form, X.iloc[idx], race_ids=r), dtype=float)
+        ll_m, races = _race_ll(mkt, won, r)
+        ll_market_total += ll_m * races
+        races_total += races
+        out = {'fold': fold_idx, 'races': races}
+        for w in FORM_WEIGHTS:
+            p = _mix(mkt, form_p, w, r)
+            _score_mix(books[w], p, mkt, won, odds, r)
+            gap = _race_ll(p, won, r)[0] - ll_m
+            out[f'gap_w{w}'] = round(gap, 5)
+        # The weight that did best in earlier folds, used on this fold.
+        if fold_idx and any(fold_gaps[w] for w in FORM_WEIGHTS):
+            best = min(FORM_WEIGHTS, key=lambda w: float(np.mean(fold_gaps[w])))
+            out['chosen_ahead_w'] = best
+            _score_mix(ahead, _mix(mkt, form_p, best, r), mkt, won, odds, r)
+            ahead_market[0] += ll_m * races
+            ahead_market[1] += races
+        for w in FORM_WEIGHTS:
+            fold_gaps[w].append(out[f'gap_w{w}'])
+        emit('formblend_fold', out)
+    if not races_total:
+        emit('formblend_summary', {'error': 'no races scored'})
+        return None
+    ll_market = ll_market_total / races_total
+    summary = {f'form_weight_{w}': _book_out(books[w], ll_market) for w in FORM_WEIGHTS}
+    for name, value in summary.items():
+        emit('formblend_weight', {'blend': name, **(value or {})})
+    # Compared with the market on the same (later) folds the weight was used on.
+    ahead_ll = ahead_market[0] / ahead_market[1] if ahead_market[1] else None
+    emit('formblend_chosen_ahead', {'note': 'weight picked from earlier folds only', **(_book_out(ahead, ahead_ll) or {})})
+    emit('formblend_summary', {'races': races_total, 'market_logloss_per_race': round(ll_market, 5),
+                               'fold_gaps': {str(w): [round(g, 4) for g in v] for w, v in fold_gaps.items()}})
+    return summary
+
+
 def main():
     from backtest import _with_market_column, build_training_set, engine, load_historical_data
     started = time.time()
@@ -1062,6 +1185,7 @@ def main():
         ('track', lambda: track_test(X_mkt, y, sp, rids, dates, race_tracks(df, rids))),
         ('ownbets', lambda: own_picks_report(load_own_picks(engine))),
         ('wetday', lambda: wetday_test(X_mkt, y, sp, rids, hids, wetday_features(meeting_runner_frame(df)))),
+        ('formblend', lambda: formblend_test(X, y, sp, rids)),
     )
     for name, run in learning:
         if name not in tests:
