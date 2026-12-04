@@ -72,3 +72,13 @@ def test_best_bets_record_counts_only_pre_race_picks():
     routes = {r['key']: r['bets'] for r in rec['by_route']}
     assert routes == {'maiden': 1, 'proven_edge': 1, 'value_top_pick': 1}
     assert rec['by_month'][0]['key'] == '2026-08'
+
+
+def test_best_bets_record_restarts_from_a_date():
+    """The Best Bets page passes the current ML champion's start: older races drop out."""
+    before = betfair_check.best_bets_record(_session(), since='2026-07-31 00:00:00')
+    assert before['total']['bets'] == 2
+    later = betfair_check.best_bets_record(_session(), since='2026-08-02 00:00:00')
+    assert later['total']['bets'] == 0
+    assert later['excluded_after_start'] == 0
+    assert later['by_route'] == []

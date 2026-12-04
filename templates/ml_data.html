@@ -488,7 +488,7 @@
 </div>
 
 <!-- ML Overview tiles: the current champion's races only. -->
-{% if champion_since %}<p class="text-muted" style="font-size:13px;margin:0 0 8px">These results, the cumulative P&amp;L and the monthly table count only races the current champion scored, from {{ champion_since.strftime('%d %b %Y') }}. Every other section below uses all ML races.</p>{% endif %}
+{% if champion_since %}<p class="text-muted" style="font-size:13px;margin:0 0 8px">Every result on this page counts only races the current champion scored before the jump, from {{ champion_since.strftime('%d %b %Y') }}. Older models' races are left out.</p>{% endif %}
 {% if ml_performance_stats %}
 <div class="overview-grid">
   <div class="overview-tile">
@@ -824,7 +824,9 @@ const filterParams = new URLSearchParams({
     date_from: '{{ filters.date_from }}',
     date_to: '{{ filters.date_to }}',
     limit: '{{ filters.limit or 'all' }}',
-    source: 'ml'
+    source: 'ml',
+    // Every section counts only races the current champion scored.
+    since_champion: '1'
 });
 
 document.addEventListener('DOMContentLoaded', function() {

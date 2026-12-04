@@ -109,20 +109,28 @@ _PRE_RACE = """ AND rc.start_time_utc IS NOT NULL AND COALESCE(
              ELSE p.best_bet_qualified_at END, rc.start_time_utc) < rc.start_time_utc"""
 
 
-def best_bets_record(session):
-    """Settled Best Bets known before the jump: totals, by route and by month."""
+def best_bets_record(session, since=None):
+    """Settled Best Bets known before the jump: totals, by route and by month.
+
+    since: count only races starting at or after it (the Best Bets page
+    passes the current ML champion's start, so the record restarts with it).
+    """
+    window = " AND rc.start_time_utc >= :since" if since else ""
     params = {'keep': 1 - BETFAIR_COMMISSION}
-    sel = "SELECT r.finish_position AS fin, r.sp, r.bsp" + _BEST_BET_BASE + _PRE_RACE
+    if since:
+        params['since'] = since
+    sel = "SELECT r.finish_position AS fin, r.sp, r.bsp" + _BEST_BET_BASE + _PRE_RACE + window
     total = _summarise(session.execute(text(_AGG.format(sel=sel)), params).fetchone())
     excluded = session.execute(text(
-        "SELECT COUNT(*)" + _BEST_BET_BASE + " AND NOT (1=1" + _PRE_RACE + ")"), {}).scalar() or 0
+        "SELECT COUNT(*)" + _BEST_BET_BASE + " AND NOT (1=1" + _PRE_RACE + ")" + window), params).scalar() or 0
 
     by_route = []
     route_rows = session.execute(text(
         "SELECT COALESCE(NULLIF(p.best_bet_routes, ''), 'posted') AS route, r.finish_position AS fin, r.sp, r.bsp"
-        + _BEST_BET_BASE + _PRE_RACE)).fetchall()
+        + _BEST_BET_BASE + _PRE_RACE + window), params).fetchall()
     by_month_raw = session.execute(text(
-        "SELECT m.date AS d, r.finish_position AS fin, r.sp, r.bsp" + _BEST_BET_BASE + _PRE_RACE)).fetchall()
+        "SELECT m.date AS d, r.finish_position AS fin, r.sp, r.bsp" + _BEST_BET_BASE + _PRE_RACE + window),
+        params).fetchall()
 
     def fold(rows, keyfn):
         out = {}
