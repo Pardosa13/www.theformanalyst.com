@@ -38,10 +38,20 @@ def _overlays(x, p, rows, name):
 
 def run(ctx):
     d = frame.build(ctx)
-    d = d[(d.date >= FORWARD_FROM) & d.mkt_p.notna()].copy()
-    d["ml_p"] = np.where(d.ml_fwd.fillna(False).astype(bool), d.ml_prob, np.nan)
+    d = d[d.date >= FORWARD_FROM].copy()
+    d["ml_p"] = np.where(d.ml_fwd.astype("boolean").fillna(False).astype(bool), d.ml_prob, np.nan)
     d["pfai_p"] = np.where(d.pfai_price > 1, 1 / d.pfai_price, np.nan)
     d["a_p"] = d.a_prob
+    # How many races per week have each number for every runner (finds gaps).
+    wk = d.date.dt.to_period("W").astype(str)
+    full = lambda c: d[c].notna().groupby(d.race_id).transform("all")
+    cov = pd.DataFrame({"week": wk, "race_id": d.race_id, "bsp": full("mkt_p"),
+                        "ml_before_jump": full("ml_p"), "pfai": full("pfai_p"), "analyzer": full("a_p")})
+    cov = cov.drop_duplicates("race_id").groupby("week").agg(
+        races=("race_id", "size"), bsp=("bsp", "sum"), ml_before_jump=("ml_before_jump", "sum"),
+        pfai=("pfai", "sum"), analyzer=("analyzer", "sum")).reset_index()
+    ctx.table("blends.coverage_by_week", list(cov.columns), [tuple(r) for r in cov.itertuples(index=False)])
+    d = d[d.mkt_p.notna()].copy()
     # One common set of races: every runner has the market and all three signals.
     have = d[["ml_p", "pfai_p", "a_p"]].notna().all(axis=1) & (d[["ml_p", "pfai_p", "a_p"]] > 0).all(axis=1)
     d = d[have.groupby(d.race_id).transform("all")].copy()
