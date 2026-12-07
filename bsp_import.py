@@ -34,6 +34,7 @@ import logging
 import os
 import re
 import sys
+import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
@@ -242,14 +243,30 @@ def months_to_load(today=None):
             year, month = year + 1, 1
 
 
-def download(year, month):
-    """CSV text, or None when the month is not published yet."""
+DOWNLOAD_TRIES = 4
+
+
+def download(year, month, tries=DOWNLOAD_TRIES, wait=10):
+    """CSV text, or None when the month is not published yet.
+
+    A dropped connection or a server error is tried again a few times,
+    because one network blip used to crash the whole run.
+    """
     url = BASE_URL.format(year=year, month=month)
-    response = requests.get(url, timeout=120)
-    if response.status_code == 404:
-        return None
-    response.raise_for_status()
-    return response.content.decode('utf-8-sig')
+    for attempt in range(1, tries + 1):
+        try:
+            response = requests.get(url, timeout=120)
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            return response.content.decode('utf-8-sig')
+        except requests.RequestException as e:
+            status = getattr(getattr(e, 'response', None), 'status_code', None)
+            if (status is not None and status < 500) or attempt == tries:
+                raise
+            log.warning('%s-%02d download failed (try %s of %s): %s; trying again',
+                        year, month, attempt, tries, e)
+            time.sleep(wait * attempt)
 
 
 def parse(csv_text):
