@@ -121,3 +121,40 @@ def test_import_end_to_end_on_postgres():
     with engine.begin() as conn:
         conn.execute(text('DROP TABLE IF EXISTS betfair_prices, betfair_import_files'))
     db.metadata.drop_all(engine)
+
+
+def test_download_tries_again_after_a_dropped_connection(monkeypatch):
+    import requests
+
+    class Resp:
+        status_code = 200
+        content = b'\xef\xbb\xbfA,B\n1,2\n'
+
+        def raise_for_status(self):
+            pass
+
+    calls = []
+
+    def fake_get(url, timeout):
+        calls.append(url)
+        if len(calls) < 3:
+            raise requests.exceptions.ChunkedEncodingError('Connection broken: Broken pipe')
+        return Resp()
+
+    monkeypatch.setattr(bi.requests, 'get', fake_get)
+    monkeypatch.setattr(bi.time, 'sleep', lambda s: None)
+    assert bi.download(2026, 10) == 'A,B\n1,2\n'
+    assert len(calls) == 3
+
+
+def test_download_gives_up_after_the_last_try(monkeypatch):
+    import pytest
+    import requests
+
+    def fake_get(url, timeout):
+        raise requests.exceptions.ConnectionError('down')
+
+    monkeypatch.setattr(bi.requests, 'get', fake_get)
+    monkeypatch.setattr(bi.time, 'sleep', lambda s: None)
+    with pytest.raises(requests.exceptions.ConnectionError):
+        bi.download(2026, 10, tries=2)
