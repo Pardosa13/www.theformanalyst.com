@@ -567,6 +567,8 @@
 
 
 <style>
+  .super-bet-badge { display:inline-block; margin:4px 0 2px; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:800;
+    color:#facc15; background:rgba(250,204,21,0.12); border:1px solid rgba(250,204,21,0.55); }
   .rule-chip {
     display: inline-block; margin: 2px 0; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
     background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7;
@@ -587,7 +589,7 @@
 <!-- Page header -->
 <div class="bets-header">
   <h2>🎯 Best Bets &mdash; What The ML Picks</h2>
-  <p>A short-list to <strong>check against the replays</strong>, not sure things. The first two rules pick the <strong>favourite</strong> when it is also the <strong>ML model's top pick</strong>. The first rule wants at most one other rating to agree. The second, a trial from 21 Nov 2026, wants a <strong>$2&ndash;$3</strong> favourite that <strong>PFAI</strong> also has on top and the analyzer does not. The third, a trial from 30 Nov 2026, is the opposite: the <strong>ML's top pick when it is not the favourite</strong>. Three more trials from 9 Dec 2026 take the <strong>ML's top pick</strong>, favourite or not: at <strong>$2&ndash;$3</strong>; when the favourite, the analyzer and PFAI all have it on top too; and when the ML has it <strong>10&ndash;20 points clear</strong> of its second pick. Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
+  <p>A short-list to <strong>check against the replays</strong>, not sure things. The first two rules pick the <strong>favourite</strong> when it is also the <strong>ML model's top pick</strong>. The first rule wants at most one other rating to agree. The second, a trial from 21 Nov 2026, wants a <strong>$2&ndash;$3</strong> favourite that <strong>PFAI</strong> also has on top and the analyzer does not. The third, a trial from 30 Nov 2026, is the opposite: the <strong>ML's top pick when it is not the favourite</strong>. Three more trials from 9 Dec 2026 take the <strong>ML's top pick</strong>, favourite or not: at <strong>$2&ndash;$3</strong>; when the favourite, the analyzer and PFAI all have it on top too; and when the ML has it <strong>10&ndash;20 points clear</strong> of its second pick. A pick marked <strong>&#11088; Super Bet</strong> is the $2&ndash;$3 ML pick that also fits at least one other rule (a trial from 9 Dec 2026). Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
      The favourite rules win and place often, at short prices. In testing they sat close to break even at <strong>Betfair prices</strong> and lost at the starting price, so the price you take matters.
      The old place rules were taken off this page on 15 Nov 2026.</p>
 </div>
@@ -664,6 +666,7 @@
     A horse that fits two rules counts once on each rule's line.
     <strong style="color:var(--text-primary)">Dashed lines</strong> are the three trials added 9 Dec 2026. They count every race since the current ML model took over,
     not only picks shown here, so they start from that day. &ldquo;Favourite&rdquo; and the $2&ndash;$3 price use the last Ladbrokes price before the jump.
+    The thick gold line is the <strong>&#11088; Super Bet</strong>, counted the same way.
   </p>
   {% if chart_series %}
   <div class="rule-toggles" id="bbChartButtons" style="margin-bottom:12px"></div>
@@ -858,6 +861,7 @@
                     {{ bet.horse_name }}
                     {% if bet.race_started %}<span class="edge-badge" title="This race has started. The pick shown was made before the jump.">Started</span>{% endif %}
                   </div>
+                  {% if bet.super %}<div><span class="super-bet-badge" title="The ML pick at $2-$3 that fits at least one other rule. A trial from 9 Dec 2026, not a sure thing.">&#11088; Super Bet</span></div>{% endif %}
                   <div class="horse-form" title="Form, oldest to newest (x = spell)">Form {{ bet.last10 or '—' }}</div>
                   <div class="muted-note">{% if bet.bet_type == 'win' %}🏆 Suggested: WIN bet{% else %}🥉 Suggested: PLACE bet{% endif %} (Betfair price tested best)</div>
                 </td>
@@ -992,7 +996,9 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
   const trackColours = ['#2dd4bf', '#e2e8f0', '#818cf8'];
   let pickIndex = 0;
   let trackIndex = 0;
+  const isSuper = (s) => s.key === 'super_bet';
   const colours = series.map((s) => (s.kind === 'lay' ? '#fb923c'
+    : isSuper(s) ? '#fde047'
     : s.backfilled ? trackColours[trackIndex++ % trackColours.length]
     : pickColours[pickIndex++ % pickColours.length]));
   const on = new Set(series.map((_, i) => i));
@@ -1028,8 +1034,8 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
       data: s.history.map((h, n) => ({ x: n + 1, y: h.cumulative })),
       borderColor: colours[i],
       backgroundColor: colours[i],
-      borderWidth: 2,
-      borderDash: s.backfilled ? [6, 4] : [],
+      borderWidth: isSuper(s) ? 3.5 : 2,
+      borderDash: s.backfilled && !isSuper(s) ? [6, 4] : [],
       tension: 0,
       pointRadius: many ? 2.2 : 3.5,
       pointBorderWidth: 0,
