@@ -63,7 +63,8 @@ def test_rules_taken_off_the_page_no_longer_pick():
     """15 Nov 2026: ML + PFAI + favourite, 3+ ratings in 8-11 runners and 3+
     ratings under $2 were removed. 21 Nov 2026: the $2-$3 ML + PFAI trial was added.
     30 Nov 2026: the ML-pick-not-the-favourite trial was added."""
-    assert _keys(bbr.RULES) == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav']
+    assert _keys(bbr.RULES) == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav',
+                                'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap']
     # $3.00 is outside the trial's $2-$3 band, so only the quiet rule fits.
     assert _keys(bbr.rules_for(_sig(ml=True, pf=True), True, 3.0, 12)) == ['agree_ml_fav_quiet']
     assert _keys(bbr.rules_for(_sig(ml=True, pf=True, t=True), True, 3.0, 12)) == []
@@ -104,8 +105,10 @@ def test_race_signals_read_the_top_picks_and_the_saved_ratings():
     signals, has_ratings = bbr.race_signals(race)
     assert has_ratings
     assert set(signals) == {1, 2, 3}                       # the scratched runner is left out
-    assert signals[1] == {'a': True, 'ml': False, 'pf': False, 't': True, 'w': True, 'n4': 3, 'ml_other': True}
-    assert signals[2] == {'a': False, 'ml': True, 'pf': True, 't': False, 'w': False, 'n4': 1, 'ml_other': False}
+    assert signals[1] == {'a': True, 'ml': False, 'pf': False, 't': True, 'w': True, 'n4': 3, 'ml_other': True,
+                          'ml_gap': None}
+    assert signals[2] == {'a': False, 'ml': True, 'pf': True, 't': False, 'w': False, 'n4': 1, 'ml_other': False,
+                          'ml_gap': None}
     assert signals[3]['n4'] == 0 and signals[3]['ml_other']
 
 
@@ -208,9 +211,13 @@ def test_chart_runs_a_line_per_rule_with_one_point_per_bet():
           (1,1,3.0,3.4),(2,5,3.0,3.0),(3,5,2.5,null),(4,1,2.0,null),(5,1,9.0,9.0);
     """)
     out = bbr.chart(s)
-    quiet, trial, not_fav, lay = out['series']
+    quiet, trial, not_fav, pick_2to3, all3, gap, lay = out['series']
     assert [x['key'] for x in out['series']] == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav',
+                                                 'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap',
                                                  'lay_fav_ml_other_3of4']
+    # The 9 Dec trials take their line from every race the champion scored (track_chart):
+    # with no champion there is none.
+    assert all(x['backfilled'] and x['bets'] == 0 for x in (pick_2to3, all3, gap))
     assert not_fav['bets'] == 0
     # Quiet rule: +$20 (won at $3), then -$10. The pick listed after the jump is left out.
     assert (quiet['kind'], quiet['bets'], quiet['won'], quiet['profit']) == ('pick', 2, 1, 10.0)
@@ -254,15 +261,15 @@ def test_track_lines_for_the_ml_top_pick():
     top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.40, 80, 9, 2.5), _runner(2, 0.5, 0.25, 70, 5, 4.0),
                                      _runner(3, 0.2, 0.10, 60, 3, 8.0)])
     assert top['horse_id'] == 1
-    assert keys == ['track_ml_2to3', 'track_ml_all3', 'track_ml_gap10to20']
+    assert keys == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap']
     # $3.00 is outside $2-$3; not the favourite; analyzer prefers another; 5 points clear.
     top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.30, 70, 9, 3.0), _runner(2, 0.5, 0.25, 80, 5, 2.2)])
     assert keys == []
     # No Ladbrokes price: no $2-$3 and no favourite, but the gap still counts.
     top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.45, 80, 9, None), _runner(2, 0.5, 0.30, 70, 5, None)])
-    assert keys == ['track_ml_gap10to20']
+    assert keys == ['agree_ml_gap']
     # 20 points clear is outside 10-20.
-    assert 'track_ml_gap10to20' not in bbr.track_line_keys(
+    assert 'agree_ml_gap' not in bbr.track_line_keys(
         [_runner(1, 0.9, 0.50, 80, 9, None), _runner(2, 0.5, 0.30, 70, 5, None)])[1]
     assert bbr.track_line_keys([]) == (None, [])
 
@@ -309,15 +316,38 @@ def test_track_chart_counts_the_champions_races_with_the_pre_jump_price():
         insert into live_odds_snapshots(race_id,horse_id,odds,captured_at) values
           (1,1,2.6,'2026-12-05 04:55:00'),(1,2,3.2,'2026-12-05 04:55:00'),(1,1,3.5,'2026-12-05 05:01:00');
     """)
-    assert bbr.track_chart(s, None) == []
+    assert [x['bets'] for x in bbr.track_chart(s, None)] == [0, 0, 0]
     out = {x['key']: x for x in bbr.track_chart(s, '2026-12-04 00:00:00')}
-    assert list(out) == [line.key for line in bbr.TRACK_LINES]
+    assert list(out) == [rule.key for rule in bbr.RULES if rule.backfilled]
     for key in out:
         x = out[key]
-        assert (x['kind'], x['bets'], x['won'], x['profit']) == ('track', 1, 1, 24.0)
+        assert (x['kind'], x['backfilled'], x['bets'], x['won'], x['profit']) == ('pick', True, 1, 1, 24.0)
         h = x['history'][0]
         assert (h['horse'], h['price'], h['cumulative']) == ('Alpha', 3.4, 24.0)
     # With the odds table gone, only the gap line is left.
     s.c.execute("drop table live_odds_snapshots")
     out = {x['key']: x['bets'] for x in bbr.track_chart(s, '2026-12-04 00:00:00')}
-    assert out == {'track_ml_2to3': 0, 'track_ml_all3': 0, 'track_ml_gap10to20': 1}
+    assert out == {'agree_ml_2to3': 0, 'agree_ml_all3': 0, 'agree_ml_gap': 1}
+
+
+def test_ml_pick_trial_rules():
+    price_in, price_out = 2.5, 3.0
+    # The ML's top pick at $2-$3, not the favourite, 5 points clear: only the price rule.
+    assert _keys(bbr.ml_pick_rules_for(_sig(ml=True, ml_gap=0.05), False, price_in)) == ['agree_ml_2to3']
+    # Favourite, analyzer and PFAI top, 15 points clear, at $3: all three agree + gap.
+    assert _keys(bbr.ml_pick_rules_for(_sig(ml=True, a=True, pf=True, ml_gap=0.15), True, price_out)) == \
+        ['agree_ml_all3', 'agree_ml_gap']
+    # Not the favourite: never "all three agree".
+    assert _keys(bbr.ml_pick_rules_for(_sig(ml=True, a=True, pf=True, ml_gap=0.25), False, price_out)) == []
+    # Not the ML's top pick: nothing.
+    assert bbr.ml_pick_rules_for(_sig(a=True, pf=True, ml_gap=None), True, price_in) == []
+    assert bbr.ml_pick_rules_for(None, True, price_in) == []
+
+
+def test_race_signals_give_the_ml_gap_to_the_top_pick_only():
+    horses = [SimpleNamespace(id=1, csv_data={'horse number': 1}, is_scratched=False,
+                              prediction=SimpleNamespace(score=50, ml_score=0.9, ml_win_probability=0.40)),
+              SimpleNamespace(id=2, csv_data={'horse number': 2}, is_scratched=False,
+                              prediction=SimpleNamespace(score=60, ml_score=0.5, ml_win_probability=0.28))]
+    signals, _ = bbr.race_signals(SimpleNamespace(race_number=3, horses=horses, ratings_json=None))
+    assert round(signals[1]['ml_gap'], 2) == 0.12 and signals[2]['ml_gap'] is None

@@ -45,6 +45,10 @@ class Rule:
     win_roi: float      # Betfair price after commission
     place_roi: float    # Betfair place price after commission; None when not measured
     note: str = ''
+    # True: the graph line counts every race since the current ML model took
+    # over, worked out from stored prices (track_chart), not just the picks
+    # recorded on the page.
+    backfilled: bool = False
 
 
 RULES = (
@@ -65,6 +69,25 @@ RULES = (
          '+20.8% at the starting price (no Betfair prices loaded yet, so the return shown is at SP). '
          'All the profit came from $4-$7 (32 bets, +$242); under $4 lost. The champion before it '
          'lost 22% on these picks. Too few bets to trust yet.'),
+    # Added 9 Dec 2026 from a read-only look at the current champion's first
+    # 238 top picks (4-9 Dec 2026). Tested figures are the ML's top pick in
+    # every race it scored, chosen on the last Ladbrokes price before the
+    # jump and paid at the starting price.
+    Rule('agree_ml_2to3',
+         'ML top pick at $2-$3 (favourite or not)',
+         'ML pick $2-3', 'win', 80, 47.5, None, 15.9, None,
+         'Added 9 Dec 2026 as a trial. 80 bets 4-9 Dec 2026: 38 won, +15.9% at the starting price. '
+         'Under $2 and over $3 lost. Six days of races: too few to trust.', backfilled=True),
+    Rule('agree_ml_all3',
+         'ML top pick that is also the favourite, the analyzer top pick and the PFAI top pick',
+         'ML + all 3 agree', 'win', 55, 41.8, None, -3.5, None,
+         'Added 9 Dec 2026 as a trial. 55 bets 4-9 Dec 2026: 23 won, -3.5% at the starting price. '
+         'Wins often but at short prices. Too few bets to trust.', backfilled=True),
+    Rule('agree_ml_gap',
+         "ML top pick 10-20 points clear of the ML's second pick (win chance)",
+         'ML 10-20 pts clear', 'win', 56, 41.1, None, 2.0, None,
+         'Added 9 Dec 2026 as a trial. 56 bets 4-9 Dec 2026: 23 won, +2.0% at the starting price. '
+         'Under 2 points clear lost 39%; 20+ points clear lost 24% (prices too short).', backfilled=True),
 )
 RULES_BY_KEY = {rule.key: rule for rule in RULES}
 ROUTE_KEYS = tuple(rule.key for rule in RULES)
@@ -157,6 +180,13 @@ def race_signals(race):
     a_top = max(active, key=lambda h: h.prediction.score or 0).id if active else None
     with_ml = [h for h in active if h.prediction.ml_score is not None]
     ml_top = max(with_ml, key=lambda h: h.prediction.ml_score).id if with_ml else None
+    ml_gap = None
+    if len(with_ml) > 1:
+        first, second = sorted(with_ml, key=lambda h: h.prediction.ml_score, reverse=True)[:2]
+        p1 = getattr(first.prediction, 'ml_win_probability', None)
+        p2 = getattr(second.prediction, 'ml_win_probability', None)
+        if p1 is not None and p2 is not None:
+            ml_gap = p1 - p2
 
     signals = {}
     for h in active:
@@ -165,6 +195,7 @@ def race_signals(race):
              'pf': r.get('pf') == 1, 't': r.get('t') == 1, 'w': r.get('w') == 1}
         s['n4'] = sum(1 for key in ('a', 'pf', 't', 'w') if s[key])
         s['ml_other'] = ml_top is not None and h.id != ml_top
+        s['ml_gap'] = ml_gap if s['ml'] else None
         signals[h.id] = s
     return signals, has_ratings
 
@@ -191,6 +222,26 @@ def not_favourite_rules_for(signals, is_favourite):
     if not signals or is_favourite or not signals['ml']:
         return []
     return [RULES_BY_KEY['agree_ml_not_fav']]
+
+
+def ml_pick_rules_for(signals, is_favourite, price):
+    """Trial rules for the ML's top pick (9 Dec 2026), favourite or not.
+
+    price is its live Ladbrokes win price. ML pick at $2-$3; ML pick that is
+    also the favourite and the analyzer and PFAI top pick; ML pick 10-20
+    points clear of the ML's second pick.
+    """
+    if not signals or not signals.get('ml'):
+        return []
+    keys = []
+    if _in_band(price, 2.0, 3.0):
+        keys.append('agree_ml_2to3')
+    if is_favourite and signals.get('a') and signals.get('pf'):
+        keys.append('agree_ml_all3')
+    gap = signals.get('ml_gap')
+    if gap is not None and 0.10 <= gap < 0.20:
+        keys.append('agree_ml_gap')
+    return [RULES_BY_KEY[key] for key in keys]
 
 
 def _in_band(price, low, high):
@@ -317,10 +368,22 @@ def chart(session, since=None):
     'price', 'won', 'profit', 'cumulative', 'estimate'} per bet]}]}.
     A horse that fits two rules is a bet on each rule's line.
     since: count only races starting at or after it.
+    Rules with backfilled=True take their line from track_chart instead:
+    every race since the current ML model took over.
     """
     from sqlalchemy import text
     series = []
+    backfilled = {}
+    if any(rule.backfilled for rule in ALL_RULES):
+        try:
+            backfilled = {s['key']: s for s in track_chart(session, since)}
+        except Exception:
+            # Keep the rest of the graph when these lines cannot be worked out.
+            session.rollback()
     for rule in ALL_RULES:
+        if rule.backfilled:
+            series.append(backfilled.get(rule.key) or _empty_series(rule))
+            continue
         rows = session.execute(text(
             "SELECT m.date AS day, m.meeting_name AS meeting, rc.race_number AS race, h.horse_name AS horse, "
             "r.finish_position AS fin, r.sp, r.bsp "
@@ -360,37 +423,18 @@ def chart(session, since=None):
     return {'series': series}
 
 
-# Tracking lines: graph-only lines for the ML's top pick, worked out from the
-# stored data for every race the current champion scored (the same races as
-# the ML Data page), so each line starts with the champion and grows daily
-# without anyone opening the page. They are not listed as picks.
-# From a read-only look on 9 Dec 2026 at the champion's first 238 top picks,
-# at the starting price: $2-$3 was the only price band in profit (81 bets,
-# 36 won, +4.9%); the analyzer, PFAI and the market all agreeing broke even
-# (51 bets, 22 won); 10-20 points clear of the second pick made +2.0%
-# (56 bets, 23 won). Six days of races: too few to trust.
-# "Favourite" and the price are the last Ladbrokes price taken before the
-# jump (live_odds_snapshots), never the starting price, so nothing here uses
-# what was only known after the race. Each bet is settled at the starting
-# price like the other picks.
-@dataclass(frozen=True)
-class TrackLine:
-    key: str
-    name: str
-    short: str
-
-
-TRACK_LINES = (
-    TrackLine('track_ml_2to3', 'ML top pick at $2-$3 (last Ladbrokes price before the jump)', 'Track: ML pick $2-3'),
-    TrackLine('track_ml_all3', 'ML top pick that is also the favourite, the analyzer top pick and the PFAI top pick',
-              'Track: ML + all 3 agree'),
-    TrackLine('track_ml_gap10to20', "ML top pick 10-20 points clear of the ML's second pick (win chance)",
-              'Track: ML 10-20 pts clear'),
-)
+# Backfilled graph lines (rules with backfilled=True): the ML's top pick in
+# every race the current champion scored (the same races as the ML Data
+# page), worked out from stored data, so the line starts with the champion
+# and grows each day whether or not the page was opened. "Favourite" and the
+# price are the last Ladbrokes price before the jump (live_odds_snapshots),
+# never the starting price. Each bet is paid at the starting price like the
+# other picks.
+BACKFILLED_RULES = tuple(rule for rule in RULES if rule.backfilled)
 
 
 def track_line_keys(runners):
-    """Tracking lines the ML's top pick fits in one race. runners: dicts with
+    """Backfilled rules the ML's top pick fits in one race. runners: dicts with
     horse_id, ml_score, mlp (raw ML win chance), a_score, pfai_score, price
     (last Ladbrokes price before the jump or None). Returns (top pick, keys)."""
     with_ml = [r for r in runners if r.get('ml_score') is not None]
@@ -401,7 +445,7 @@ def track_line_keys(runners):
     keys = []
     price = top.get('price')
     if _in_band(price, 2.0, 3.0):
-        keys.append('track_ml_2to3')
+        keys.append('agree_ml_2to3')
     priced = [r['price'] for r in runners if r.get('price') and r['price'] > 1]
     is_fav = bool(price and priced and price <= min(priced))
     a_best = max((r['a_score'] for r in runners if r.get('a_score') is not None), default=None)
@@ -409,11 +453,11 @@ def track_line_keys(runners):
     a_top = a_best is not None and top.get('a_score') == a_best
     pf_top = pf_best is not None and top.get('pfai_score') == pf_best
     if is_fav and a_top and pf_top:
-        keys.append('track_ml_all3')
+        keys.append('agree_ml_all3')
     if len(order) > 1 and top.get('mlp') is not None and order[1].get('mlp') is not None:
         gap = top['mlp'] - order[1]['mlp']
         if 0.10 <= gap < 0.20:
-            keys.append('track_ml_gap10to20')
+            keys.append('agree_ml_gap')
     return top, keys
 
 
@@ -422,12 +466,17 @@ _PRE_JUMP_PRICE = ("(SELECT o.odds FROM live_odds_snapshots o WHERE o.race_id = 
                    "AND o.odds > 1 AND o.captured_at < rc.start_time_utc ORDER BY o.captured_at DESC LIMIT 1)")
 
 
+def _empty_series(rule):
+    return {'key': rule.key, 'name': rule.name, 'short': rule.short, 'kind': 'pick', 'backfilled': True,
+            'bets': 0, 'won': 0, 'profit': 0.0, 'estimated': 0, 'history': []}
+
+
 def track_chart(session, since):
-    """Graph series for TRACK_LINES: a $10 win bet at the starting price on
+    """Graph series for BACKFILLED_RULES: a $10 win bet at the starting price on
     the ML's top pick in each settled race the champion promoted at `since`
     scored before the jump. No champion (since None): no lines."""
     if not since:
-        return []
+        return [_empty_series(rule) for rule in BACKFILLED_RULES]
     from sqlalchemy import text
     sql = """
         SELECT rc.id AS race_id, m.date AS day, m.meeting_name AS meeting, rc.race_number AS race,
@@ -465,9 +514,7 @@ def track_chart(session, since):
             'ml_score': ml_score, 'mlp': mlp, 'a_score': a_score, 'pfai_score': pfai,
             'fin': fin, 'sp': sp, 'price': float(price) if price else None})
 
-    lines = {line.key: {'key': line.key, 'name': line.name, 'short': line.short, 'kind': 'track',
-                        'bets': 0, 'won': 0, 'profit': 0.0, 'estimated': 0, 'history': []}
-             for line in TRACK_LINES}
+    lines = {rule.key: _empty_series(rule) for rule in BACKFILLED_RULES}
     for runners in races.values():          # already in race start order
         top, keys = track_line_keys(runners)
         for key in keys:
@@ -481,8 +528,8 @@ def track_chart(session, since):
                                  'profit': round(result, 2), 'cumulative': round(s['profit'], 2),
                                  'estimate': False})
     out = []
-    for line in TRACK_LINES:
-        s = lines[line.key]
+    for rule in BACKFILLED_RULES:
+        s = lines[rule.key]
         s['bets'] = len(s['history'])
         s['profit'] = round(s['profit'], 2)
         out.append(s)

@@ -12391,15 +12391,18 @@ def best_bets():
             lb = market.get(horse.id, {})
             if not sig:
                 continue
+            price = lb.get('ladbrokes_fixed_win_price')
             if not lb.get('is_ladbrokes_favourite'):
-                # The ML's top pick when the market has another horse first (trial rule).
-                if has_favourite and lb.get('ladbrokes_fixed_win_price'):
-                    rules = best_bet_rules.not_favourite_rules_for(sig, False)
+                # The ML's top pick when the market has another horse first (trial rules).
+                if has_favourite and price:
+                    rules = (best_bet_rules.not_favourite_rules_for(sig, False)
+                             + best_bet_rules.ml_pick_rules_for(sig, False, price))
                     if rules:
                         merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})
                         best_bets.append(_row(meeting, race, horse, rules, sig, runners, False, lb))
                 continue
-            rules = best_bet_rules.rules_for(sig, True, lb.get('ladbrokes_fixed_win_price'), runners, has_ratings)
+            rules = (best_bet_rules.rules_for(sig, True, price, runners, has_ratings)
+                     + best_bet_rules.ml_pick_rules_for(sig, True, price))
             if rules:
                 merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})
                 best_bets.append(_row(meeting, race, horse, rules, sig, runners, False, lb))
@@ -12464,13 +12467,6 @@ def best_bets():
     except Exception as e:
         db.session.rollback()
         logger.warning("Best Bets graph unavailable: %s", e, exc_info=True)
-    try:
-        # Tracking lines: the ML's top pick in every race this champion scored,
-        # worked out from stored data, so they start with the champion.
-        record_chart['series'] = record_chart.get('series', []) + best_bet_rules.track_chart(db.session, record_since)
-    except Exception as e:
-        db.session.rollback()
-        logger.warning("Best Bets tracking lines unavailable: %s", e, exc_info=True)
 
     import data_checks
     data_check_failures = data_checks.latest_failures(db.session)

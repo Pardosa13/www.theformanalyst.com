@@ -587,7 +587,7 @@
 <!-- Page header -->
 <div class="bets-header">
   <h2>🎯 Best Bets &mdash; What The ML Picks</h2>
-  <p>A short-list to <strong>check against the replays</strong>, not sure things. The first two rules pick the <strong>favourite</strong> when it is also the <strong>ML model's top pick</strong>. The first rule wants at most one other rating to agree. The second, a trial from 21 Nov 2026, wants a <strong>$2&ndash;$3</strong> favourite that <strong>PFAI</strong> also has on top and the analyzer does not. The third, a trial from 30 Nov 2026, is the opposite: the <strong>ML's top pick when it is not the favourite</strong>. Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
+  <p>A short-list to <strong>check against the replays</strong>, not sure things. The first two rules pick the <strong>favourite</strong> when it is also the <strong>ML model's top pick</strong>. The first rule wants at most one other rating to agree. The second, a trial from 21 Nov 2026, wants a <strong>$2&ndash;$3</strong> favourite that <strong>PFAI</strong> also has on top and the analyzer does not. The third, a trial from 30 Nov 2026, is the opposite: the <strong>ML's top pick when it is not the favourite</strong>. Three more trials from 9 Dec 2026 take the <strong>ML's top pick</strong>, favourite or not: at <strong>$2&ndash;$3</strong>; when the favourite, the analyzer and PFAI all have it on top too; and when the ML has it <strong>10&ndash;20 points clear</strong> of its second pick. Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
      The favourite rules win and place often, at short prices. In testing they sat close to break even at <strong>Betfair prices</strong> and lost at the starting price, so the price you take matters.
      The old place rules were taken off this page on 15 Nov 2026.</p>
 </div>
@@ -604,7 +604,7 @@
 <div class="filter-card" style="margin-bottom:24px">
   <h5 style="margin:0 0 6px;font-weight:700">📒 The Rules &amp; How They Tested</h5>
   <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px">
-    &ldquo;Tested&rdquo; is every runner that fit the rule in past races (February to November 2026 for the first rule, July to November for the $2&ndash;$3 trial), paid at Betfair prices after 8% commission. The &ldquo;not the favourite&rdquo; trial is tested on 17&ndash;29 Nov 2026 only, at the starting price. Every rule was picked after seeing the results, which flatters it.
+    &ldquo;Tested&rdquo; is every runner that fit the rule in past races (February to November 2026 for the first rule, July to November for the $2&ndash;$3 trial), paid at Betfair prices after 8% commission. The &ldquo;not the favourite&rdquo; trial is tested on 17&ndash;29 Nov 2026 only, at the starting price. The three 9 Dec trials are tested on 4&ndash;9 Dec 2026 only, at the starting price. Every rule was picked after seeing the results, which flatters it.
     &ldquo;Live&rdquo; counts only picks shown on this page before the jump{% if record_since %}, from {{ record_since.strftime('%d %b %Y') }} when the current ML model took over{% endif %}, as win bets &mdash; that is the real test. Bets made under older models are left out.
     The favourite comes from live Ladbrokes odds, so a pick can come and go as the market moves.
     Ratings are the analyzer, PFAI, the time rating and the class rating.
@@ -662,9 +662,8 @@
     <strong style="color:#fb923c">Lay bets</strong>: risking $10 at the Betfair price.
     <span style="color:#22c55e">Green dot</span>: the bet went your way. <span style="color:#ef4444">Red dot</span>: it did not.
     A horse that fits two rules counts once on each rule's line.
-    <strong style="color:var(--text-primary)">Dashed lines</strong> (&ldquo;Track&rdquo;) are being watched, not picks:
-    a $10 win bet at the starting price on the ML's top pick in every race this ML model has scored, whether or not it was listed here.
-    &ldquo;Favourite&rdquo; and the $2&ndash;$3 price use the last Ladbrokes price before the jump.
+    <strong style="color:var(--text-primary)">Dashed lines</strong> are the three trials added 9 Dec 2026. They count every race since the current ML model took over,
+    not only picks shown here, so they start from that day. &ldquo;Favourite&rdquo; and the $2&ndash;$3 price use the last Ladbrokes price before the jump.
   </p>
   {% if chart_series %}
   <div class="rule-toggles" id="bbChartButtons" style="margin-bottom:12px"></div>
@@ -994,7 +993,7 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
   let pickIndex = 0;
   let trackIndex = 0;
   const colours = series.map((s) => (s.kind === 'lay' ? '#fb923c'
-    : s.kind === 'track' ? trackColours[trackIndex++ % trackColours.length]
+    : s.backfilled ? trackColours[trackIndex++ % trackColours.length]
     : pickColours[pickIndex++ % pickColours.length]));
   const on = new Set(series.map((_, i) => i));
   const buttonsEl = document.getElementById('bbChartButtons');
@@ -1030,7 +1029,7 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
       borderColor: colours[i],
       backgroundColor: colours[i],
       borderWidth: 2,
-      borderDash: s.kind === 'track' ? [6, 4] : [],
+      borderDash: s.backfilled ? [6, 4] : [],
       tension: 0,
       pointRadius: many ? 2.2 : 3.5,
       pointBorderWidth: 0,

@@ -95,6 +95,9 @@ def test_best_bets_records_routes_not_favourite_badges():
     assert 'best_bet_rules.rules_for(' in source
     assert 'merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})' in source
     assert 'for (meeting, race, _track, _date), (race_info, odds) in zip(open_races, odds_by_race):' in source
+    # The 9 Dec 2026 ML top pick trials are listed and recorded for favourites and non-favourites.
+    assert 'best_bet_rules.ml_pick_rules_for(sig, False, price)' in source
+    assert 'best_bet_rules.ml_pick_rules_for(sig, True, price)' in source
 
 
 
