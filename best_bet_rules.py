@@ -31,6 +31,7 @@ The page also lists one LAY bet (LAY_RULES): a favourite to bet AGAINST.
 """
 import json
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 
 @dataclass(frozen=True)
@@ -80,8 +81,8 @@ RULES = (
          'Under $2 and over $3 lost. Six days of races: too few to trust.', backfilled=True),
     Rule('agree_ml_all3',
          'ML top pick that is also the favourite, the analyzer top pick and the PFAI top pick',
-         'ML + all 3 agree', 'win', 55, 41.8, None, -3.5, None,
-         'Added 9 Dec 2026 as a trial. 55 bets 4-9 Dec 2026: 23 won, -3.5% at the starting price. '
+         'ML + all 3 agree', 'win', 44, 47.7, None, 8.5, None,
+         'Added 9 Dec 2026 as a trial. 44 bets 4-9 Dec 2026: 21 won, +8.5% at the starting price. '
          'Wins often but at short prices. Too few bets to trust.', backfilled=True),
     Rule('agree_ml_gap',
          "ML top pick 10-20 points clear of the ML's second pick (win chance)",
@@ -381,6 +382,8 @@ def chart(session, since=None):
             # Keep the rest of the graph when these lines cannot be worked out.
             session.rollback()
     for rule in ALL_RULES:
+        if rule.bet == 'lay' and SUPER_BET_KEY not in [x['key'] for x in series]:
+            series.append(backfilled.get(SUPER_BET_KEY) or _empty_series())
         if rule.backfilled:
             series.append(backfilled.get(rule.key) or _empty_series(rule))
             continue
@@ -433,32 +436,66 @@ def chart(session, since=None):
 BACKFILLED_RULES = tuple(rule for rule in RULES if rule.backfilled)
 
 
-def track_line_keys(runners):
-    """Backfilled rules the ML's top pick fits in one race. runners: dicts with
-    horse_id, ml_score, mlp (raw ML win chance), a_score, pfai_score, price
-    (last Ladbrokes price before the jump or None). Returns (top pick, keys)."""
+# Super Bet (9 Dec 2026): the ML pick at $2-$3 that fits at least one other
+# back rule, so it shows two or more banners. Not a rule of its own: a badge
+# on the pick and a line on the graph. On the champion's first 238 races
+# (4-9 Dec 2026, starting price): 79 bets, 38 won, +17.3%. Two or more
+# banners WITHOUT the $2-$3 one lost (15 bets, 4 won, -30.3%).
+SUPER_BET_KEY = 'super_bet'
+SUPER_BET_NAME = 'Super Bet: ML top pick at $2-$3 that fits at least one other rule'
+SUPER_BET_SHORT = '\u2b50 Super Bet'
+
+
+def is_super_bet(keys):
+    """True when the saved back-rule keys hold the $2-$3 ML pick and at least one more."""
+    back = {key for key in keys or () if key in RULES_BY_KEY}
+    return 'agree_ml_2to3' in back and len(back) >= 2
+
+
+def track_line_keys(runners, top_ranks=None, has_ratings=False):
+    """Back rules the ML's top pick fitted in one race, the same checks the page makes live.
+
+    runners: dicts with horse_id, ml_score, mlp (raw ML win chance), a_score
+    and price (last Ladbrokes price before the jump, or None). top_ranks: the
+    top pick's PuntingForm ranks {'pf', 't', 'w'}; has_ratings: the race has
+    saved PFAI ranks. Returns (top pick, rule keys).
+    """
     with_ml = [r for r in runners if r.get('ml_score') is not None]
     if not with_ml:
         return None, []
     order = sorted(with_ml, key=lambda r: r['ml_score'], reverse=True)
     top = order[0]
-    keys = []
     price = top.get('price')
-    if _in_band(price, 2.0, 3.0):
-        keys.append('agree_ml_2to3')
     priced = [r['price'] for r in runners if r.get('price') and r['price'] > 1]
     is_fav = bool(price and priced and price <= min(priced))
     a_best = max((r['a_score'] for r in runners if r.get('a_score') is not None), default=None)
-    pf_best = max((r['pfai_score'] for r in runners if r.get('pfai_score') is not None), default=None)
-    a_top = a_best is not None and top.get('a_score') == a_best
-    pf_top = pf_best is not None and top.get('pfai_score') == pf_best
-    if is_fav and a_top and pf_top:
-        keys.append('agree_ml_all3')
+    ranks = top_ranks or {}
+    sig = {'a': a_best is not None and top.get('a_score') == a_best, 'ml': True,
+           'pf': ranks.get('pf') == 1, 't': ranks.get('t') == 1, 'w': ranks.get('w') == 1, 'ml_other': False}
+    sig['n4'] = sum(1 for key in ('a', 'pf', 't', 'w') if sig[key])
+    sig['ml_gap'] = None
     if len(order) > 1 and top.get('mlp') is not None and order[1].get('mlp') is not None:
-        gap = top['mlp'] - order[1]['mlp']
-        if 0.10 <= gap < 0.20:
-            keys.append('agree_ml_gap')
-    return top, keys
+        sig['ml_gap'] = top['mlp'] - order[1]['mlp']
+    if is_fav:
+        rules = rules_for(sig, True, price, len(runners), has_ratings) + ml_pick_rules_for(sig, True, price)
+    elif priced and price:
+        rules = not_favourite_rules_for(sig, False) + ml_pick_rules_for(sig, False, price)
+    else:
+        rules = []
+    return top, [rule.key for rule in rules]
+
+
+def _rows_by_id(session, sql, ids):
+    """{id: row} for `sql` (which holds {ids}) over the ids, a chunk at a time."""
+    from sqlalchemy import text
+    out, ids = {}, sorted(set(ids))
+    for first in range(0, len(ids), 500):
+        chunk = ids[first:first + 500]
+        params = {f'i{n}': value for n, value in enumerate(chunk)}
+        for row in session.execute(text(sql.format(ids=', '.join(f':i{n}' for n in range(len(chunk))))),
+                                   params).fetchall():
+            out[row[0]] = row
+    return out
 
 
 # The last Ladbrokes price taken before the jump, for one runner.
@@ -466,22 +503,25 @@ _PRE_JUMP_PRICE = ("(SELECT o.odds FROM live_odds_snapshots o WHERE o.race_id = 
                    "AND o.odds > 1 AND o.captured_at < rc.start_time_utc ORDER BY o.captured_at DESC LIMIT 1)")
 
 
-def _empty_series(rule):
-    return {'key': rule.key, 'name': rule.name, 'short': rule.short, 'kind': 'pick', 'backfilled': True,
+def _empty_series(rule=None):
+    """An empty backfilled line for a rule, or for the Super Bet when rule is None."""
+    key, name, short = (rule.key, rule.name, rule.short) if rule else (SUPER_BET_KEY, SUPER_BET_NAME, SUPER_BET_SHORT)
+    return {'key': key, 'name': name, 'short': short, 'kind': 'pick', 'backfilled': True,
             'bets': 0, 'won': 0, 'profit': 0.0, 'estimated': 0, 'history': []}
 
 
 def track_chart(session, since):
-    """Graph series for BACKFILLED_RULES: a $10 win bet at the starting price on
-    the ML's top pick in each settled race the champion promoted at `since`
-    scored before the jump. No champion (since None): no lines."""
+    """Graph series for BACKFILLED_RULES and the Super Bet: a $10 win bet at the
+    starting price on the ML's top pick in each settled race the champion
+    promoted at `since` scored before the jump. No champion (since None):
+    empty lines."""
     if not since:
-        return [_empty_series(rule) for rule in BACKFILLED_RULES]
+        return [_empty_series(rule) for rule in BACKFILLED_RULES] + [_empty_series()]
     from sqlalchemy import text
     sql = """
         SELECT rc.id AS race_id, m.date AS day, m.meeting_name AS meeting, rc.race_number AS race,
                h.id AS horse_id, h.horse_name AS horse, p.ml_score, p.ml_win_probability AS mlp,
-               p.score AS a_score, p.pfai_score, r.finish_position AS fin, r.sp,
+               p.score AS a_score, r.finish_position AS fin, r.sp,
                {price} AS price
         FROM predictions p
         JOIN horses h ON h.id = p.horse_id
@@ -508,17 +548,35 @@ def track_chart(session, since):
 
     races = {}
     for row in rows:
-        (race_id, day, meeting, race, horse_id, horse, ml_score, mlp, a_score, pfai, fin, sp, price) = tuple(row)
+        (race_id, day, meeting, race, horse_id, horse, ml_score, mlp, a_score, fin, sp, price) = tuple(row)
         races.setdefault(race_id, []).append({
             'day': day, 'meeting': meeting, 'race': race, 'horse_id': horse_id, 'horse': horse,
-            'ml_score': ml_score, 'mlp': mlp, 'a_score': a_score, 'pfai_score': pfai,
+            'ml_score': ml_score, 'mlp': mlp, 'a_score': a_score,
             'fin': fin, 'sp': sp, 'price': float(price) if price else None})
 
+    # PuntingForm ranks: the race's saved ratings and each top pick's tab number.
+    tops = {race_id: max((r for r in runners if r['ml_score'] is not None), key=lambda r: r['ml_score'])
+            for race_id, runners in races.items()}
+    ratings = _rows_by_id(session, "SELECT id, race_number, ratings_json FROM races WHERE id IN ({ids})", list(races))
+    horses = _rows_by_id(session, "SELECT id, csv_data FROM horses WHERE id IN ({ids})",
+                         [top['horse_id'] for top in tops.values()])
+
     lines = {rule.key: _empty_series(rule) for rule in BACKFILLED_RULES}
-    for runners in races.values():          # already in race start order
-        top, keys = track_line_keys(runners)
+    lines[SUPER_BET_KEY] = _empty_series()
+    for race_id, runners in races.items():          # already in race start order
+        rating_row = ratings.get(race_id)
+        ranks = ratings_ranks(SimpleNamespace(race_number=rating_row[1], ratings_json=rating_row[2])) \
+            if rating_row else {}
+        horse_row = horses.get(tops[race_id]['horse_id'])
+        tab = _tab(SimpleNamespace(csv_data=horse_row[1])) if horse_row else None
+        has_ratings = any('pf' in r for r in ranks.values())
+        top, keys = track_line_keys(runners, ranks.get(tab, {}), has_ratings)
+        if is_super_bet(keys):
+            keys = keys + [SUPER_BET_KEY]
         for key in keys:
-            s = lines[key]
+            s = lines.get(key)
+            if s is None:                           # a rule whose line comes from the recorded picks
+                continue
             won = top['fin'] == 1
             result = ((top['sp'] - 1) if won else -1.0) * CHART_STAKE
             s['profit'] += result
@@ -528,8 +586,7 @@ def track_chart(session, since):
                                  'profit': round(result, 2), 'cumulative': round(s['profit'], 2),
                                  'estimate': False})
     out = []
-    for rule in BACKFILLED_RULES:
-        s = lines[rule.key]
+    for s in lines.values():
         s['bets'] = len(s['history'])
         s['profit'] = round(s['profit'], 2)
         out.append(s)

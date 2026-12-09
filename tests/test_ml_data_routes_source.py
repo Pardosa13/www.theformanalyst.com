@@ -98,6 +98,9 @@ def test_best_bets_records_routes_not_favourite_badges():
     # The 9 Dec 2026 ML top pick trials are listed and recorded for favourites and non-favourites.
     assert 'best_bet_rules.ml_pick_rules_for(sig, False, price)' in source
     assert 'best_bet_rules.ml_pick_rules_for(sig, True, price)' in source
+    # Super Bet badge: the $2-$3 ML pick plus at least one other rule.
+    assert "'super': best_bet_rules.is_super_bet([rule.key for rule in rules])" in source
+    assert 'bet.super' in Path('templates/best_bets.html').read_text()
 
 
 

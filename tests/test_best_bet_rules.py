@@ -211,13 +211,13 @@ def test_chart_runs_a_line_per_rule_with_one_point_per_bet():
           (1,1,3.0,3.4),(2,5,3.0,3.0),(3,5,2.5,null),(4,1,2.0,null),(5,1,9.0,9.0);
     """)
     out = bbr.chart(s)
-    quiet, trial, not_fav, pick_2to3, all3, gap, lay = out['series']
+    quiet, trial, not_fav, pick_2to3, all3, gap, super_bet, lay = out['series']
     assert [x['key'] for x in out['series']] == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav',
-                                                 'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap',
+                                                 'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap', 'super_bet',
                                                  'lay_fav_ml_other_3of4']
     # The 9 Dec trials take their line from every race the champion scored (track_chart):
     # with no champion there is none.
-    assert all(x['backfilled'] and x['bets'] == 0 for x in (pick_2to3, all3, gap))
+    assert all(x['backfilled'] and x['bets'] == 0 for x in (pick_2to3, all3, gap, super_bet))
     assert not_fav['bets'] == 0
     # Quiet rule: +$20 (won at $3), then -$10. The pick listed after the jump is left out.
     assert (quiet['kind'], quiet['bets'], quiet['won'], quiet['profit']) == ('pick', 2, 1, 10.0)
@@ -252,26 +252,36 @@ def test_ml_pick_that_is_not_the_favourite():
     assert rule.bet == 'win' and bbr.bet_type([rule]) == 'win'
 
 
-def _runner(hid, ml, mlp, a, pf, price):
-    return {'horse_id': hid, 'ml_score': ml, 'mlp': mlp, 'a_score': a, 'pfai_score': pf, 'price': price}
+def _runner(hid, ml, mlp, a, price):
+    return {'horse_id': hid, 'ml_score': ml, 'mlp': mlp, 'a_score': a, 'price': price}
 
 
-def test_track_lines_for_the_ml_top_pick():
+def test_track_lines_use_the_same_checks_as_the_page():
     # Top pick: favourite at $2.50, analyzer and PFAI top, 15 points clear.
-    top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.40, 80, 9, 2.5), _runner(2, 0.5, 0.25, 70, 5, 4.0),
-                                     _runner(3, 0.2, 0.10, 60, 3, 8.0)])
+    runners = [_runner(1, 0.9, 0.40, 80, 2.5), _runner(2, 0.5, 0.25, 70, 4.0), _runner(3, 0.2, 0.10, 60, 8.0)]
+    top, keys = bbr.track_line_keys(runners, {'pf': 1, 't': 2, 'w': 3}, True)
     assert top['horse_id'] == 1
+    # PFAI + analyzer on top -> not "quiet"; the analyzer has it -> not the $2-3 ML + PFAI rule.
     assert keys == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap']
-    # $3.00 is outside $2-$3; not the favourite; analyzer prefers another; 5 points clear.
-    top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.30, 70, 9, 3.0), _runner(2, 0.5, 0.25, 80, 5, 2.2)])
-    assert keys == []
-    # No Ladbrokes price: no $2-$3 and no favourite, but the gap still counts.
-    top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.45, 80, 9, None), _runner(2, 0.5, 0.30, 70, 5, None)])
-    assert keys == ['agree_ml_gap']
-    # 20 points clear is outside 10-20.
-    assert 'agree_ml_gap' not in bbr.track_line_keys(
-        [_runner(1, 0.9, 0.50, 80, 9, None), _runner(2, 0.5, 0.30, 70, 5, None)])[1]
+    assert bbr.is_super_bet(keys)
+    # Only PFAI agrees: the quiet favourite rule and the ML + PFAI $2-3 rule too.
+    top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.40, 60, 2.5), _runner(2, 0.5, 0.25, 70, 4.0)],
+                                    {'pf': 1}, True)
+    assert keys == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_2to3', 'agree_ml_gap']
+    # Not the favourite, $3.00, 5 points clear: only "not the favourite". Not a Super Bet.
+    top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.30, 70, 3.0), _runner(2, 0.5, 0.25, 80, 2.2)], {}, True)
+    assert keys == ['agree_ml_not_fav'] and not bbr.is_super_bet(keys)
+    # No Ladbrokes prices: the page makes no picks, so neither does the line.
+    assert bbr.track_line_keys([_runner(1, 0.9, 0.45, 80, None), _runner(2, 0.5, 0.30, 70, None)])[1] == []
     assert bbr.track_line_keys([]) == (None, [])
+
+
+def test_super_bet_is_the_2to3_pick_plus_one_more_rule():
+    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_fav_quiet'])
+    assert not bbr.is_super_bet(['agree_ml_2to3'])                       # one banner
+    assert not bbr.is_super_bet(['agree_ml_fav_quiet', 'agree_ml_gap'])  # two banners, no $2-$3
+    assert not bbr.is_super_bet(['agree_ml_2to3', 'lay_fav_ml_other_3of4'])
+    assert not bbr.is_super_bet(None)
 
 
 def test_track_chart_counts_the_champions_races_with_the_pre_jump_price():
@@ -289,45 +299,47 @@ def test_track_chart_counts_the_champions_races_with_the_pre_jump_price():
         def rollback(self):
             pass
 
+    ratings = json.dumps(_ratings([(1, 1, 2, 2), (2, 2, 1, 1)], race_no=1))
     s = Session()
     s.c.executescript("""
         create table meetings(id integer primary key, date text, meeting_name text);
         create table races(id integer primary key, meeting_id int, race_number int, start_time_utc text,
-                           results_incomplete int);
-        create table horses(id integer primary key, race_id int, horse_name text, is_scratched int);
+                           results_incomplete int, ratings_json text);
+        create table horses(id integer primary key, race_id int, horse_name text, is_scratched int, csv_data text);
         create table predictions(id integer primary key, horse_id int, ml_score real, ml_win_probability real,
-                                 score real, pfai_score real, ml_scored_at text);
+                                 score real, ml_scored_at text);
         create table results(id integer primary key, horse_id int, finish_position int, sp real);
         create table live_odds_snapshots(id integer primary key, race_id int, horse_id int, odds real,
                                          captured_at text);
         insert into meetings values(1,'2026-12-05','Moe');
-        -- race 1: scored by the champion; race 2: has a score from before it; race 3: before it.
-        insert into races values(1,1,1,'2026-12-05 05:00:00',null),(2,1,2,'2026-12-05 06:00:00',null),
-                                (3,1,3,'2026-12-03 06:00:00',null);
-        insert into horses values(1,1,'Alpha',0),(2,1,'Bravo',0),(3,2,'Charlie',0),(4,2,'Delta',0),
-                                 (5,3,'Echo',0),(6,3,'Foxtrot',0);
+        insert into horses values(1,1,'Alpha',0,'{"horse number": 1}'),(2,1,'Bravo',0,'{"horse number": 2}'),
+                                 (3,2,'Charlie',0,'{}'),(4,2,'Delta',0,'{}'),(5,3,'Echo',0,'{}'),(6,3,'Foxtrot',0,'{}');
         insert into predictions values
-          (1,1,0.9,0.40,80,9,'2026-12-05 04:00:00'),(2,2,0.5,0.25,70,5,'2026-12-05 04:00:00'),
-          (3,3,0.9,0.40,80,9,'2026-12-03 04:00:00'),(4,4,0.5,0.25,70,5,'2026-12-05 04:00:00'),
-          (5,5,0.9,0.40,80,9,'2026-12-03 04:00:00'),(6,6,0.5,0.25,70,5,'2026-12-03 04:00:00');
+          (1,1,0.9,0.40,80,'2026-12-05 04:00:00'),(2,2,0.5,0.25,70,'2026-12-05 04:00:00'),
+          (3,3,0.9,0.40,80,'2026-12-03 04:00:00'),(4,4,0.5,0.25,70,'2026-12-05 04:00:00'),
+          (5,5,0.9,0.40,80,'2026-12-03 04:00:00'),(6,6,0.5,0.25,70,'2026-12-03 04:00:00');
         insert into results(horse_id,finish_position,sp) values(1,1,3.4),(2,2,3.0),(3,1,2.0),(4,2,4.0),
                                                                 (5,1,2.0),(6,2,4.0);
         -- Alpha: $2.60 before the jump, then $3.50 after it (ignored).
         insert into live_odds_snapshots(race_id,horse_id,odds,captured_at) values
           (1,1,2.6,'2026-12-05 04:55:00'),(1,2,3.2,'2026-12-05 04:55:00'),(1,1,3.5,'2026-12-05 05:01:00');
     """)
-    assert [x['bets'] for x in bbr.track_chart(s, None)] == [0, 0, 0]
+    # Race 1: scored by the champion; race 2 has a score from before it; race 3 ran before it.
+    s.c.execute("insert into races values(1,1,1,'2026-12-05 05:00:00',null,?),(2,1,2,'2026-12-05 06:00:00',null,null),"
+                "(3,1,3,'2026-12-03 06:00:00',null,null)", (ratings,))
+    keys = [rule.key for rule in bbr.RULES if rule.backfilled] + ['super_bet']
+    assert [x['key'] for x in bbr.track_chart(s, None)] == keys
+    assert all(x['bets'] == 0 for x in bbr.track_chart(s, None))
     out = {x['key']: x for x in bbr.track_chart(s, '2026-12-04 00:00:00')}
-    assert list(out) == [rule.key for rule in bbr.RULES if rule.backfilled]
+    assert list(out) == keys
     for key in out:
         x = out[key]
         assert (x['kind'], x['backfilled'], x['bets'], x['won'], x['profit']) == ('pick', True, 1, 1, 24.0)
         h = x['history'][0]
         assert (h['horse'], h['price'], h['cumulative']) == ('Alpha', 3.4, 24.0)
-    # With the odds table gone, only the gap line is left.
+    # With the odds table gone there is no favourite or price, so no picks at all.
     s.c.execute("drop table live_odds_snapshots")
-    out = {x['key']: x['bets'] for x in bbr.track_chart(s, '2026-12-04 00:00:00')}
-    assert out == {'agree_ml_2to3': 0, 'agree_ml_all3': 0, 'agree_ml_gap': 1}
+    assert all(x['bets'] == 0 for x in bbr.track_chart(s, '2026-12-04 00:00:00'))
 
 
 def test_ml_pick_trial_rules():

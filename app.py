@@ -12365,6 +12365,7 @@ def best_bets():
             'rules': [{'key': rule.key, 'name': rule.name, 'short': rule.short, 'bet': rule.bet} for rule in rules],
             'bet_type': best_bet_rules.bet_type(rules) if rules else None,
             'best_bet_routes': [rule.key for rule in rules],
+            'super': best_bet_rules.is_super_bet([rule.key for rule in rules]),
             'on_top': [label for key, label in (('ml', 'ML'), ('a', 'Analyzer'), ('pf', 'PFAI'),
                                                 ('t', 'Time rating'), ('w', 'Class rating'))
                        if signals and signals.get(key)],
