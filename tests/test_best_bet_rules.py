@@ -243,3 +243,81 @@ def test_ml_pick_that_is_not_the_favourite():
     # It is a win bet to back, never a lay.
     rule = bbr.RULES_BY_KEY['agree_ml_not_fav']
     assert rule.bet == 'win' and bbr.bet_type([rule]) == 'win'
+
+
+def _runner(hid, ml, mlp, a, pf, price):
+    return {'horse_id': hid, 'ml_score': ml, 'mlp': mlp, 'a_score': a, 'pfai_score': pf, 'price': price}
+
+
+def test_track_lines_for_the_ml_top_pick():
+    # Top pick: favourite at $2.50, analyzer and PFAI top, 15 points clear.
+    top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.40, 80, 9, 2.5), _runner(2, 0.5, 0.25, 70, 5, 4.0),
+                                     _runner(3, 0.2, 0.10, 60, 3, 8.0)])
+    assert top['horse_id'] == 1
+    assert keys == ['track_ml_2to3', 'track_ml_all3', 'track_ml_gap10to20']
+    # $3.00 is outside $2-$3; not the favourite; analyzer prefers another; 5 points clear.
+    top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.30, 70, 9, 3.0), _runner(2, 0.5, 0.25, 80, 5, 2.2)])
+    assert keys == []
+    # No Ladbrokes price: no $2-$3 and no favourite, but the gap still counts.
+    top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.45, 80, 9, None), _runner(2, 0.5, 0.30, 70, 5, None)])
+    assert keys == ['track_ml_gap10to20']
+    # 20 points clear is outside 10-20.
+    assert 'track_ml_gap10to20' not in bbr.track_line_keys(
+        [_runner(1, 0.9, 0.50, 80, 9, None), _runner(2, 0.5, 0.30, 70, 5, None)])[1]
+    assert bbr.track_line_keys([]) == (None, [])
+
+
+def test_track_chart_counts_the_champions_races_with_the_pre_jump_price():
+    import sqlite3
+    from types import SimpleNamespace
+
+    class Session:
+        def __init__(self):
+            self.c = sqlite3.connect(':memory:')
+
+        def execute(self, sql, params=None):
+            rows = self.c.execute(str(sql), params or {}).fetchall()
+            return SimpleNamespace(fetchall=lambda: rows)
+
+        def rollback(self):
+            pass
+
+    s = Session()
+    s.c.executescript("""
+        create table meetings(id integer primary key, date text, meeting_name text);
+        create table races(id integer primary key, meeting_id int, race_number int, start_time_utc text,
+                           results_incomplete int);
+        create table horses(id integer primary key, race_id int, horse_name text, is_scratched int);
+        create table predictions(id integer primary key, horse_id int, ml_score real, ml_win_probability real,
+                                 score real, pfai_score real, ml_scored_at text);
+        create table results(id integer primary key, horse_id int, finish_position int, sp real);
+        create table live_odds_snapshots(id integer primary key, race_id int, horse_id int, odds real,
+                                         captured_at text);
+        insert into meetings values(1,'2026-12-05','Moe');
+        -- race 1: scored by the champion; race 2: has a score from before it; race 3: before it.
+        insert into races values(1,1,1,'2026-12-05 05:00:00',null),(2,1,2,'2026-12-05 06:00:00',null),
+                                (3,1,3,'2026-12-03 06:00:00',null);
+        insert into horses values(1,1,'Alpha',0),(2,1,'Bravo',0),(3,2,'Charlie',0),(4,2,'Delta',0),
+                                 (5,3,'Echo',0),(6,3,'Foxtrot',0);
+        insert into predictions values
+          (1,1,0.9,0.40,80,9,'2026-12-05 04:00:00'),(2,2,0.5,0.25,70,5,'2026-12-05 04:00:00'),
+          (3,3,0.9,0.40,80,9,'2026-12-03 04:00:00'),(4,4,0.5,0.25,70,5,'2026-12-05 04:00:00'),
+          (5,5,0.9,0.40,80,9,'2026-12-03 04:00:00'),(6,6,0.5,0.25,70,5,'2026-12-03 04:00:00');
+        insert into results(horse_id,finish_position,sp) values(1,1,3.4),(2,2,3.0),(3,1,2.0),(4,2,4.0),
+                                                                (5,1,2.0),(6,2,4.0);
+        -- Alpha: $2.60 before the jump, then $3.50 after it (ignored).
+        insert into live_odds_snapshots(race_id,horse_id,odds,captured_at) values
+          (1,1,2.6,'2026-12-05 04:55:00'),(1,2,3.2,'2026-12-05 04:55:00'),(1,1,3.5,'2026-12-05 05:01:00');
+    """)
+    assert bbr.track_chart(s, None) == []
+    out = {x['key']: x for x in bbr.track_chart(s, '2026-12-04 00:00:00')}
+    assert list(out) == [line.key for line in bbr.TRACK_LINES]
+    for key in out:
+        x = out[key]
+        assert (x['kind'], x['bets'], x['won'], x['profit']) == ('track', 1, 1, 24.0)
+        h = x['history'][0]
+        assert (h['horse'], h['price'], h['cumulative']) == ('Alpha', 3.4, 24.0)
+    # With the odds table gone, only the gap line is left.
+    s.c.execute("drop table live_odds_snapshots")
+    out = {x['key']: x['bets'] for x in bbr.track_chart(s, '2026-12-04 00:00:00')}
+    assert out == {'track_ml_2to3': 0, 'track_ml_all3': 0, 'track_ml_gap10to20': 1}

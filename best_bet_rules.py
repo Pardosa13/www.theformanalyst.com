@@ -358,3 +358,132 @@ def chart(session, since=None):
                        'bets': len(history), 'won': good, 'profit': round(profit, 2), 'estimated': estimated,
                        'history': history})
     return {'series': series}
+
+
+# Tracking lines: graph-only lines for the ML's top pick, worked out from the
+# stored data for every race the current champion scored (the same races as
+# the ML Data page), so each line starts with the champion and grows daily
+# without anyone opening the page. They are not listed as picks.
+# From a read-only look on 9 Dec 2026 at the champion's first 238 top picks,
+# at the starting price: $2-$3 was the only price band in profit (81 bets,
+# 36 won, +4.9%); the analyzer, PFAI and the market all agreeing broke even
+# (51 bets, 22 won); 10-20 points clear of the second pick made +2.0%
+# (56 bets, 23 won). Six days of races: too few to trust.
+# "Favourite" and the price are the last Ladbrokes price taken before the
+# jump (live_odds_snapshots), never the starting price, so nothing here uses
+# what was only known after the race. Each bet is settled at the starting
+# price like the other picks.
+@dataclass(frozen=True)
+class TrackLine:
+    key: str
+    name: str
+    short: str
+
+
+TRACK_LINES = (
+    TrackLine('track_ml_2to3', 'ML top pick at $2-$3 (last Ladbrokes price before the jump)', 'Track: ML pick $2-3'),
+    TrackLine('track_ml_all3', 'ML top pick that is also the favourite, the analyzer top pick and the PFAI top pick',
+              'Track: ML + all 3 agree'),
+    TrackLine('track_ml_gap10to20', "ML top pick 10-20 points clear of the ML's second pick (win chance)",
+              'Track: ML 10-20 pts clear'),
+)
+
+
+def track_line_keys(runners):
+    """Tracking lines the ML's top pick fits in one race. runners: dicts with
+    horse_id, ml_score, mlp (raw ML win chance), a_score, pfai_score, price
+    (last Ladbrokes price before the jump or None). Returns (top pick, keys)."""
+    with_ml = [r for r in runners if r.get('ml_score') is not None]
+    if not with_ml:
+        return None, []
+    order = sorted(with_ml, key=lambda r: r['ml_score'], reverse=True)
+    top = order[0]
+    keys = []
+    price = top.get('price')
+    if _in_band(price, 2.0, 3.0):
+        keys.append('track_ml_2to3')
+    priced = [r['price'] for r in runners if r.get('price') and r['price'] > 1]
+    is_fav = bool(price and priced and price <= min(priced))
+    a_best = max((r['a_score'] for r in runners if r.get('a_score') is not None), default=None)
+    pf_best = max((r['pfai_score'] for r in runners if r.get('pfai_score') is not None), default=None)
+    a_top = a_best is not None and top.get('a_score') == a_best
+    pf_top = pf_best is not None and top.get('pfai_score') == pf_best
+    if is_fav and a_top and pf_top:
+        keys.append('track_ml_all3')
+    if len(order) > 1 and top.get('mlp') is not None and order[1].get('mlp') is not None:
+        gap = top['mlp'] - order[1]['mlp']
+        if 0.10 <= gap < 0.20:
+            keys.append('track_ml_gap10to20')
+    return top, keys
+
+
+# The last Ladbrokes price taken before the jump, for one runner.
+_PRE_JUMP_PRICE = ("(SELECT o.odds FROM live_odds_snapshots o WHERE o.race_id = rc.id AND o.horse_id = h.id "
+                   "AND o.odds > 1 AND o.captured_at < rc.start_time_utc ORDER BY o.captured_at DESC LIMIT 1)")
+
+
+def track_chart(session, since):
+    """Graph series for TRACK_LINES: a $10 win bet at the starting price on
+    the ML's top pick in each settled race the champion promoted at `since`
+    scored before the jump. No champion (since None): no lines."""
+    if not since:
+        return []
+    from sqlalchemy import text
+    sql = """
+        SELECT rc.id AS race_id, m.date AS day, m.meeting_name AS meeting, rc.race_number AS race,
+               h.id AS horse_id, h.horse_name AS horse, p.ml_score, p.ml_win_probability AS mlp,
+               p.score AS a_score, p.pfai_score, r.finish_position AS fin, r.sp,
+               {price} AS price
+        FROM predictions p
+        JOIN horses h ON h.id = p.horse_id
+        JOIN races rc ON rc.id = h.race_id
+        JOIN meetings m ON m.id = rc.meeting_id
+        JOIN results r ON r.horse_id = h.id
+        WHERE p.ml_score IS NOT NULL
+          AND p.ml_scored_at IS NOT NULL AND rc.start_time_utc IS NOT NULL
+          AND p.ml_scored_at < rc.start_time_utc
+          AND rc.results_incomplete IS NOT TRUE
+          AND COALESCE(h.is_scratched, FALSE) = FALSE
+          AND r.finish_position > 0 AND r.sp IS NOT NULL
+          AND rc.start_time_utc >= :since
+          AND NOT EXISTS (SELECT 1 FROM horses h3 JOIN predictions p3 ON p3.horse_id = h3.id
+                          WHERE h3.race_id = rc.id AND p3.ml_scored_at < :since)
+        ORDER BY rc.start_time_utc, rc.id, h.id
+    """
+    try:
+        rows = session.execute(text(sql.format(price=_PRE_JUMP_PRICE)), {'since': since}).fetchall()
+    except Exception:
+        # No odds table yet (a fresh database): no prices, so no favourite and no $2-$3.
+        session.rollback()
+        rows = session.execute(text(sql.format(price='NULL')), {'since': since}).fetchall()
+
+    races = {}
+    for row in rows:
+        (race_id, day, meeting, race, horse_id, horse, ml_score, mlp, a_score, pfai, fin, sp, price) = tuple(row)
+        races.setdefault(race_id, []).append({
+            'day': day, 'meeting': meeting, 'race': race, 'horse_id': horse_id, 'horse': horse,
+            'ml_score': ml_score, 'mlp': mlp, 'a_score': a_score, 'pfai_score': pfai,
+            'fin': fin, 'sp': sp, 'price': float(price) if price else None})
+
+    lines = {line.key: {'key': line.key, 'name': line.name, 'short': line.short, 'kind': 'track',
+                        'bets': 0, 'won': 0, 'profit': 0.0, 'estimated': 0, 'history': []}
+             for line in TRACK_LINES}
+    for runners in races.values():          # already in race start order
+        top, keys = track_line_keys(runners)
+        for key in keys:
+            s = lines[key]
+            won = top['fin'] == 1
+            result = ((top['sp'] - 1) if won else -1.0) * CHART_STAKE
+            s['profit'] += result
+            s['won'] += 1 if won else 0
+            s['history'].append({'date': str(top['day'])[:10] if top['day'] else '', 'meeting': top['meeting'] or '',
+                                 'race': top['race'], 'horse': top['horse'] or '', 'price': top['sp'], 'won': won,
+                                 'profit': round(result, 2), 'cumulative': round(s['profit'], 2),
+                                 'estimate': False})
+    out = []
+    for line in TRACK_LINES:
+        s = lines[line.key]
+        s['bets'] = len(s['history'])
+        s['profit'] = round(s['profit'], 2)
+        out.append(s)
+    return out
