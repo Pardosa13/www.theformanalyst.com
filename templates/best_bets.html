@@ -662,6 +662,9 @@
     <strong style="color:#fb923c">Lay bets</strong>: risking $10 at the Betfair price.
     <span style="color:#22c55e">Green dot</span>: the bet went your way. <span style="color:#ef4444">Red dot</span>: it did not.
     A horse that fits two rules counts once on each rule's line.
+    <strong style="color:var(--text-primary)">Dashed lines</strong> (&ldquo;Track&rdquo;) are being watched, not picks:
+    a $10 win bet at the starting price on the ML's top pick in every race this ML model has scored, whether or not it was listed here.
+    &ldquo;Favourite&rdquo; and the $2&ndash;$3 price use the last Ladbrokes price before the jump.
   </p>
   {% if chart_series %}
   <div class="rule-toggles" id="bbChartButtons" style="margin-bottom:12px"></div>
@@ -707,7 +710,7 @@
 
 <!-- Rule toggles: show or hide picks by rule. -->
 {% if total_bets > 0 %}
-{% set rule_colours = ['#facc15', '#00e5b0', '#60a5fa', '#c084fc', '#fb923c', '#f472b6', '#a3e635'] %}
+{% set rule_colours = ['#facc15', '#00e5b0', '#60a5fa', '#c084fc', '#fb923c', '#f472b6', '#818cf8'] %}
 <div class="filter-card">
   <span class="filter-label" id="ruleToggleNote">All rules on.</span>
   <div class="rule-toggles" id="ruleToggles" style="margin-top:8px">
@@ -987,8 +990,12 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
   const money = (v) => (v < 0 ? '-$' : '+$') + Math.abs(v).toFixed(2);
   // Lines avoid green and red: the dots use them for a bet that went your way or did not.
   const pickColours = ['#60a5fa', '#facc15', '#c084fc', '#f472b6', '#94a3b8'];
+  const trackColours = ['#2dd4bf', '#e2e8f0', '#818cf8'];
   let pickIndex = 0;
-  const colours = series.map((s) => (s.kind === 'lay' ? '#fb923c' : pickColours[pickIndex++ % pickColours.length]));
+  let trackIndex = 0;
+  const colours = series.map((s) => (s.kind === 'lay' ? '#fb923c'
+    : s.kind === 'track' ? trackColours[trackIndex++ % trackColours.length]
+    : pickColours[pickIndex++ % pickColours.length]));
   const on = new Set(series.map((_, i) => i));
   const buttonsEl = document.getElementById('bbChartButtons');
   const totalEl = document.getElementById('bbChartTotal');
@@ -1023,6 +1030,7 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
       borderColor: colours[i],
       backgroundColor: colours[i],
       borderWidth: 2,
+      borderDash: s.kind === 'track' ? [6, 4] : [],
       tension: 0,
       pointRadius: many ? 2.2 : 3.5,
       pointBorderWidth: 0,

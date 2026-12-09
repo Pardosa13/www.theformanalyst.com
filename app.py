@@ -12464,6 +12464,13 @@ def best_bets():
     except Exception as e:
         db.session.rollback()
         logger.warning("Best Bets graph unavailable: %s", e, exc_info=True)
+    try:
+        # Tracking lines: the ML's top pick in every race this champion scored,
+        # worked out from stored data, so they start with the champion.
+        record_chart['series'] = record_chart.get('series', []) + best_bet_rules.track_chart(db.session, record_since)
+    except Exception as e:
+        db.session.rollback()
+        logger.warning("Best Bets tracking lines unavailable: %s", e, exc_info=True)
 
     import data_checks
     data_check_failures = data_checks.latest_failures(db.session)
