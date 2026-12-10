@@ -584,6 +584,8 @@
   .rule-toggle.on { background: rgba(0,229,176,0.12); color: #00e5b0; border-color: rgba(0,229,176,0.4); }
   .rule-toggle .rule-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
   .rule-toggle:not(.on) .rule-dot { opacity: .35; }
+  .rule-toggle.super-only { border-color: rgba(250,204,21,0.55); color: #facc15; }
+  .rule-toggle.super-only.on { background: rgba(250,204,21,0.18); color: #facc15; border-color: #facc15; }
 </style>
 
 <!-- Page header -->
@@ -720,6 +722,8 @@
     <button type="button" class="rule-toggle on" data-rule="{{ rule.key }}" aria-pressed="true"><span class="rule-dot" style="background:{{ rule_colours[loop.index0 % rule_colours|length] }}"></span>{{ rule.short }}</button>
     {% endfor %}
     <button type="button" class="rule-toggle on" data-rule="all" aria-pressed="true">All</button>
+    {% set super_count = best_bets|selectattr('super')|list|length %}
+    <button type="button" class="rule-toggle super-only" id="superOnly" aria-pressed="false" title="Show only Super Bets: the ML pick at $2-$3 that fits at least one other rule.">&#11088; Super Bets only <span style="opacity:.7">({{ super_count }})</span></button>
   </div>
 </div>
 <div class="no-bets-alert" id="noRulePicks" style="display:none">
@@ -854,7 +858,7 @@
             </thead>
             <tbody>
               {% for bet in race_data.horses %}
-              <tr class="row-top-pick" data-rules="{{ bet.rules|map(attribute='key')|join(' ') }}">
+              <tr class="row-top-pick" data-rules="{{ bet.rules|map(attribute='key')|join(' ') }}" data-super="{{ '1' if bet.super else '0' }}">
                 <td><input type="checkbox" name="bet_ids[]" value="{{ bet.horse_id }}" class="bet-checkbox"></td>
                 <td>
                   <div class="horse-name">
@@ -920,12 +924,16 @@ document.querySelectorAll('.select-all').forEach(function (box) {
 (function () {
   const bar = document.getElementById('ruleToggles');
   if (!bar) return;
-  const buttons = Array.from(bar.querySelectorAll('button'));
+  const buttons = Array.from(bar.querySelectorAll('button[data-rule]'));
   const keys = buttons.map(b => b.dataset.rule).filter(k => k !== 'all');
+  // Super Bets only: on top of the rule buttons, hide every pick that is not a Super Bet.
+  const superBtn = document.getElementById('superOnly');
+  let superOnly = false;
   let on = new Set(keys);
   try {
     const saved = JSON.parse(localStorage.getItem('bestBetsRulesOn') || 'null');
     if (Array.isArray(saved)) on = new Set(saved.filter(k => keys.includes(k)));
+    superOnly = localStorage.getItem('bestBetsSuperOnly') === '1';
   } catch (e) { /* storage blocked: start with all on */ }
 
   function apply() {
@@ -934,8 +942,12 @@ document.querySelectorAll('.select-all').forEach(function (box) {
       b.classList.toggle('on', active);
       b.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    if (superBtn) {
+      superBtn.classList.toggle('on', superOnly);
+      superBtn.setAttribute('aria-pressed', superOnly ? 'true' : 'false');
+    }
     document.querySelectorAll('tr[data-rules]').forEach(tr => {
-      const show = tr.dataset.rules.split(' ').some(k => on.has(k));
+      const show = tr.dataset.rules.split(' ').some(k => on.has(k)) && (!superOnly || tr.dataset.super === '1');
       tr.style.display = show ? '' : 'none';
       const cb = tr.querySelector('.bet-checkbox');
       if (cb && !show) cb.checked = false;
@@ -953,8 +965,12 @@ document.querySelectorAll('.select-all').forEach(function (box) {
     const empty = document.getElementById('noRulePicks');
     if (empty) empty.style.display = shown ? 'none' : '';
     const note = document.getElementById('ruleToggleNote');
-    if (note) note.textContent = !on.size ? 'No rules on.' : on.size === keys.length ? `All rules on. ${shown} picks.` : `${on.size} of ${keys.length} rules on. ${shown} picks.`;
-    try { localStorage.setItem('bestBetsRulesOn', JSON.stringify(Array.from(on))); } catch (e) { /* ignore */ }
+    if (note) note.textContent = (!on.size ? 'No rules on.' : on.size === keys.length ? `All rules on. ${shown} picks.` : `${on.size} of ${keys.length} rules on. ${shown} picks.`)
+      + (superOnly ? ' Super Bets only.' : '');
+    try {
+      localStorage.setItem('bestBetsRulesOn', JSON.stringify(Array.from(on)));
+      localStorage.setItem('bestBetsSuperOnly', superOnly ? '1' : '0');
+    } catch (e) { /* ignore */ }
   }
   buttons.forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.rule;
@@ -963,6 +979,7 @@ document.querySelectorAll('.select-all').forEach(function (box) {
     else on.add(k);
     apply();
   }));
+  if (superBtn) superBtn.addEventListener('click', () => { superOnly = !superOnly; apply(); });
   apply();
 })();
 document.getElementById('post-btn').addEventListener('click', function (e) {
