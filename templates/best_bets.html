@@ -926,7 +926,8 @@ document.querySelectorAll('.select-all').forEach(function (box) {
   if (!bar) return;
   const buttons = Array.from(bar.querySelectorAll('button[data-rule]'));
   const keys = buttons.map(b => b.dataset.rule).filter(k => k !== 'all');
-  // Super Bets only: on top of the rule buttons, hide every pick that is not a Super Bet.
+  // Super Bets only: show every Super Bet and nothing else, whatever the rule
+  // buttons say. Tapping a rule button turns it off again.
   const superBtn = document.getElementById('superOnly');
   let superOnly = false;
   let on = new Set(keys);
@@ -938,7 +939,7 @@ document.querySelectorAll('.select-all').forEach(function (box) {
 
   function apply() {
     buttons.forEach(b => {
-      const active = b.dataset.rule === 'all' ? on.size === keys.length : on.has(b.dataset.rule);
+      const active = !superOnly && (b.dataset.rule === 'all' ? on.size === keys.length : on.has(b.dataset.rule));
       b.classList.toggle('on', active);
       b.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
@@ -947,7 +948,7 @@ document.querySelectorAll('.select-all').forEach(function (box) {
       superBtn.setAttribute('aria-pressed', superOnly ? 'true' : 'false');
     }
     document.querySelectorAll('tr[data-rules]').forEach(tr => {
-      const show = tr.dataset.rules.split(' ').some(k => on.has(k)) && (!superOnly || tr.dataset.super === '1');
+      const show = superOnly ? tr.dataset.super === '1' : tr.dataset.rules.split(' ').some(k => on.has(k));
       tr.style.display = show ? '' : 'none';
       const cb = tr.querySelector('.bet-checkbox');
       if (cb && !show) cb.checked = false;
@@ -965,8 +966,8 @@ document.querySelectorAll('.select-all').forEach(function (box) {
     const empty = document.getElementById('noRulePicks');
     if (empty) empty.style.display = shown ? 'none' : '';
     const note = document.getElementById('ruleToggleNote');
-    if (note) note.textContent = (!on.size ? 'No rules on.' : on.size === keys.length ? `All rules on. ${shown} picks.` : `${on.size} of ${keys.length} rules on. ${shown} picks.`)
-      + (superOnly ? ' Super Bets only.' : '');
+    if (note) note.textContent = superOnly ? `Super Bets only. ${shown} picks.`
+      : !on.size ? 'No rules on.' : on.size === keys.length ? `All rules on. ${shown} picks.` : `${on.size} of ${keys.length} rules on. ${shown} picks.`;
     try {
       localStorage.setItem('bestBetsRulesOn', JSON.stringify(Array.from(on)));
       localStorage.setItem('bestBetsSuperOnly', superOnly ? '1' : '0');
@@ -974,6 +975,13 @@ document.querySelectorAll('.select-all').forEach(function (box) {
   }
   buttons.forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.rule;
+    if (superOnly) {                    // back to the rule buttons, with the tapped rule on
+      superOnly = false;
+      if (k === 'all') on = new Set(keys);
+      else on.add(k);
+      apply();
+      return;
+    }
     if (k === 'all') on = new Set(keys);
     else if (on.has(k)) on.delete(k);
     else on.add(k);
