@@ -101,6 +101,10 @@ def test_best_bets_records_routes_not_favourite_badges():
     # Super Bet badge: the $2-$3 ML pick plus at least one other rule.
     assert "'super': best_bet_rules.is_super_bet([rule.key for rule in rules])" in source
     assert 'bet.super' in Path('templates/best_bets.html').read_text()
+    # A filter button shows only today's Super Bets.
+    template = Path('templates/best_bets.html').read_text()
+    assert 'id="superOnly"' in template and 'data-super=' in template
+    assert "tr.dataset.super === '1'" in template
 
 
 
