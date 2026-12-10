@@ -104,7 +104,8 @@ def test_best_bets_records_routes_not_favourite_badges():
     # A filter button shows only today's Super Bets.
     template = Path('templates/best_bets.html').read_text()
     assert 'id="superOnly"' in template and 'data-super=' in template
-    assert "tr.dataset.super === '1'" in template
+    # It shows every Super Bet whatever the rule buttons say (all rules off must not hide them).
+    assert "const show = superOnly ? tr.dataset.super === '1'" in template
 
 
 
