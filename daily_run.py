@@ -1,13 +1,13 @@
 """Phase 6: run each racing day without anyone pressing a button.
 
-Runs every 30 minutes (Railway cron). Each pass brings today's meetings up to
-date and is safe to repeat:
+Runs on a Railway cron (the Daily Racing Run service). Each pass brings
+today's meetings up to date and is safe to repeat:
 
   1. Import any of today's PuntingForm meetings we do not have yet, with the
      track rating and rail from PuntingForm's Conditions feed. If Conditions
      has nothing for a meeting, use the meeting's expected rating and rail
-     (/v2/form/meeting), else Good / true rail, mark the meeting provisional
-     and send an alert.
+     (/v2/form/meeting), then the track's last rating this past week, else
+     Good / true rail, mark the meeting provisional and send an alert.
   2. Score each new meeting with the ML model.
   3. For meetings already imported: when the scratchings, rating or rail have
      changed, rescore the races that have NOT started (the same code as the
@@ -53,6 +53,11 @@ V2_SCRATCHINGS_URL = 'https://api.puntingform.com.au/v2/Updates/Scratchings'
 # ─────────────────────────────────────────────
 # Track rating and rail
 # ─────────────────────────────────────────────
+RAIL_OFFSET = re.compile(r'(?:\+\s*|\bout\s*)(\d+(?:\.\d+)?)\s*m?\b')
+RAIL_LEADING = re.compile(r'^\s*(\d+(?:\.\d+)?)\s*m?\b')
+LAST_KNOWN_DAYS = int(os.environ.get('DAILY_RUN_LAST_KNOWN_DAYS', '7'))
+
+
 def rating_word(text_value=None, number=None, surface=None):
     """PuntingForm rating -> one of firm / good / soft / heavy / synthetic (what the analyzer takes)."""
     blob = ' '.join(str(v) for v in (text_value, surface) if v).lower()
@@ -74,15 +79,26 @@ def rating_word(text_value=None, number=None, surface=None):
 
 
 def rail_metres(value):
-    """'True', '+3m', 'Out 3m entire circuit', 3 -> metres out (int), or None if unreadable."""
+    """Rail text -> metres out (int), or None if unreadable.
+
+    'True' -> 0, '+3m' -> 3, 'Out 6m Entire Circuit' -> 6, 3 -> 3.
+    A rail that is out for only part of the track counts as its biggest
+    offset: '+3m 900m-W/Post, True Remainder' -> 3 (it used to read 0, because
+    the word "true" won), '+8m 1000m-380m, +6m Remainder' -> 8.
+    Distances such as '900m' or 'Sectional 616m' are not offsets and are
+    ignored: only a number after '+' or 'Out' counts, or a bare leading number.
+    """
     if value is None or value == '':
         return None
     if isinstance(value, (int, float)):
         return int(value)
     text_value = str(value).lower()
+    offsets = [float(n) for n in RAIL_OFFSET.findall(text_value)]
+    if offsets:
+        return int(max(offsets))
     if 'true' in text_value:
         return 0
-    match = re.search(r'(\d+(?:\.\d+)?)', text_value)
+    match = RAIL_LEADING.match(text_value)
     return int(float(match.group(1))) if match else None
 
 
@@ -137,8 +153,38 @@ def expected_from_form(api_key, pf_meeting_id):
         return None, None
 
 
-def resolve_conditions(item, api_key, pf_meeting_id):
-    """(rating, rail, source). source: conditions / expected / default."""
+def last_known_rating(track, day, days=None):
+    """The track's most recent turf rating (firm/good/soft/heavy) from a meeting
+    in the last `days` days before `day`, or None.
+
+    Used when PuntingForm has no rating yet at 7am: a track that was Soft
+    yesterday is more likely Soft today than Good. Synthetic is skipped,
+    because a track with two surfaces (e.g. Cranbourne) may race on the
+    other one today. Never fatal.
+    """
+    from datetime import timedelta
+    try:
+        from models import Meeting, Race
+        days = LAST_KNOWN_DAYS if days is None else days
+        row = (Race.query.join(Meeting, Meeting.id == Race.meeting_id)
+               .filter(Meeting.puntingform_id == track,
+                       Meeting.date < day, Meeting.date >= day - timedelta(days=days),
+                       Race.track_condition.in_(('firm', 'good', 'soft', 'heavy')))
+               .order_by(Meeting.date.desc(), Race.race_number.desc())
+               .first())
+        return row.track_condition if row else None
+    except Exception as exc:
+        log.warning('Last known rating for %s failed: %s', track, exc)
+        return None
+
+
+def resolve_conditions(item, api_key, pf_meeting_id, track=None, day=None):
+    """(rating, rail, source). source: conditions / expected / last_known / default.
+
+    Rating: Conditions feed, then the meeting's expected rating, then the
+    track's last rating this past week, then Good. Rail: Conditions feed,
+    then the meeting's expected rail, then true (0).
+    """
     rating = rail = None
     if item:
         rating = rating_word(item.get('trackCondition'), item.get('trackConditionNumber'), item.get('surface'))
@@ -150,6 +196,10 @@ def resolve_conditions(item, api_key, pf_meeting_id):
     rail = rail if rail is not None else exp_rail
     if rating is not None and rail is not None:
         return rating, rail, 'expected'
+    if rating is None and track and day:
+        rating = last_known_rating(track, day)
+        if rating is not None:
+            return rating, rail if rail is not None else 0, 'last_known'
     return rating or 'good', rail if rail is not None else 0, 'default'
 
 
@@ -420,7 +470,7 @@ def run_pass(app, day, summary):
                 if not offered_by_bookie(track, bookie_tracks):
                     log.info('%s not imported: no Ladbrokes market (non-TAB meeting)', name)
                     continue
-                rating, rail, source = resolve_conditions(item, pf_service.api_key, pf_id)
+                rating, rail, source = resolve_conditions(item, pf_service.api_key, pf_id, track, day)
                 log.info('Importing %s: rating %s, rail %sm (from %s). Conditions item: %s',
                          name, rating, rail, source, json.dumps(item, default=str)[:400] if item else None)
                 meeting = import_meeting_from_pf(pf_id, day_str, rating, rail, user_id=admin.id if admin else None)
