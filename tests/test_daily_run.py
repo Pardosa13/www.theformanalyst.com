@@ -23,7 +23,18 @@ def test_rating_word(text_value, number, surface, expected):
 
 @pytest.mark.parametrize('value, expected', [
     ('True', 0), ('true position entire circuit', 0), ('+3m', 3), ('Out 6m entire circuit', 6),
-    (4, 4), ('', None), (None, None), ('n/a', None),
+    (4, 4), ('', None), (None, None), ('n/a', None), ('TBC', None), ('3', 3), ('3m Entire', 3),
+    # Part-circuit rails, as PuntingForm wrote them (logs, 5-11 Dec 2026): the biggest offset counts.
+    ('+3m 900m-W/Post, True Remainder ', 3),                                   # Wagga
+    ('+3m from 1100m to 450m, True Remainder', 3),                             # Hawkesbury
+    ('+3m W/Post - 400m, +3m 1300 & 1600m Chutes, True Remainder', 3),         # Strathalbyn
+    ('+2m 600m - 300m, True Remainder', 2),                                    # Dalby
+    ('+3m 800m-350m; True Remainder', 3),                                      # Warren
+    ('+8m 1000m-380m, +6m Remainder', 8),                                      # Canberra
+    ('Out 8m 1700m - 800m, Out 10m Remainder', 10),                            # Geelong
+    # Distances are not offsets.
+    ('+12m Entire. Sectional 616m', 12),                                       # Morphettville
+    ('True Entire Circuit', 0), ('+11m Entire', 11), ('+ 4m Entire', 4), ('Out 1m Entire Circuit', 1),
 ])
 def test_rail_metres(value, expected):
     assert dr.rail_metres(value) == expected
@@ -39,6 +50,54 @@ def test_resolve_falls_back_to_expected_then_default(monkeypatch):
     assert dr.resolve_conditions(None, 'k', 1) == ('good', 3, 'expected')
     monkeypatch.setattr(dr, 'expected_from_form', lambda *a: (None, None))
     assert dr.resolve_conditions({'trackCondition': 'Heavy 9'}, 'k', 1) == ('heavy', 0, 'default')
+
+
+def test_resolve_uses_last_known_rating_before_guessing_good(monkeypatch):
+    from datetime import date
+    monkeypatch.setattr(dr, 'expected_from_form', lambda *a: (None, 3))
+    monkeypatch.setattr(dr, 'last_known_rating', lambda track, day: 'soft' if track == 'Cranbourne' else None)
+    day = date(2026, 12, 11)
+    assert dr.resolve_conditions(None, 'k', 1, 'Cranbourne', day) == ('soft', 3, 'last_known')
+    assert dr.resolve_conditions(None, 'k', 1, 'Esperance', day) == ('good', 3, 'default')
+    # A rating from the feed still wins over the last known one.
+    assert dr.resolve_conditions({'trackCondition': 'Heavy 9'}, 'k', 1, 'Cranbourne', day) == ('heavy', 3, 'expected')
+
+
+def test_last_known_rating_reads_the_track_this_past_week():
+    import os
+    from datetime import date
+    os.environ.setdefault('DATABASE_URL', 'sqlite:///:memory:')
+    import app as appmod
+    from models import db, User, Meeting, Race
+    with appmod.app.app_context():
+        db.create_all()
+        try:
+            user = User(username='lk', email='lk@example.com', password_hash='x')
+            db.session.add(user)
+            db.session.flush()
+
+            def meeting(day, track, *ratings):
+                m = Meeting(user_id=user.id, meeting_name=f'{day:%y%m%d}_{track}', date=day, puntingform_id=track)
+                db.session.add(m)
+                db.session.flush()
+                for n, rating in enumerate(ratings, 1):
+                    db.session.add(Race(meeting_id=m.id, race_number=n, track_condition=rating))
+
+            meeting(date(2026, 12, 1), 'Kyneton', 'heavy')                 # too old
+            meeting(date(2026, 12, 8), 'Kyneton', 'good', 'soft')          # last race was soft
+            meeting(date(2026, 12, 10), 'Ballarat', 'good')                # another track
+            meeting(date(2026, 12, 9), 'Cranbourne', 'synthetic')          # other surface: skipped
+            meeting(date(2026, 12, 11), 'Kyneton', 'firm')                 # today itself: not used
+            db.session.commit()
+
+            today = date(2026, 12, 11)
+            assert dr.last_known_rating('Kyneton', today) == 'soft'
+            assert dr.last_known_rating('Cranbourne', today) is None
+            assert dr.last_known_rating('Sale', today) is None
+            assert dr.last_known_rating('Kyneton', today, days=2) is None
+        finally:
+            db.session.rollback()
+            db.drop_all()
 
 
 def test_conditions_lookup_by_id_then_track():
