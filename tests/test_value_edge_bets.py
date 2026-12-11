@@ -88,6 +88,9 @@ def test_best_bets_shows_only_the_live_market_rules():
     15 Nov 2026: the place rules came off too; best_bet_rules.RULES pick."""
     source = APP_SOURCE[APP_SOURCE.index('def best_bets('):]
     source = source[:source.index('\n@app.route(', 1)]
+    assert 'live_best_bet_picks(' in source
+    live = APP_SOURCE[APP_SOURCE.index('def live_best_bet_picks('):]
+    source += live[:live.index('\n\n\n', 1)]
     assert 'best_bet_rules.rules_for(' in source
     assert 'place_bet.matching_rules(' not in source
     for gone in ('maiden_agreement', 'value_top_pick', 'proven_edge', 'signal_agreement',

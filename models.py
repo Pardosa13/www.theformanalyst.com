@@ -516,3 +516,14 @@ class PatternFinderRun(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     status = db.Column(db.String(20), nullable=False, default='complete')
     report_json = db.Column(db.Text, nullable=True)
+
+
+class BetAlertSent(db.Model):
+    """One Telegram reminder sent by bet_alerts.py, so a pick is never sent twice."""
+    __tablename__ = 'bet_alerts_sent'
+    __table_args__ = (db.UniqueConstraint('horse_id', 'kind', name='uq_bet_alert_horse_kind'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    horse_id = db.Column(db.Integer, db.ForeignKey('horses.id', ondelete='CASCADE'), nullable=False, index=True)
+    kind = db.Column(db.String(20), nullable=False)   # 'super' or 'lay'
+    sent_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
