@@ -12265,10 +12265,18 @@ def backtest_run_now():
     return redirect(url_for('backtest'))
 
 def _recent_best_bet_meetings(hours_back):
-    """Meetings uploaded in the last `hours_back` hours, with races, runners and predictions."""
+    """Today's meetings, plus any uploaded in the last `hours_back` hours,
+    with races, runners and predictions.
+
+    Today's meetings always count: they load early in the morning, so a
+    12-hour window on upload time alone emptied the page in the evening.
+    """
     from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from sqlalchemy import or_
     from sqlalchemy.orm import load_only, selectinload
     cutoff = datetime.utcnow() - timedelta(hours=hours_back)
+    today = datetime.now(ZoneInfo('Australia/Sydney')).date()
     return (
         Meeting.query
         .options(
@@ -12285,7 +12293,7 @@ def _recent_best_bet_meetings(hours_back):
                        Prediction.pfai_score,
                        Prediction.best_bet_routes, Prediction.best_bet_badges, Prediction.best_bet_qualified_at),
         )
-        .filter(Meeting.uploaded_at >= cutoff)
+        .filter(or_(Meeting.uploaded_at >= cutoff, Meeting.date == today))
         .order_by(Meeting.meeting_name.asc())
         .all()
     )

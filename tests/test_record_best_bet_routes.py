@@ -81,3 +81,30 @@ def test_best_bets_page_picks_with_the_live_market_rules():
     run_pass = daily[daily.index('def run_pass('):]
     assert 'record_routes(db, races_to_run)' in run_pass
     assert 'record_routes(db, open_races(meeting, race_has_started))' in run_pass
+
+
+def test_best_bets_keeps_todays_meetings_after_twelve_hours():
+    """11 Dec 2026: meetings load around 7am, so a 12-hour window on upload
+    time alone emptied the Best Bets page at 7pm. Today's meetings now stay."""
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    with appmod.app.app_context():
+        db.create_all()
+        try:
+            user = User(username='tw', email='tw@example.com', password_hash='x')
+            db.session.add(user)
+            db.session.flush()
+            today = datetime.now(ZoneInfo('Australia/Sydney')).date()
+            old = datetime.utcnow() - timedelta(hours=13)
+            db.session.add_all([
+                Meeting(user_id=user.id, meeting_name='Today', date=today, uploaded_at=old),
+                Meeting(user_id=user.id, meeting_name='Yesterday', date=today - timedelta(days=1), uploaded_at=old),
+                Meeting(user_id=user.id, meeting_name='Fresh', date=today + timedelta(days=1),
+                        uploaded_at=datetime.utcnow()),
+            ])
+            db.session.commit()
+            names = [m.meeting_name for m in appmod._recent_best_bet_meetings(12)]
+            assert names == ['Fresh', 'Today']
+        finally:
+            db.session.remove()
+            db.drop_all()
