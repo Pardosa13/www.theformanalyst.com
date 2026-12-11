@@ -12299,6 +12299,49 @@ def _recent_best_bet_meetings(hours_back):
     )
 
 
+def live_best_bet_picks(meeting, race, race_info, odds):
+    """The Best Bets rules for one race still to run, on live Ladbrokes prices.
+
+    Records each pick's rule keys on its prediction (the caller commits) and
+    returns one dict per pick: horse, rules, signals, lb (live Ladbrokes
+    fields), runners, lay (True for a bet against the horse). Used by the Best
+    Bets page and by bet_alerts.py, so both always agree.
+    """
+    market = evaluate_ladbrokes_best_bet_signals(race, meeting, odds, race_info)
+    signals, has_ratings = best_bet_rules.race_signals(race)
+    runners = len(signals)
+    has_favourite = any(v.get('is_ladbrokes_favourite') for v in market.values())
+    picks = []
+
+    def _pick(horse, rules, sig, lb, lay=False):
+        merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})
+        picks.append({'horse': horse, 'rules': rules, 'signals': sig, 'lb': lb, 'runners': runners, 'lay': lay})
+
+    for horse in race.horses:
+        sig = signals.get(horse.id)
+        lb = market.get(horse.id, {})
+        if not sig:
+            continue
+        price = lb.get('ladbrokes_fixed_win_price')
+        if not lb.get('is_ladbrokes_favourite'):
+            # The ML's top pick when the market has another horse first (trial rules).
+            if has_favourite and price:
+                rules = (best_bet_rules.not_favourite_rules_for(sig, False)
+                         + best_bet_rules.ml_pick_rules_for(sig, False, price))
+                if rules:
+                    _pick(horse, rules, sig, lb)
+            continue
+        rules = (best_bet_rules.rules_for(sig, True, price, runners, has_ratings)
+                 + best_bet_rules.ml_pick_rules_for(sig, True, price))
+        if rules:
+            _pick(horse, rules, sig, lb)
+            continue
+        lay_rules = best_bet_rules.lay_rules_for(sig, True, has_ratings)
+        if lay_rules:
+            _pick(horse, lay_rules, sig, lb, lay=True)
+    return picks
+
+
 @app.route("/best-bets")
 @login_required
 def best_bets():
@@ -12391,35 +12434,9 @@ def best_bets():
         if race_info is None:
             races_without_prices += 1
             continue
-        market = evaluate_ladbrokes_best_bet_signals(race, meeting, odds, race_info)
-        signals, has_ratings = best_bet_rules.race_signals(race)
-        runners = len(signals)
-        has_favourite = any(v.get('is_ladbrokes_favourite') for v in market.values())
-        for horse in race.horses:
-            sig = signals.get(horse.id)
-            lb = market.get(horse.id, {})
-            if not sig:
-                continue
-            price = lb.get('ladbrokes_fixed_win_price')
-            if not lb.get('is_ladbrokes_favourite'):
-                # The ML's top pick when the market has another horse first (trial rules).
-                if has_favourite and price:
-                    rules = (best_bet_rules.not_favourite_rules_for(sig, False)
-                             + best_bet_rules.ml_pick_rules_for(sig, False, price))
-                    if rules:
-                        merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})
-                        best_bets.append(_row(meeting, race, horse, rules, sig, runners, False, lb))
-                continue
-            rules = (best_bet_rules.rules_for(sig, True, price, runners, has_ratings)
-                     + best_bet_rules.ml_pick_rules_for(sig, True, price))
-            if rules:
-                merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})
-                best_bets.append(_row(meeting, race, horse, rules, sig, runners, False, lb))
-                continue
-            lay_rules = best_bet_rules.lay_rules_for(sig, True, has_ratings)
-            if lay_rules:
-                merge_best_bet_tracking(horse.prediction, [rule.key for rule in lay_rules], {})
-                lay_bets.append(_row(meeting, race, horse, lay_rules, sig, runners, False, lb))
+        for pick in live_best_bet_picks(meeting, race, race_info, odds):
+            row = _row(meeting, race, pick['horse'], pick['rules'], pick['signals'], pick['runners'], False, pick['lb'])
+            (lay_bets if pick['lay'] else best_bets).append(row)
 
     # Started races: show what was recorded before the jump. Never recorded now.
     for meeting, race in started_races:

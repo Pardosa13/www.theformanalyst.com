@@ -87,19 +87,21 @@ def test_ml_data_page_passes_filters_to_overview_stats():
 
 
 def test_best_bets_records_routes_not_favourite_badges():
-    source = _function_source('best_bets')
+    # The rules run in live_best_bet_picks, shared with bet_alerts.py.
+    assert 'live_best_bet_picks(' in _function_source('best_bets')
+    assert 'for (meeting, race, _track, _date), (race_info, odds) in zip(open_races, odds_by_race):' in _function_source('best_bets')
+    source = _function_source('live_best_bet_picks')
 
     # The favourite badges are no longer captured; the Best Bets rules' routes are,
     # and only for races still to run (started races are shown, never recorded).
     assert 'horse.prediction.ladbrokes_signal_mask =' not in source
     assert 'best_bet_rules.rules_for(' in source
     assert 'merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})' in source
-    assert 'for (meeting, race, _track, _date), (race_info, odds) in zip(open_races, odds_by_race):' in source
     # The 9 Dec 2026 ML top pick trials are listed and recorded for favourites and non-favourites.
     assert 'best_bet_rules.ml_pick_rules_for(sig, False, price)' in source
     assert 'best_bet_rules.ml_pick_rules_for(sig, True, price)' in source
     # Super Bet badge: the $2-$3 ML pick plus at least one other rule.
-    assert "'super': best_bet_rules.is_super_bet([rule.key for rule in rules])" in source
+    assert "'super': best_bet_rules.is_super_bet([rule.key for rule in rules])" in _function_source('best_bets')
     assert 'bet.super' in Path('templates/best_bets.html').read_text()
     # A filter button shows only today's Super Bets.
     template = Path('templates/best_bets.html').read_text()

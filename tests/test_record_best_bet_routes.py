@@ -69,9 +69,13 @@ def test_best_bets_page_picks_with_the_live_market_rules():
     source = Path('app.py').read_text()
     page = source[source.index('def best_bets('):]
     page = page[:page.index('\n@app.route(', 1)]
-    assert 'best_bet_rules.rules_for(' in page
+    # The rules live in live_best_bet_picks, shared with bet_alerts.py.
+    assert 'live_best_bet_picks(' in page
+    live = source[source.index('def live_best_bet_picks('):]
+    live = live[:live.index('\n\n\n', 1)]
+    assert 'best_bet_rules.rules_for(' in live
     # Trial from 30 Nov 2026: the ML's top pick when it is not the favourite.
-    assert 'best_bet_rules.not_favourite_rules_for(' in page
+    assert 'best_bet_rules.not_favourite_rules_for(' in live
     assert 'place_bet.matching_rules(' not in page
     rule = source[source.index('def best_bet_routes_for_horse('):]
     rule = rule[:rule.index('\n\n\n', 1)]
