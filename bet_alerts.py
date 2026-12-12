@@ -85,15 +85,10 @@ def message(kind, meeting, race, pick, now_utc, start):
     return '\n'.join(lines)
 
 
-# The saved start time comes from the PuntingForm file read as Melbourne time,
-# so a Perth race's saved start is up to 3 hours early (Queensland 1 hour,
-# Adelaide 30 minutes). It is never late. Races saved as starting up to this
-# long ago may still be to run; Ladbrokes gives the real jump time.
-SAVED_START_EARLY_BY = timedelta(hours=3, minutes=30)
-
-
 def races_to_check(meetings, now_utc, to_minutes):
     """(meeting, race) pairs that could jump within to_minutes, judged on the saved start."""
+    from scoring_integrity import SAVED_START_EARLY_BY
+    # The saved start can be hours early for interstate tracks, never late.
     latest = now_utc + timedelta(minutes=to_minutes)
     earliest = now_utc - SAVED_START_EARLY_BY
     for meeting in meetings:
@@ -117,7 +112,7 @@ def run_pass(now_utc=None, dry_run=False, from_minutes=FROM_MINUTES, to_minutes=
     import app as appmod
     from ladbrokes import fetch_race_odds, match_race_info
     from models import BetAlertSent, Meeting, db
-    from scoring_integrity import MELBOURNE_TZ
+    from scoring_integrity import MELBOURNE_TZ, correct_start_from_ladbrokes
 
     now_utc = now_utc or datetime.now(timezone.utc)
     today = now_utc.astimezone(MELBOURNE_TZ).date()
@@ -129,6 +124,8 @@ def run_pass(now_utc=None, dry_run=False, from_minutes=FROM_MINUTES, to_minutes=
         try:
             race_info = match_race_info(track, today.isoformat(), race.race_number)
             start = ladbrokes_start(race_info)
+            # Save the real jump time, so the pick counts as made before the jump.
+            correct_start_from_ladbrokes(race, race_info, now_utc)
             # Only races whose real (Ladbrokes) jump time is in the window.
             # The saved start can be hours early for interstate tracks.
             if start is None or not (lo <= start <= hi):

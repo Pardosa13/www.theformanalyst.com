@@ -1096,6 +1096,8 @@ with app.app_context():
 
 # ----- Analyzer Integration -----
 from scoring_integrity import (
+    SAVED_START_EARLY_BY,
+    correct_start_from_ladbrokes,
     latest_calibration,
     log_score_change,
     ml_pre_race_clause,
@@ -12299,6 +12301,27 @@ def _recent_best_bet_meetings(hours_back):
     )
 
 
+def _still_to_run_on_ladbrokes(race, track_name, date_str):
+    """True when a race that looks started by its saved time has not jumped on Ladbrokes.
+
+    The saved start is read as Melbourne time, so a Perth race looks started
+    up to 3 hours early. Only races saved as starting in the last 3.5 hours are
+    checked. When it is still to run, the saved start is corrected.
+    """
+    saved = getattr(race, 'start_time_utc', None)
+    if not (saved and track_name and date_str):
+        return False
+    if saved < datetime.utcnow() - SAVED_START_EARLY_BY:
+        return False
+    try:
+        race_info = match_race_info(track_name, date_str, race.race_number)
+    except Exception as e:
+        logger.warning("Best Bets: Ladbrokes start time unavailable for %s R%s: %s", track_name, race.race_number, e)
+        return False
+    real = correct_start_from_ladbrokes(race, race_info)
+    return real is not None and race.start_time_utc == real and not race_has_started(race, allow_network=False)[0]
+
+
 def live_best_bet_picks(meeting, race, race_info, odds):
     """The Best Bets rules for one race still to run, on live Ladbrokes prices.
 
@@ -12365,7 +12388,8 @@ def best_bets():
         date_str = meeting.date.strftime('%Y-%m-%d') if meeting.date else None
         for race in meeting.races:
             total_horses_scanned += len(race.horses)
-            if race_has_started(race, meeting, allow_network=False)[0]:
+            if race_has_started(race, meeting, allow_network=False)[0] and not _still_to_run_on_ladbrokes(
+                    race, track_name, date_str):
                 started_races.append((meeting, race))
             else:
                 open_races.append((meeting, race, track_name, date_str))
@@ -12434,6 +12458,7 @@ def best_bets():
         if race_info is None:
             races_without_prices += 1
             continue
+        correct_start_from_ladbrokes(race, race_info)
         for pick in live_best_bet_picks(meeting, race, race_info, odds):
             row = _row(meeting, race, pick['horse'], pick['rules'], pick['signals'], pick['runners'], False, pick['lb'])
             (lay_bets if pick['lay'] else best_bets).append(row)

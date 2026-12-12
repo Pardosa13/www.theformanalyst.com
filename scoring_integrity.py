@@ -124,6 +124,34 @@ def _ladbrokes_start_time_utc(race, meeting):
         return None
 
 
+# A start saved from the PuntingForm file is read as Melbourne time, so for a
+# Perth race it is 3 hours early (Queensland 1 hour, Adelaide 30 minutes).
+# It is never late. A race saved as starting up to this long ago may still be
+# to run.
+SAVED_START_EARLY_BY = timedelta(hours=3, minutes=30)
+
+
+def correct_start_from_ladbrokes(race, race_info, now_utc=None):
+    """Set race.start_time_utc to the real Ladbrokes jump time while the race is still to run.
+
+    Returns the real start (naive UTC), or None when Ladbrokes gives none.
+    The saved start is only changed before the real jump (less the safety
+    margin), so a race that has run never has its start moved. The caller
+    commits.
+    """
+    from ladbrokes import _parse_ladbrokes_utc
+    parsed = _parse_ladbrokes_utc((race_info or {}).get('start_time') or '')
+    if parsed is None:
+        return None
+    real = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    now_naive = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(tzinfo=None)
+    if now_naive < real - START_SAFETY_MARGIN and race.start_time_utc != real:
+        log.info('Race %s start corrected from Ladbrokes: %s -> %s UTC',
+                 getattr(race, 'id', None), race.start_time_utc, real)
+        race.start_time_utc = real
+    return real
+
+
 def race_start_utc(race, meeting, allow_network=True):
     """Best known scheduled start (naive UTC). Stored on the race once found."""
     stored = getattr(race, 'start_time_utc', None)
