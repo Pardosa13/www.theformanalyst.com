@@ -12325,8 +12325,8 @@ def _still_to_run_on_ladbrokes(race, track_name, date_str):
 def live_best_bet_picks(meeting, race, race_info, odds):
     """The Best Bets rules for one race still to run, on live Ladbrokes prices.
 
-    Records each pick's rule keys on its prediction (the caller commits) and
-    returns one dict per pick: horse, rules, signals, lb (live Ladbrokes
+    Saves the race's picks as exactly these (set_race_best_bet_routes; the
+    caller commits) and returns one dict per pick: horse, rules, signals, lb (live Ladbrokes
     fields), runners, lay (True for a bet against the horse). Used by the Best
     Bets page and by bet_alerts.py, so both always agree.
     """
@@ -12337,7 +12337,6 @@ def live_best_bet_picks(meeting, race, race_info, odds):
     picks = []
 
     def _pick(horse, rules, sig, lb, lay=False):
-        merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})
         picks.append({'horse': horse, 'rules': rules, 'signals': sig, 'lb': lb, 'runners': runners, 'lay': lay})
 
     for horse in race.horses:
@@ -12362,7 +12361,36 @@ def live_best_bet_picks(meeting, race, race_info, odds):
         lay_rules = best_bet_rules.lay_rules_for(sig, True, has_ratings)
         if lay_rules:
             _pick(horse, lay_rules, sig, lb, lay=True)
+    set_race_best_bet_routes(race, picks)
     return picks
+
+
+def set_race_best_bet_routes(race, picks):
+    """Make the saved picks of a race still to run exactly the picks just found.
+
+    A pick that no longer fits (the price drifted, the favourite changed, the
+    ML moved) is taken off; a new one is added. So the last check before the
+    jump decides what is stored. Keys of retired rules are left alone. The
+    first time a runner becomes a pick is kept as best_bet_qualified_at. The
+    caller commits.
+    """
+    current = {rule.key for rule in best_bet_rules.ALL_RULES}
+    picked = {}
+    for pick in picks:
+        picked.setdefault(pick['horse'].id, set()).update(rule.key for rule in pick['rules'])
+    for horse in race.horses:
+        prediction = getattr(horse, 'prediction', None)
+        if prediction is None:
+            continue
+        old = {r for r in (prediction.best_bet_routes or '').split(',') if r}
+        new = {r for r in old if r not in current} | picked.get(horse.id, set())
+        if new != old:
+            prediction.best_bet_routes = ','.join(sorted(new)) or None
+        if new & current and not prediction.best_bet_qualified_at:
+            prediction.best_bet_qualified_at = datetime.utcnow()
+        elif not new and not prediction.best_bet_flagged_at:
+            # betfair_check counts any runner with a qualified time as a bet.
+            prediction.best_bet_qualified_at = None
 
 
 @app.route("/best-bets")
