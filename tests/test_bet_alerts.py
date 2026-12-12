@@ -13,6 +13,14 @@ RULE = best_bet_rules.RULES_BY_KEY
 LAY = best_bet_rules.LAY_RULES[0]
 
 
+def _ladbrokes(monkeypatch, starts):
+    """Stub Ladbrokes: starts maps race number -> real jump time (aware UTC)."""
+    import ladbrokes
+    monkeypatch.setattr(ladbrokes, 'match_race_info', lambda track, day, number: {
+        'uuid': f'u{number}', 'start_time': starts[number].isoformat()} if number in starts else None)
+    monkeypatch.setattr(ladbrokes, 'fetch_race_odds', lambda uuid: {'runners': []})
+
+
 def _setup(now):
     user = User(username='ba', email='ba@example.com', password_hash='x')
     db.session.add(user)
@@ -58,9 +66,7 @@ def test_only_super_and_lay_bets_are_sent_once(monkeypatch):
             sent = []
             monkeypatch.setattr(appmod, 'live_best_bet_picks', fake_picks)
             monkeypatch.setattr(bet_alerts, 'send_telegram', lambda text: sent.append(text) or True)
-            import ladbrokes
-            monkeypatch.setattr(ladbrokes, 'match_race_info', lambda *a: {'uuid': 'u'})
-            monkeypatch.setattr(ladbrokes, 'fetch_race_odds', lambda uuid: {'runners': []})
+            _ladbrokes(monkeypatch, {3: now + timedelta(minutes=6), 4: now + timedelta(minutes=40)})
 
             assert bet_alerts.run_pass(now) == 2
             assert looked_at == [3]          # race 4 is 40 minutes away: not yet
@@ -85,14 +91,42 @@ def test_a_failed_send_is_tried_again_next_pass(monkeypatch):
             meeting, soon, later, horses = _setup(now)
             monkeypatch.setattr(appmod, 'live_best_bet_picks', lambda m, race, info, odds: [
                 {'horse': horses['Layme'], 'rules': [LAY], 'signals': {}, 'lb': {}, 'runners': 8, 'lay': True}])
-            import ladbrokes
-            monkeypatch.setattr(ladbrokes, 'match_race_info', lambda *a: {'uuid': 'u'})
-            monkeypatch.setattr(ladbrokes, 'fetch_race_odds', lambda uuid: {'runners': []})
+            _ladbrokes(monkeypatch, {3: now + timedelta(minutes=6), 4: now + timedelta(minutes=40)})
 
             monkeypatch.setattr(bet_alerts, 'send_telegram', lambda text: False)
             assert bet_alerts.run_pass(now) == 0
             monkeypatch.setattr(bet_alerts, 'send_telegram', lambda text: True)
             assert bet_alerts.run_pass(now) == 1
+        finally:
+            db.session.remove()
+            db.drop_all()
+            db.create_all()   # later test files expect the tables
+
+
+def test_perth_races_go_by_the_real_ladbrokes_jump_time(monkeypatch):
+    """12 Dec 2026: the saved start is the PuntingForm time read as Melbourne
+    time, so Perth races were sent about 3 hours early. Ladbrokes decides."""
+    now = datetime(2026, 12, 12, 4, 0, tzinfo=timezone.utc)   # 3pm Melbourne, noon Perth
+    with appmod.app.app_context():
+        db.create_all()
+        try:
+            meeting, soon, later, horses = _setup(now)
+            # Race 3 is saved as 6 minutes away but really jumps in 3 hours.
+            # Race 4 is saved as 3 hours ago (Perth time read as Melbourne) but really jumps in 6 minutes.
+            later.start_time_utc = (now - timedelta(hours=3) + timedelta(minutes=6)).replace(tzinfo=None)
+            db.session.commit()
+            _ladbrokes(monkeypatch, {3: now + timedelta(hours=3, minutes=6), 4: now + timedelta(minutes=6)})
+            looked_at, sent = [], []
+
+            def fake_picks(m, race, info, odds):
+                looked_at.append(race.race_number)
+                return [{'horse': horses['Layme'], 'rules': [LAY], 'signals': {}, 'lb': {}, 'runners': 8, 'lay': True}]
+
+            monkeypatch.setattr(appmod, 'live_best_bet_picks', fake_picks)
+            monkeypatch.setattr(bet_alerts, 'send_telegram', lambda text: sent.append(text) or True)
+            assert bet_alerts.run_pass(now) == 1
+            assert looked_at == [4]
+            assert 'jumps in 6 min' in sent[0] and '3:06pm Melb time' in sent[0]
         finally:
             db.session.remove()
             db.drop_all()
