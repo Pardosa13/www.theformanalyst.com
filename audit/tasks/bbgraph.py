@@ -63,6 +63,7 @@ def run(ctx):
         ratings = bbr._rows_by_id(s, "SELECT id, race_number, ratings_json FROM races WHERE id IN ({ids})", list(races))
         horses = bbr._rows_by_id(s, "SELECT id, csv_data FROM horses WHERE id IN ({ids})",
                                  [t["horse_id"] for t in tops.values()])
+        ml_pick_rows = []
         emit("bbgraph.rows", "#cols day | trk | race | horse | keys | runners | price | fin | sp | bsp")
         for rid, runners in races.items():
             rr = ratings.get(rid)
@@ -79,3 +80,47 @@ def run(ctx):
                 top["day"], top["trk"], top["race"], (top["horse"] or "").replace("|", "/"),
                 "+".join(keys) or "-", len(runners), top["price"] or "-", top["fin"], top["sp"],
                 top["bsp"] or "-")))
+            if "agree_ml_2to3" in keys:
+                ml_pick_rows.append((rid, top, runners, keys))
+        details(s, ml_pick_rows)
+
+
+_OPEN_PRICE = ("(SELECT o.odds FROM live_odds_snapshots o WHERE o.race_id = rc.id AND o.horse_id = h.id "
+               "AND o.odds > 1 AND o.captured_at < rc.start_time_utc ORDER BY o.captured_at ASC LIMIT 1)")
+_PRICE_30 = ("(SELECT o.odds FROM live_odds_snapshots o WHERE o.race_id = rc.id AND o.horse_id = h.id "
+             "AND o.odds > 1 AND o.captured_at < rc.start_time_utc - interval '30 minutes' "
+             "ORDER BY o.captured_at DESC LIMIT 1)")
+
+
+def details(s, picks):
+    """One row per ML $2-3 pick (Super Bets and the few that are not) with race and runner details."""
+    if not picks:
+        return
+    ids = [top["horse_id"] for _, top, _, _ in picks]
+    extra = bbr._rows_by_id(s, (
+        "SELECT h.id, rc.distance, rc.race_class, rc.track_condition, "
+        "to_char(rc.start_time_utc AT TIME ZONE 'UTC' AT TIME ZONE 'Australia/Sydney', 'HH24') AS hr, "
+        "to_char(rc.start_time_utc AT TIME ZONE 'UTC' AT TIME ZONE 'Australia/Sydney', 'Dy') AS dow, "
+        "h.barrier, h.weight, h.jockey, h.trainer, h.form, "
+        f"{_OPEN_PRICE} AS open_price, {_PRICE_30} AS price_30 "
+        "FROM horses h JOIN races rc ON rc.id = h.race_id WHERE h.id IN ({ids})"), ids)
+    emit("bbgraph.detail", "#cols day | trk | race | horse | keys | runners | price | fin | sp | dist | class | "
+                           "cond | hour | dow | barrier | weight | jockey | trainer | form | open | p30 | "
+                           "mlp | ml_gap | ml2_price | a_rank | fav_price | second_fav_price")
+    for rid, top, runners, keys in picks:
+        e = extra.get(top["horse_id"])
+        if not e:
+            continue
+        with_ml = sorted([r for r in runners if r["ml_score"] is not None], key=lambda r: r["ml_score"], reverse=True)
+        ml2 = with_ml[1] if len(with_ml) > 1 else None
+        gap = (top["mlp"] - ml2["mlp"]) if ml2 and top["mlp"] is not None and ml2["mlp"] is not None else None
+        a_sorted = sorted([r for r in runners if r["a_score"] is not None], key=lambda r: r["a_score"], reverse=True)
+        a_rank = next((i + 1 for i, r in enumerate(a_sorted) if r["horse_id"] == top["horse_id"]), None)
+        prices = sorted(r["price"] for r in runners if r["price"])
+        others = sorted(r["price"] for r in runners if r["price"] and r["horse_id"] != top["horse_id"])
+        vals = (top["day"], top["trk"], top["race"], (top["horse"] or "").replace("|", "/"), "+".join(keys),
+                len(runners), top["price"], top["fin"], top["sp"]) + tuple(e[1:11]) + (
+                e[11] or "-", e[12] or "-", round(top["mlp"], 4) if top["mlp"] is not None else "-",
+                round(gap, 4) if gap is not None else "-", ml2["price"] if ml2 and ml2["price"] else "-",
+                a_rank or "-", prices[0] if prices else "-", others[0] if others else "-")
+        emit("bbgraph.detail", " | ".join(str(v).replace("|", "/") for v in vals))
