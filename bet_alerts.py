@@ -63,11 +63,11 @@ def alert_kinds(pick):
     return []
 
 
-def message(kind, meeting, race, pick, now_utc):
+def message(kind, meeting, race, pick, now_utc, start):
+    """start: the real jump time (aware UTC), from Ladbrokes."""
     from scoring_integrity import MELBOURNE_TZ
     horse, lb = pick['horse'], pick['lb']
     track = meeting.track or (meeting.meeting_name or '').split('_', 1)[-1]
-    start = race.start_time_utc.replace(tzinfo=timezone.utc)
     minutes = max(0, round((start - now_utc).total_seconds() / 60))
     jumps = start.astimezone(MELBOURNE_TZ).strftime('%-I:%M%p').lower()
     price = lb.get('ladbrokes_fixed_win_price')
@@ -85,16 +85,26 @@ def message(kind, meeting, race, pick, now_utc):
     return '\n'.join(lines)
 
 
-def races_due(meetings, now_utc, from_minutes, to_minutes):
-    """(meeting, race) pairs due to jump between from_minutes and to_minutes from now."""
-    lo, hi = now_utc + timedelta(minutes=from_minutes), now_utc + timedelta(minutes=to_minutes)
+def races_to_check(meetings, now_utc, to_minutes):
+    """(meeting, race) pairs that could jump within to_minutes, judged on the saved start."""
+    from scoring_integrity import SAVED_START_EARLY_BY
+    # The saved start can be hours early for interstate tracks, never late.
+    latest = now_utc + timedelta(minutes=to_minutes)
+    earliest = now_utc - SAVED_START_EARLY_BY
     for meeting in meetings:
         for race in meeting.races:
             if race.start_time_utc is None:
-                continue
-            start = race.start_time_utc.replace(tzinfo=timezone.utc)
-            if lo <= start <= hi:
                 yield meeting, race
+                continue
+            saved = race.start_time_utc.replace(tzinfo=timezone.utc)
+            if earliest <= saved <= latest:
+                yield meeting, race
+
+
+def ladbrokes_start(race_info):
+    """Real jump time (aware UTC) from the Ladbrokes race, or None."""
+    from ladbrokes import _parse_ladbrokes_utc
+    return _parse_ladbrokes_utc((race_info or {}).get('start_time') or '')
 
 
 def run_pass(now_utc=None, dry_run=False, from_minutes=FROM_MINUTES, to_minutes=TO_MINUTES):
@@ -102,19 +112,25 @@ def run_pass(now_utc=None, dry_run=False, from_minutes=FROM_MINUTES, to_minutes=
     import app as appmod
     from ladbrokes import fetch_race_odds, match_race_info
     from models import BetAlertSent, Meeting, db
-    from scoring_integrity import MELBOURNE_TZ, race_has_started
+    from scoring_integrity import MELBOURNE_TZ, correct_start_from_ladbrokes
 
     now_utc = now_utc or datetime.now(timezone.utc)
     today = now_utc.astimezone(MELBOURNE_TZ).date()
     meetings = Meeting.query.filter(Meeting.date == today).all()
     sent = 0
-    for meeting, race in races_due(meetings, now_utc, from_minutes, to_minutes):
-        if race_has_started(race, meeting, now_utc=now_utc, allow_network=False)[0]:
-            continue
+    lo, hi = now_utc + timedelta(minutes=from_minutes), now_utc + timedelta(minutes=to_minutes)
+    for meeting, race in races_to_check(meetings, now_utc, to_minutes):
         track = appmod._track_from_meeting(meeting)
         try:
             race_info = match_race_info(track, today.isoformat(), race.race_number)
-            odds = fetch_race_odds(race_info['uuid']) if race_info and race_info.get('uuid') else None
+            start = ladbrokes_start(race_info)
+            # Save the real jump time, so the pick counts as made before the jump.
+            correct_start_from_ladbrokes(race, race_info, now_utc)
+            # Only races whose real (Ladbrokes) jump time is in the window.
+            # The saved start can be hours early for interstate tracks.
+            if start is None or not (lo <= start <= hi):
+                continue
+            odds = fetch_race_odds(race_info['uuid']) if race_info.get('uuid') else None
         except Exception as exc:
             log.warning('%s R%s: Ladbrokes prices unavailable: %s', track, race.race_number, exc)
             continue
@@ -132,7 +148,7 @@ def run_pass(now_utc=None, dry_run=False, from_minutes=FROM_MINUTES, to_minutes=
                 horse_id = pick['horse'].id
                 if BetAlertSent.query.filter_by(horse_id=horse_id, kind=kind).first():
                     continue
-                text = message(kind, meeting, race, pick, now_utc)
+                text = message(kind, meeting, race, pick, now_utc, start)
                 if dry_run:
                     print(text + '\n', flush=True)
                     sent += 1

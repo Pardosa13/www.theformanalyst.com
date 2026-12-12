@@ -13,6 +13,14 @@ RULE = best_bet_rules.RULES_BY_KEY
 LAY = best_bet_rules.LAY_RULES[0]
 
 
+def _ladbrokes(monkeypatch, starts):
+    """Stub Ladbrokes: starts maps race number -> real jump time (aware UTC)."""
+    import ladbrokes
+    monkeypatch.setattr(ladbrokes, 'match_race_info', lambda track, day, number: {
+        'uuid': f'u{number}', 'start_time': starts[number].isoformat()} if number in starts else None)
+    monkeypatch.setattr(ladbrokes, 'fetch_race_odds', lambda uuid: {'runners': []})
+
+
 def _setup(now):
     user = User(username='ba', email='ba@example.com', password_hash='x')
     db.session.add(user)
@@ -58,9 +66,7 @@ def test_only_super_and_lay_bets_are_sent_once(monkeypatch):
             sent = []
             monkeypatch.setattr(appmod, 'live_best_bet_picks', fake_picks)
             monkeypatch.setattr(bet_alerts, 'send_telegram', lambda text: sent.append(text) or True)
-            import ladbrokes
-            monkeypatch.setattr(ladbrokes, 'match_race_info', lambda *a: {'uuid': 'u'})
-            monkeypatch.setattr(ladbrokes, 'fetch_race_odds', lambda uuid: {'runners': []})
+            _ladbrokes(monkeypatch, {3: now + timedelta(minutes=6), 4: now + timedelta(minutes=40)})
 
             assert bet_alerts.run_pass(now) == 2
             assert looked_at == [3]          # race 4 is 40 minutes away: not yet
@@ -85,9 +91,7 @@ def test_a_failed_send_is_tried_again_next_pass(monkeypatch):
             meeting, soon, later, horses = _setup(now)
             monkeypatch.setattr(appmod, 'live_best_bet_picks', lambda m, race, info, odds: [
                 {'horse': horses['Layme'], 'rules': [LAY], 'signals': {}, 'lb': {}, 'runners': 8, 'lay': True}])
-            import ladbrokes
-            monkeypatch.setattr(ladbrokes, 'match_race_info', lambda *a: {'uuid': 'u'})
-            monkeypatch.setattr(ladbrokes, 'fetch_race_odds', lambda uuid: {'runners': []})
+            _ladbrokes(monkeypatch, {3: now + timedelta(minutes=6), 4: now + timedelta(minutes=40)})
 
             monkeypatch.setattr(bet_alerts, 'send_telegram', lambda text: False)
             assert bet_alerts.run_pass(now) == 0
@@ -97,3 +101,73 @@ def test_a_failed_send_is_tried_again_next_pass(monkeypatch):
             db.session.remove()
             db.drop_all()
             db.create_all()   # later test files expect the tables
+
+
+def test_perth_races_go_by_the_real_ladbrokes_jump_time(monkeypatch):
+    """12 Dec 2026: the saved start is the PuntingForm time read as Melbourne
+    time, so Perth races were sent about 3 hours early. Ladbrokes decides."""
+    now = datetime(2026, 12, 12, 4, 0, tzinfo=timezone.utc)   # 3pm Melbourne, noon Perth
+    with appmod.app.app_context():
+        db.create_all()
+        try:
+            meeting, soon, later, horses = _setup(now)
+            # Race 3 is saved as 6 minutes away but really jumps in 3 hours.
+            # Race 4 is saved as 3 hours ago (Perth time read as Melbourne) but really jumps in 6 minutes.
+            later.start_time_utc = (now - timedelta(hours=3) + timedelta(minutes=6)).replace(tzinfo=None)
+            db.session.commit()
+            _ladbrokes(monkeypatch, {3: now + timedelta(hours=3, minutes=6), 4: now + timedelta(minutes=6)})
+            looked_at, sent = [], []
+
+            def fake_picks(m, race, info, odds):
+                looked_at.append(race.race_number)
+                return [{'horse': horses['Layme'], 'rules': [LAY], 'signals': {}, 'lb': {}, 'runners': 8, 'lay': True}]
+
+            monkeypatch.setattr(appmod, 'live_best_bet_picks', fake_picks)
+            monkeypatch.setattr(bet_alerts, 'send_telegram', lambda text: sent.append(text) or True)
+            assert bet_alerts.run_pass(now) == 1
+            assert looked_at == [4]
+            assert 'jumps in 6 min' in sent[0] and '3:06pm Melb time' in sent[0]
+            # The real jump time is saved, so the pick counts as made before the jump.
+            db.session.refresh(later)
+            assert later.start_time_utc == (now + timedelta(minutes=6)).replace(tzinfo=None)
+        finally:
+            db.session.remove()
+            db.drop_all()
+            db.create_all()   # later test files expect the tables
+
+
+def test_a_saved_start_is_only_corrected_before_the_real_jump():
+    from types import SimpleNamespace
+    from scoring_integrity import correct_start_from_ladbrokes
+    now = datetime(2026, 12, 12, 4, 0, tzinfo=timezone.utc)
+    early = datetime(2026, 12, 12, 1, 0)
+    race = SimpleNamespace(id=1, start_time_utc=early)
+    info = {'start_time': '2026-12-12T04:30:00Z'}
+    assert correct_start_from_ladbrokes(race, info, now) == datetime(2026, 12, 12, 4, 30)
+    assert race.start_time_utc == datetime(2026, 12, 12, 4, 30)
+
+    # Already jumped on Ladbrokes: the saved start stays as it was.
+    race = SimpleNamespace(id=2, start_time_utc=early)
+    correct_start_from_ladbrokes(race, {'start_time': '2026-12-12T03:59:00Z'}, now)
+    assert race.start_time_utc == early
+    # No Ladbrokes time: nothing changes.
+    assert correct_start_from_ladbrokes(race, None, now) is None
+    assert race.start_time_utc == early
+
+
+def test_best_bets_page_keeps_a_perth_race_open_until_its_real_jump(monkeypatch):
+    from types import SimpleNamespace
+    saved = datetime.utcnow() - timedelta(hours=2)          # Perth time read as Melbourne
+    real = datetime.now(timezone.utc) + timedelta(minutes=50)
+    meeting = SimpleNamespace(date=datetime.now(MELBOURNE_TZ).date(), meeting_name='x_Ascot', track='Ascot')
+    race = SimpleNamespace(id=9, race_number=5, start_time_utc=saved, meeting=meeting, horses=[])
+    monkeypatch.setattr(appmod, 'match_race_info', lambda *a: {'start_time': real.isoformat()})
+    assert appmod._still_to_run_on_ladbrokes(race, 'Ascot', '2026-12-12')
+    assert race.start_time_utc == real.replace(tzinfo=None)
+
+    # A race that really has jumped stays started.
+    race = SimpleNamespace(id=10, race_number=6, start_time_utc=saved, meeting=meeting, horses=[])
+    monkeypatch.setattr(appmod, 'match_race_info', lambda *a: {
+        'start_time': (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()})
+    assert not appmod._still_to_run_on_ladbrokes(race, 'Ascot', '2026-12-12')
+    assert race.start_time_utc == saved
