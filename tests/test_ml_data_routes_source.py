@@ -96,7 +96,8 @@ def test_best_bets_records_routes_not_favourite_badges():
     # and only for races still to run (started races are shown, never recorded).
     assert 'horse.prediction.ladbrokes_signal_mask =' not in source
     assert 'best_bet_rules.rules_for(' in source
-    assert 'merge_best_bet_tracking(horse.prediction, [rule.key for rule in rules], {})' in source
+    # The race's stored picks are set to exactly the picks found (drifters come off).
+    assert 'set_race_best_bet_routes(race, picks)' in source
     # The 9 Dec 2026 ML top pick trials are listed and recorded for favourites and non-favourites.
     assert 'best_bet_rules.ml_pick_rules_for(sig, False, price)' in source
     assert 'best_bet_rules.ml_pick_rules_for(sig, True, price)' in source

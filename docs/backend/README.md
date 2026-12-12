@@ -25,7 +25,7 @@ repository root because Railway starts the app from there (`gunicorn app:app`).
 | `puntingform_service.py` | PuntingForm API client (meetings, form, results) |
 | `ladbrokes.py` | Ladbrokes live odds and Next To Go |
 | `odds_ingest.py` | Saves live pre-race odds (run by a GitHub workflow) |
-| `bet_alerts.py` | Every 5 minutes (Railway cron): Telegram reminder for each Super Bet and LAY bet 3-10 minutes before the jump, sent once |
+| `bet_alerts.py` | Every 5 minutes (Railway cron), about one pass a minute: works out and stores the Best Bets picks of every race 1-30 minutes from its jump (the last check before the jump decides), Telegram reminder for each Super Bet and LAY bet 3-10 minutes out, and an OFF message if one drops out |
 | `market_probability.py` | Market win chances, corrected for favourite-longshot bias |
 | `book_quality.py` | Checks a race's price data is complete enough to learn from |
 | `admin/betfair_mapping.py` | Betfair market mapping (see [betfair.md](betfair.md)) |

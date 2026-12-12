@@ -171,3 +171,70 @@ def test_best_bets_page_keeps_a_perth_race_open_until_its_real_jump(monkeypatch)
         'start_time': (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()})
     assert not appmod._still_to_run_on_ladbrokes(race, 'Ascot', '2026-12-12')
     assert race.start_time_utc == saved
+
+
+def test_picks_are_stored_from_30_minutes_out_and_reminders_only_3_to_10(monkeypatch):
+    now = datetime(2026, 12, 11, 7, 0, tzinfo=timezone.utc)
+    with appmod.app.app_context():
+        db.create_all()
+        try:
+            meeting, soon, later, horses = _setup(now)
+            later.start_time_utc = (now + timedelta(minutes=20)).replace(tzinfo=None)
+            db.session.commit()
+            _ladbrokes(monkeypatch, {3: now + timedelta(minutes=6), 4: now + timedelta(minutes=20)})
+            looked_at, sent = [], []
+
+            def fake_picks(m, race, info, odds):
+                looked_at.append(race.race_number)
+                if race.race_number != 4:
+                    return []
+                return [{'horse': horses['Layme'], 'rules': [LAY], 'signals': {}, 'lb': {}, 'runners': 8, 'lay': True}]
+
+            monkeypatch.setattr(appmod, 'live_best_bet_picks', fake_picks)
+            monkeypatch.setattr(bet_alerts, 'send_telegram', lambda text: sent.append(text) or True)
+            assert bet_alerts.run_pass(now) == 0
+            assert sorted(looked_at) == [3, 4]      # both checked and stored; race 4 is 20 minutes out: no message yet
+        finally:
+            db.session.remove()
+            db.drop_all()
+            db.create_all()   # later test files expect the tables
+
+
+def test_a_horse_that_drifts_out_gets_one_off_message(monkeypatch):
+    now = datetime(2026, 12, 11, 7, 0, tzinfo=timezone.utc)
+    with appmod.app.app_context():
+        db.create_all()
+        try:
+            meeting, soon, later, horses = _setup(now)
+            _ladbrokes(monkeypatch, {3: now + timedelta(minutes=6)})
+            current = [[{'horse': horses['Layme'], 'rules': [LAY], 'signals': {}, 'lb': {}, 'runners': 8, 'lay': True}]]
+            monkeypatch.setattr(appmod, 'live_best_bet_picks', lambda m, race, info, odds: current[0])
+            sent = []
+            monkeypatch.setattr(bet_alerts, 'send_telegram', lambda text: sent.append(text) or True)
+
+            assert bet_alerts.run_pass(now) == 1 and 'LAY BET' in sent[0]
+            current[0] = []                                           # drifted out
+            assert bet_alerts.run_pass(now + timedelta(minutes=1)) == 1
+            assert 'OFF: Layme is no longer a LAY bet' in sent[1]
+            assert bet_alerts.run_pass(now + timedelta(minutes=2)) == 0  # said once
+        finally:
+            db.session.remove()
+            db.drop_all()
+            db.create_all()   # later test files expect the tables
+
+
+def test_stored_picks_follow_the_latest_check_before_the_jump():
+    """A pick that no longer fits is taken off; retired rule keys stay."""
+    from types import SimpleNamespace
+    old_rule = RULE['agree_ml_2to3']
+    keep = SimpleNamespace(best_bet_routes='agree_ml_2to3,place_32_tdnowin', best_bet_qualified_at=datetime(2026, 12, 11),
+                           best_bet_flagged_at=None)
+    gone = SimpleNamespace(best_bet_routes='agree_ml_2to3', best_bet_qualified_at=datetime(2026, 12, 11),
+                           best_bet_flagged_at=None)
+    new = SimpleNamespace(best_bet_routes=None, best_bet_qualified_at=None, best_bet_flagged_at=None)
+    h1, h2, h3 = (SimpleNamespace(id=i, prediction=p) for i, p in ((1, keep), (2, gone), (3, new)))
+    race = SimpleNamespace(horses=[h1, h2, h3])
+    appmod.set_race_best_bet_routes(race, [{'horse': h3, 'rules': [old_rule, LAY]}])
+    assert keep.best_bet_routes == 'place_32_tdnowin'         # drifted out; the retired place key stays
+    assert gone.best_bet_routes is None and gone.best_bet_qualified_at is None
+    assert new.best_bet_routes == 'agree_ml_2to3,lay_fav_ml_other_3of4' and new.best_bet_qualified_at is not None
