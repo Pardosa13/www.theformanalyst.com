@@ -12,7 +12,7 @@ runners are left out. Also prints how many dividend rows are saved, by source.
 from audit.run_audit import emit
 
 SQL = """
-select r.id race_id, coalesce(m.date::text, '') day, coalesce(m.track, m.puntingform_id, m.meeting_name) track,
+select r.id race_id, coalesce(m.date::text, '') as race_day, coalesce(m.track, m.puntingform_id, m.meeting_name) track,
        r.race_number, r.start_time_utc,
        h.csv_data->>'horse number' tab, res.finish_position fin, res.sp,
        case when p.ml_scored_at is not null and r.start_time_utc is not null
@@ -48,4 +48,4 @@ def run(ctx):
             score = '' if r['score'] is None else f"{r['score']:.1f}"
             parts.append(f"{r['tab'] or ''}:{r['fin']}:{sp}:{ml}:{score}")
         start = h['start_time_utc'].strftime('%Y-%m-%dT%H:%M') if h['start_time_utc'] else ''
-        emit('exotics', f"{race_id}|{h['day']}|{h['track']}|{h['race_number']}|{start}|{' '.join(parts)}")
+        emit('exotics', f"{race_id}|{h['race_day']}|{h['track']}|{h['race_number']}|{start}|{' '.join(parts)}")
