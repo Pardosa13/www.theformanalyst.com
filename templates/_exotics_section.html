@@ -1,0 +1,129 @@
+{# Exotics on our picks. Included by ml_data.html (exotics_ranking='ml') and data.html (exotics_ranking='analyzer'). #}
+{% set ex_id = 'exotics_' ~ exotics_ranking %}
+{% set ex_who = 'ML' if exotics_ranking == 'ml' else 'analyzer' %}
+<style>
+  .ex-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .ex-tile { border: 1px solid var(--border-mid); border-radius: 10px; padding: 12px 14px; text-align: left; }
+  .ex-tile .ex-k { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+  .ex-tile .ex-v { font-size: 22px; font-weight: 800; }
+  .ex-tile .ex-s { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .ex-note { font-size: 12px; color: var(--text-muted); text-align: left; margin: 6px 0 12px; }
+  .ex-chart-wrap { position: relative; height: 240px; margin-bottom: 8px; }
+  .ex-table td, .ex-table th { white-space: nowrap; font-size: 13px; }
+  .ex-table tbody tr { cursor: pointer; }
+  .ex-table tbody tr.ex-picked td { background: var(--accent-glow); }
+  .ex-scroll { max-height: 420px; overflow: auto; }
+  .ex-up { color: var(--success); font-weight: 700; }
+  .ex-down { color: var(--danger); font-weight: 700; }
+</style>
+<div class="section-card">
+  <div class="section-card-header" data-bs-toggle="collapse" data-bs-target="#{{ ex_id }}" aria-expanded="false">
+    <h5>🎟️ Exotics on {{ ex_who }} picks: Quinella, Exacta, Trifecta, First Four, Quaddies</h5><i class="bi bi-chevron-down"></i>
+  </div>
+  <div id="{{ ex_id }}" class="collapse">
+    <div class="card-body text-center"><p class="text-muted">Click to expand and load the exotics check...</p></div>
+  </div>
+</div>
+<script>
+(function () {
+  const box = document.getElementById('{{ ex_id }}');
+  if (!box) return;
+  const who = '{{ ex_who }}';
+  const ranking = '{{ exotics_ranking }}';
+  const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'}[c]));
+  const money = (v) => (v == null ? '–' : (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+  const pct = (v) => (v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(1) + '%');
+  const cls = (v) => (v == null ? '' : v >= 0 ? 'ex-up' : 'ex-down');
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  let loaded = false, chart = null, qChart = null;
+
+  function lineChart(canvas, curve, name) {
+    const accent = css('--accent') || '#667eea', muted = css('--text-muted') || '#8686a0';
+    return new Chart(canvas, {
+      type: 'line',
+      data: { labels: curve.map(p => p.day), datasets: [{
+        label: name, data: curve.map(p => p.profit), borderColor: accent, backgroundColor: accent,
+        borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0.15 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false },
+          tooltip: { callbacks: { label: (c) => 'Profit so far: ' + money(c.parsed.y) } } },
+        scales: {
+          x: { ticks: { color: muted, maxTicksLimit: 8 }, grid: { display: false } },
+          y: { ticks: { color: muted, callback: v => money(v) },
+               grid: { color: (c) => c.tick.value === 0 ? muted : 'rgba(255,255,255,.05)' } } } }
+    });
+  }
+
+  function tile(title, t) {
+    return `<div class="ex-tile"><div class="ex-k">${esc(title)}</div>
+      <div class="ex-v ${cls(t.profit)}">${money(t.profit)}</div>
+      <div class="ex-s">${t.hits} hits from ${t.bets} bets · ${money(t.outlay)} staked, ${money(t.return)} back</div>
+      <div class="ex-s">Without the biggest collect (${money(t.biggest)}): <span class="${cls(t.profit_without_biggest)}">${money(t.profit_without_biggest)}</span></div>
+      <div class="ex-s">${t.hits_paying_less_than_stake} of the hits paid back less than the stake</div></div>`;
+  }
+
+  function render(d) {
+    if (!d.races) {
+      box.innerHTML = '<div class="card-body"><p class="text-muted mb-0">No races with saved dividends yet. Dividends are saved after each race from 2 Dec 2026.</p></div>';
+      return;
+    }
+    const q = d.quaddie, T = q.totals;
+    const ranksText = (r) => r.winner_ranks.map(x => x == null ? '–' : x).join(' / ');
+    const qRows = q.rows.slice().reverse().map(r => `<tr>
+      <td>${esc(r.day)}</td><td>${esc(r.track)}</td><td>${esc(r.bet)}</td><td>${esc(r.legs)}</td>
+      <td>${esc(ranksText(r))}</td><td>${money(r.dividend)}</td>
+      <td>${r.hit ? '✅' : ''}</td><td class="${cls(r.profit)}">${money(r.return)}</td></tr>`).join('');
+    const rows = d.bets.map((b, i) => `<tr data-i="${i}">
+      <td class="text-start">${esc(b.bet)}</td><td>${b.races}</td><td>${b.hits} (${b.hit_pct}%)</td>
+      <td>${money(b.outlay)}</td><td>${money(b.return)}</td>
+      <td class="${cls(b.profit)}">${money(b.profit)}</td><td class="${cls(b.roi)}">${pct(b.roi)}</td>
+      <td>${money(b.biggest)}</td><td class="${cls(b.profit_without_biggest)}">${money(b.profit_without_biggest)}</td>
+      <td class="${cls(b.favourites_roi)}">${pct(b.favourites_roi)}</td></tr>`).join('');
+    box.innerHTML = `<div class="card-body text-start">
+      <p class="ex-note">${d.races} races from ${esc(d.first_day)} to ${esc(d.last_day)}, ranked by the ${esc(who)}${ranking === 'ml' ? ' (the ML chance saved before the jump only)' : ' score'}.
+        Paid at the tote dividend Ladbrokes published. Ladbrokes runs no Duet pool, so there are no Duets. A short run like this is mostly luck: watch the "without the biggest collect" numbers.</p>
+
+      <h6 class="mb-1">$${q.stake} Quaddie on the top ${q.picks_per_leg} ${esc(who)} picks in every leg</h6>
+      <p class="ex-note mb-2">${q.picks_per_leg}×${q.picks_per_leg}×${q.picks_per_leg}×${q.picks_per_leg} = ${q.combinations} combinations, so $${q.stake} buys ${q.flexi_pct}% of the dividend. Return = dividend × ${q.flexi_pct}%.</p>
+      <div class="ex-tiles">${tile('Early Quaddies', T['Early Quaddie'])}${tile('Quaddies', T['Quaddie'])}${tile('Both together', T['Both'])}</div>
+      <div class="ex-chart-wrap"><canvas id="{{ ex_id }}_qchart" aria-label="Quaddie profit so far, by day"></canvas></div>
+      <p class="ex-note">Profit so far from the $${q.stake} Quaddies, Early and main together, at the end of each day.</p>
+      <details class="mb-4"><summary>Every Quaddie (${q.rows.length}), newest first</summary>
+        <div class="table-responsive ex-scroll mt-2"><table class="table table-sm ex-table">
+          <thead><tr><th>Day</th><th>Track</th><th>Bet</th><th>Races</th><th>Where the ${esc(who)} ranked each winner</th><th>Dividend ($1)</th><th>Hit</th><th>Back on $${q.stake}</th></tr></thead>
+          <tbody>${qRows}</tbody></table></div></details>
+
+      <h6 class="mb-1">Every exotic, $1 a combination</h6>
+      <p class="ex-note mb-2">Click a row to see its profit over time. "Favourites" is the same bet on the starting-price favourites, as a yardstick: favourites are only known at the jump.</p>
+      <div class="ex-chart-wrap"><canvas id="{{ ex_id }}_chart" aria-label="Profit so far for the chosen bet"></canvas></div>
+      <p class="ex-note" id="{{ ex_id }}_chosen"></p>
+      <div class="table-responsive"><table class="table table-sm table-hover ex-table">
+        <thead><tr><th class="text-start">Bet (combinations)</th><th>Races</th><th>Hits</th><th>Staked</th><th>Back</th><th>Profit</th><th>Profit on staked</th><th>Biggest collect</th><th>Profit without biggest</th><th>Favourites, profit on staked</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+    </div>`;
+    qChart = lineChart(document.getElementById('{{ ex_id }}_qchart'), q.curve, 'Quaddies');
+    const pick = (i) => {
+      const b = d.bets[i];
+      box.querySelectorAll('tbody tr[data-i]').forEach(tr => tr.classList.toggle('ex-picked', tr.dataset.i === String(i)));
+      document.getElementById('{{ ex_id }}_chosen').textContent = 'Showing: ' + b.bet + ', profit so far at the end of each day.';
+      if (chart) chart.destroy();
+      chart = lineChart(document.getElementById('{{ ex_id }}_chart'), b.curve, b.bet);
+    };
+    box.querySelectorAll('tbody tr[data-i]').forEach(tr => tr.addEventListener('click', () => pick(Number(tr.dataset.i))));
+    const start = d.bets.findIndex(b => b.key === (ranking === 'ml' ? 'Quadrella top 2 each leg' : 'Exacta top pick over 2-4'));
+    pick(start >= 0 ? start : 0);
+  }
+
+  box.addEventListener('show.bs.collapse', function () {
+    if (loaded) return;
+    loaded = true;
+    box.innerHTML = '<div class="card-body text-center"><div class="spinner-border text-primary" role="status"></div><p class="text-muted mt-2">Working out the exotics...</p></div>';
+    fetch('/api/exotics-report?ranking=' + encodeURIComponent(ranking), { credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(d => { if (d.error) throw new Error(d.error); render(d); })
+      .catch(e => { loaded = false; box.innerHTML = '<div class="card-body"><p class="text-danger mb-0">Could not load the exotics check: ' + esc(e.message) + '</p></div>'; });
+  });
+})();
+</script>

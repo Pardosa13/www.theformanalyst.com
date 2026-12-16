@@ -56,6 +56,8 @@ styled with Bootstrap 5 plus the site's own design tokens.
 | `bet_tracker.html`, `bet_tracker_history.html`, `bet_tracker_stats.html` | Bet Tracker |
 | `budget_tracker.html` | Budget Tracker (two accounts only) |
 
+`_exotics_section.html` is the exotics section included by `ml_data.html` (ML picks) and `data.html` (analyzer picks).
+
 `meeting.html` is not rendered by any route and looks unused.
 
 ## Shared scripts (`static/js/`)
