@@ -14,8 +14,8 @@
   .ex-table tbody tr.ex-picked td { background: var(--accent-glow) !important; }
   .ex-scroll { max-height: 420px; overflow: auto; }
   /* Bootstrap's table colour beats a plain class, so these are made to win. */
-  .ex-up, .ex-table td.ex-up { color: var(--success) !important; font-weight: 700; }
-  .ex-down, .ex-table td.ex-down { color: var(--danger) !important; font-weight: 700; }
+  .ex-up, .section-card .ex-table tbody td.ex-up { color: var(--success) !important; font-weight: 700; }
+  .ex-down, .section-card .ex-table tbody td.ex-down { color: var(--danger) !important; font-weight: 700; }
 </style>
 <div class="section-card">
   <div class="section-card-header" data-bs-toggle="collapse" data-bs-target="#{{ ex_id }}" aria-expanded="false">
@@ -82,8 +82,7 @@
       <td class="text-start">${esc(b.bet)}</td><td>${b.races}</td><td>${b.hits} (${b.hit_pct}%)</td>
       <td>${money(b.outlay)}</td><td>${money(b.return)}</td>
       <td class="${cls(b.profit)}">${money(b.profit)}</td><td class="${cls(b.roi)}">${pct(b.roi)}</td>
-      <td>${money(b.biggest)}</td><td class="${cls(b.profit_without_biggest)}">${money(b.profit_without_biggest)}</td>
-      <td class="${cls(b.favourites_roi)}">${pct(b.favourites_roi)}</td></tr>`).join('');
+      <td>${money(b.biggest)}</td><td class="${cls(b.profit_without_biggest)}">${money(b.profit_without_biggest)}</td></tr>`).join('');
     box.innerHTML = `<div class="card-body text-start">
       <p class="ex-note">${d.races} races from ${esc(d.first_day)} to ${esc(d.last_day)}, ranked by the ${esc(who)}${ranking === 'ml' ? ' (the ML chance saved before the jump only)' : ' score'}.
         Paid at the tote dividend Ladbrokes published. Ladbrokes runs no Duet pool, so there are no Duets. A short run like this is mostly luck: watch the "without the biggest collect" numbers.</p>
@@ -99,11 +98,11 @@
           <tbody>${qRows}</tbody></table></div></details>
 
       <h6 class="mb-1">Every exotic, $1 a combination</h6>
-      <p class="ex-note mb-2">Sorted by profit, best first. Green is a profit, red a loss. Click a row to see its profit over time. "Favourites" is the same bet on the starting-price favourites, as a yardstick: favourites are only known at the jump.</p>
+      <p class="ex-note mb-2">Sorted by profit, best first. Green is a profit, red a loss. Click a row to see its profit over time.</p>
       <div class="ex-chart-wrap"><canvas id="{{ ex_id }}_chart" aria-label="Profit so far for the chosen bet"></canvas></div>
       <p class="ex-note" id="{{ ex_id }}_chosen"></p>
       <div class="table-responsive"><table class="table table-sm table-hover ex-table">
-        <thead><tr><th class="text-start">Bet (combinations)</th><th>Races</th><th>Hits</th><th>Staked</th><th>Back</th><th>Profit</th><th>Profit on staked</th><th>Biggest collect</th><th>Profit without biggest</th><th>Favourites, profit on staked</th></tr></thead>
+        <thead><tr><th class="text-start">Bet (combinations)</th><th>Races</th><th>Hits</th><th>Staked</th><th>Back</th><th>Profit</th><th>Profit on staked</th><th>Biggest collect</th><th>Profit without biggest</th></tr></thead>
         <tbody>${rows}</tbody></table></div>
     </div>`;
     qChart = lineChart(document.getElementById('{{ ex_id }}_qchart'), q.curve, 'Quaddies');
