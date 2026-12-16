@@ -11,10 +11,11 @@
   .ex-chart-wrap { position: relative; height: 240px; margin-bottom: 8px; }
   .ex-table td, .ex-table th { white-space: nowrap; font-size: 13px; }
   .ex-table tbody tr { cursor: pointer; }
-  .ex-table tbody tr.ex-picked td { background: var(--accent-glow); }
+  .ex-table tbody tr.ex-picked td { background: var(--accent-glow) !important; }
   .ex-scroll { max-height: 420px; overflow: auto; }
-  .ex-up { color: var(--success); font-weight: 700; }
-  .ex-down { color: var(--danger); font-weight: 700; }
+  /* Bootstrap's table colour beats a plain class, so these are made to win. */
+  .ex-up, .ex-table td.ex-up { color: var(--success) !important; font-weight: 700; }
+  .ex-down, .ex-table td.ex-down { color: var(--danger) !important; font-weight: 700; }
 </style>
 <div class="section-card">
   <div class="section-card-header" data-bs-toggle="collapse" data-bs-target="#{{ ex_id }}" aria-expanded="false">
@@ -70,6 +71,8 @@
       return;
     }
     const q = d.quaddie, T = q.totals;
+    // Best profit first, worst last.
+    d.bets = d.bets.slice().sort((a, b) => b.profit - a.profit);
     const ranksText = (r) => r.winner_ranks.map(x => x == null ? '–' : x).join(' / ');
     const qRows = q.rows.slice().reverse().map(r => `<tr>
       <td>${esc(r.day)}</td><td>${esc(r.track)}</td><td>${esc(r.bet)}</td><td>${esc(r.legs)}</td>
@@ -96,7 +99,7 @@
           <tbody>${qRows}</tbody></table></div></details>
 
       <h6 class="mb-1">Every exotic, $1 a combination</h6>
-      <p class="ex-note mb-2">Click a row to see its profit over time. "Favourites" is the same bet on the starting-price favourites, as a yardstick: favourites are only known at the jump.</p>
+      <p class="ex-note mb-2">Sorted by profit, best first. Green is a profit, red a loss. Click a row to see its profit over time. "Favourites" is the same bet on the starting-price favourites, as a yardstick: favourites are only known at the jump.</p>
       <div class="ex-chart-wrap"><canvas id="{{ ex_id }}_chart" aria-label="Profit so far for the chosen bet"></canvas></div>
       <p class="ex-note" id="{{ ex_id }}_chosen"></p>
       <div class="table-responsive"><table class="table table-sm table-hover ex-table">
