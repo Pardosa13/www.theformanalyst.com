@@ -281,6 +281,34 @@ class Result(db.Model):
         return f'<Result {self.horse_id}: P{self.finish_position} @ ${self.sp}>'
 
 
+class RaceDividend(db.Model):
+    """Tote dividends for a race, as Ladbrokes published them (exotic_dividends.py).
+
+    One row per bet type, tote and winning combination: Win, Place (one row
+    per placegetter), Quinella, Exacta, Trifecta, First Four, and any other
+    product Ladbrokes lists. `runners` is the winning runner (TAB) numbers in
+    finishing order, joined by '-', e.g. '12-7-11'. Dividends are per $1.
+    Only final dividends are saved.
+    """
+    __tablename__ = 'race_dividends'
+    __table_args__ = (
+        db.UniqueConstraint('race_id', 'product', 'tote', 'runners', name='uq_race_dividend'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    race_id = db.Column(db.Integer, db.ForeignKey('races.id', ondelete='CASCADE'), nullable=False, index=True)
+    product = db.Column(db.String(40), nullable=False)   # Ladbrokes product_name, e.g. 'Trifecta'
+    tote = db.Column(db.String(10), nullable=False, default='')  # NSW, VIC, QLD
+    runners = db.Column(db.String(60), nullable=False, default='')
+    dividend = db.Column(db.Float, nullable=True)
+    pool_size = db.Column(db.Float, nullable=True)
+    jackpot_size = db.Column(db.Float, nullable=True)
+    status = db.Column(db.String(20), nullable=True)
+    ladbrokes_event_id = db.Column(db.String(64), nullable=True)
+    source = db.Column(db.String(20), nullable=False, default='live')  # live, or backfill (saved file)
+    fetched_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class Component(db.Model):
     """Betting components with performance tracking for Best Bets feature"""
     __tablename__ = 'components'

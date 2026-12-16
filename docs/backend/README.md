@@ -24,6 +24,7 @@ repository root because Railway starts the app from there (`gunicorn app:app`).
 |---|---|
 | `puntingform_service.py` | PuntingForm API client (meetings, form, results) |
 | `ladbrokes.py` | Ladbrokes live odds and Next To Go |
+| `exotic_dividends.py` | Saves tote dividends (Win, Place, Quinella, Exacta, Trifecta, First Four, Quaddie and other multis) from Ladbrokes into `race_dividends`. Run by `results_settle.py`. Ladbrokes keeps about two weeks; `data/ladbrokes_dividends_2026-12.json` backfills from 2 Dec 2026. |
 | `odds_ingest.py` | Saves live pre-race odds (run by a GitHub workflow) |
 | `bet_alerts.py` | Every 5 minutes (Railway cron), about one pass a minute: works out and stores the Best Bets picks of every race 1-30 minutes from its jump (the last check before the jump decides), Telegram reminder for each Super Bet and LAY bet 3-10 minutes out, and an OFF message if one drops out |
 | `market_probability.py` | Market win chances, corrected for favourite-longshot bias |
