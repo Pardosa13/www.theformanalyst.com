@@ -9,6 +9,8 @@ WORKDIR /app
 COPY audit /app/audit
 COPY betfair_check.py /app/betfair_check.py
 COPY notes_parsing.py /app/notes_parsing.py
+# The exotics sums the ML Data and Data pages show, so the audit prints the same numbers.
+COPY exotics_report.py /app/exotics_report.py
 # The site's own place rules and form-file reader, so routecheck tests the live code.
 COPY place_bet.py /app/place_bet.py
 COPY past_runs.py /app/past_runs.py

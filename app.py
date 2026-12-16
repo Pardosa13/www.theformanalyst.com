@@ -8813,6 +8813,24 @@ def api_analyzer_staking_strategy_analysis():
     return jsonify(analysis)
 
 
+@app.route("/api/exotics-report")
+@login_required
+def api_exotics_report():
+    """Exotics (Quinella, Exacta, Trifecta, First Four, Quaddies) on ML or analyzer picks."""
+    if not current_user.is_admin:
+        return jsonify({'error': 'Admin access required'}), 403
+    field = {'ml': 'ml', 'analyzer': 'score'}.get(request.args.get('ranking', 'ml'))
+    if not field:
+        return jsonify({'error': 'ranking must be ml or analyzer'}), 400
+    try:
+        import exotics_report
+        return jsonify(exotics_report.cached_report(db.engine, field))
+    except Exception as e:
+        db.session.rollback()
+        logger.warning("Exotics report failed: %s", e, exc_info=True)
+        return jsonify({'error': 'Could not work out the exotics report'}), 500
+
+
 @app.route("/api/ml-data/staking-strategy-analysis")
 @login_required
 def api_ml_staking_strategy_analysis():
