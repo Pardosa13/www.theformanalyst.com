@@ -13,6 +13,7 @@ Replaces the results-page routine (Auto-fetch, Mark scratched and complete):
      finishers for was abandoned: its runners are recorded as scratched
      (finish 0) so the meeting leaves the results page.
   5. Refresh the incomplete-results flag for the meeting.
+  6. Save tote dividends for resulted races from Ladbrokes (exotic_dividends.py).
 
 Results come from PuntingForm's V2 /form/results feed (TAB numbers, official
 SP). The older V1 GetResults feed is the fallback. Scores and ML are never
@@ -334,6 +335,13 @@ def main(argv=None):
                 log_summary(settle_meeting(conn, meeting, pf))
         except Exception:
             log.exception('Failed to settle %s', meeting['meeting_name'])
+
+    # Tote dividends (exotics included) from Ladbrokes, while it still has them.
+    try:
+        import exotic_dividends
+        exotic_dividends.run(engine)
+    except Exception:
+        log.exception('Failed to save dividends')
 
     # Save a fresh place rules record so Best Bets and ML Data open at once.
     try:

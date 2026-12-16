@@ -250,6 +250,23 @@ def match_race_uuid(track_name: str, date_str: str, race_number: int) -> str | N
     return info.get("uuid") if info else None
 
 
+def fetch_race_event(race_uuid: str) -> dict:
+    """The whole /racing/events/<uuid> payload ('data'), uncached, or {} on failure.
+
+    After a race is run this holds 'results' and 'dividends' (tote Win, Place,
+    Quinella, Exacta, Trifecta, First Four). exotic_dividends.py reads it.
+    """
+    if not race_uuid:
+        return {}
+    try:
+        resp = requests.get(f"{LB_BASE_URL}/racing/events/{race_uuid}", headers=LB_HEADERS, timeout=15)
+        resp.raise_for_status()
+        return resp.json().get("data") or {}
+    except Exception as e:
+        logger.warning(f"Ladbrokes event fetch failed for {race_uuid}: {e}")
+        return {}
+
+
 # ── 3. Fetch race odds (cached 30 sec) ────────────────────────────────────
 def fetch_race_odds(race_uuid: str) -> dict:
     """
