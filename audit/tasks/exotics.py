@@ -1,19 +1,29 @@
-"""Runners for every resulted race from 2 Dec 2026, for the exotics check (Dec 2026).
+"""Would exotics on our picks have paid? Every resulted race from 2 Dec 2026 (Dec 2026).
 
-Prints one line per race: date, track, race number, then every runner as
-tab:finish:sp:ml:score. The exotics breakdown (ML and analyzer picks against
-Quinella, Exacta, Trifecta, First Four and Quaddie dividends) is worked out
-from these lines and the saved Ladbrokes dividends.
+For three rankings of each race's runners:
+  ML        the ML win chance saved before the jump (ml_scored_at < start),
+            so only what was known at the time. Races where any runner lacks
+            a pre-jump ML chance are left out.
+  analyzer  the analyzer score.
+  SP        starting price, favourite first. A yardstick only: it is known
+            at the jump, not before.
 
-ml is only filled when the ML score was saved before the jump
-(ml_scored_at < start), so it is what was known at the time. Scratched
-runners are left out. Also prints how many dividend rows are saved, by source.
+Each bet type below is checked as $1 a combination against the tote dividend
+Ladbrokes published (race_dividends; one tote, as all three paid the same).
+Quaddies, Early Quaddies, Doubles and Trebles use the top 1, 2 or 3 picks in
+each leg; the legs are found by matching the dividend's winners to the
+meeting's race winners. Ladbrokes runs no Duet pool, so Duets are not here.
+
+Prints one table per ranking: races bet, hits, outlay, return, profit, ROI
+and the biggest single collect.
 """
+import itertools
+from collections import defaultdict
+
 from audit.run_audit import emit
 
-SQL = """
-select r.id race_id, coalesce(m.date::text, '') as race_day, coalesce(m.track, m.puntingform_id, m.meeting_name) track,
-       r.race_number, r.start_time_utc,
+RUNNERS_SQL = """
+select r.id race_id, r.meeting_id, r.race_number,
        h.csv_data->>'horse number' tab, res.finish_position fin, res.sp,
        case when p.ml_scored_at is not null and r.start_time_utc is not null
                  and p.ml_scored_at < r.start_time_utc then p.ml_win_probability end ml,
@@ -26,26 +36,158 @@ left join lateral (select * from predictions pp where pp.horse_id = h.id order b
 where m.date >= date '2026-12-02'
   and res.finish_position > 0
   and not coalesce(h.is_scratched, false)
-order by r.id, h.id
+  and exists (select 1 from race_dividends d where d.race_id = r.id)
 """
+DIVIDENDS_SQL = """
+select d.race_id, d.product, d.runners, max(d.dividend) dividend
+from race_dividends d join races r on r.id = d.race_id join meetings m on m.id = r.meeting_id
+where m.date >= date '2026-12-02' and d.dividend is not null
+group by d.race_id, d.product, d.runners
+"""
+
+SINGLE = ['Quinella top 2', 'Quinella box 3', 'Quinella box 4',
+          'Exacta 1-2 straight', 'Exacta box 3', 'Exacta top pick over 2-4',
+          'Trifecta 1-2-3 straight', 'Trifecta box 3', 'Trifecta box 4', 'Trifecta top pick 1st, 2-4 for 2nd/3rd',
+          'First Four straight', 'First Four box 4', 'First Four top pick 1st, 2-5 for the rest', 'First Four box 5']
+MULTI = {'Quadrella': 4, 'Early Quadrella': 4, 'Treble': 3, 'Running Double': 2, 'Daily Double': 2}
+
+
+def ranking(runners, field):
+    xs = [x for x in runners if x[field] is not None]
+    if len(xs) < len(runners) or len(xs) < 4:
+        return None
+    return [x['tab'] for x in sorted(xs, key=lambda x: x[field], reverse=(field != 'sp'))]
+
+
+def combos(kind, rank):
+    A, B, C, D = rank[:4]
+    E = rank[4] if len(rank) > 4 else None
+    P, Cm = itertools.permutations, itertools.combinations
+    table = {
+        'Quinella top 2': ('Quinella', [(A, B)]),
+        'Quinella box 3': ('Quinella', list(Cm(rank[:3], 2))),
+        'Quinella box 4': ('Quinella', list(Cm(rank[:4], 2))),
+        'Exacta 1-2 straight': ('Exacta', [(A, B)]),
+        'Exacta box 3': ('Exacta', list(P(rank[:3], 2))),
+        'Exacta top pick over 2-4': ('Exacta', [(A, x) for x in (B, C, D)]),
+        'Trifecta 1-2-3 straight': ('Trifecta', [(A, B, C)]),
+        'Trifecta box 3': ('Trifecta', list(P(rank[:3], 3))),
+        'Trifecta box 4': ('Trifecta', list(P(rank[:4], 3))),
+        'Trifecta top pick 1st, 2-4 for 2nd/3rd': ('Trifecta', [(A,) + p for p in P((B, C, D), 2)]),
+        'First Four straight': ('First Four', [(A, B, C, D)]),
+        'First Four box 4': ('First Four', list(P(rank[:4], 4))),
+    }
+    if E is not None:
+        table['First Four top pick 1st, 2-5 for the rest'] = ('First Four', [(A,) + p for p in P((B, C, D, E), 3)])
+        table['First Four box 5'] = ('First Four', list(P(rank[:5], 4)))
+    return table.get(kind, (None, []))
+
+
+def collect(product, cs, pays):
+    """What $1 on each combination returned."""
+    got = 0.0
+    for c in cs:
+        if product == 'Quinella':
+            got += sum(v for k, v in pays.items() if sorted(k) == sorted(c))
+        else:
+            got += pays.get(tuple(c), 0.0)
+    return got
+
+
+def analyse(races, divs, field):
+    """races: {race_id: {meeting_id, race_number, runners}}; divs: {race_id: {product: {(tabs): dividend}}}."""
+    out = {}
+    for kind in SINGLE:
+        s = [0, 0, 0.0, 0.0, 0.0]
+        for rid, race in races.items():
+            rank = ranking(race['runners'], field)
+            if not rank:
+                continue
+            product, cs = combos(kind, rank)
+            pays = divs.get(rid, {}).get(product)
+            if not cs or not pays:
+                continue
+            got = collect(product, cs, pays)
+            s[0] += 1; s[2] += len(cs); s[3] += got
+            if got:
+                s[1] += 1; s[4] = max(s[4], got)
+        out[kind] = s
+    by_meeting = defaultdict(dict)
+    for rid, race in races.items():
+        by_meeting[race['meeting_id']][race['race_number']] = race
+    for product, n in MULTI.items():
+        for k in (1, 2, 3):
+            s = [0, 0, 0.0, 0.0, 0.0]
+            for rs in by_meeting.values():
+                for no, race in rs.items():
+                    pays = divs.get(race['race_id'], {}).get(product)
+                    if not pays:
+                        continue
+                    winners, div = next(iter(pays.items()))
+                    if len(winners) != n:
+                        continue
+                    legs = None
+                    for end in range(no, n - 1, -1):
+                        seq = [rs.get(end - n + 1 + i) for i in range(n)]
+                        if all(seq) and all(any(x['fin'] == 1 and x['tab'] == w for x in leg['runners'])
+                                            for leg, w in zip(seq, winners)):
+                            legs = seq
+                            break
+                    if not legs:
+                        continue
+                    ranks = [ranking(leg['runners'], field) for leg in legs]
+                    if any(r is None for r in ranks):
+                        continue
+                    s[0] += 1; s[2] += k ** n
+                    if all(w in r[:k] for w, r in zip(winners, ranks)):
+                        s[1] += 1; s[3] += div; s[4] = max(s[4], div)
+            out[f'{product} top {k} each leg'] = s
+    return out
+
+
+def _int(v):
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return None
+
+
+def load(ctx):
+    cols, rows = ctx.rows(RUNNERS_SQL)
+    races = {}
+    for row in rows:
+        r = dict(zip(cols, row))
+        tab = _int(r['tab'])
+        if tab is None:
+            continue
+        race = races.setdefault(r['race_id'], {'race_id': r['race_id'], 'meeting_id': r['meeting_id'],
+                                               'race_number': r['race_number'], 'runners': []})
+        race['runners'].append({'tab': tab, 'fin': r['fin'], 'sp': r['sp'], 'ml': r['ml'], 'score': r['score']})
+    # The same race saved twice: keep the copy with the most runners.
+    best = {}
+    for rid, race in races.items():
+        key = (race['meeting_id'], race['race_number'])
+        if key not in best or len(race['runners']) > len(races[best[key]]['runners']):
+            best[key] = rid
+    races = {rid: races[rid] for rid in best.values()}
+    cols, rows = ctx.rows(DIVIDENDS_SQL)
+    divs = defaultdict(lambda: defaultdict(dict))
+    for race_id, product, runners, dividend in rows:
+        tabs = tuple(_int(x) for x in str(runners).split('-') if x)
+        divs[race_id][product][tabs] = float(dividend)
+    return races, divs
 
 
 def run(ctx):
-    ctx.q('dividends_saved', "select source, count(distinct race_id) races, count(*) rows "
-                             "from race_dividends group by source")
-    cols, rows = ctx.rows(SQL)
-    races = {}
-    for row in rows:
-        rec = dict(zip(cols, row))
-        races.setdefault(rec['race_id'], {'head': rec, 'runners': []})['runners'].append(rec)
-    emit('exotics', f'#races {len(races)}')
-    for race_id, race in races.items():
-        h = race['head']
-        parts = []
-        for r in race['runners']:
-            ml = '' if r['ml'] is None else f"{r['ml']:.4f}"
-            sp = '' if r['sp'] is None else f"{r['sp']:g}"
-            score = '' if r['score'] is None else f"{r['score']:.1f}"
-            parts.append(f"{r['tab'] or ''}:{r['fin']}:{sp}:{ml}:{score}")
-        start = h['start_time_utc'].strftime('%Y-%m-%dT%H:%M') if h['start_time_utc'] else ''
-        emit('exotics', f"{race_id}|{h['race_day']}|{h['track']}|{h['race_number']}|{start}|{' '.join(parts)}")
+    races, divs = load(ctx)
+    emit('exotics', f'#races with dividends {len(races)}; ML ready {sum(1 for r in races.values() if ranking(r["runners"], "ml"))}; '
+                    f'analyzer ready {sum(1 for r in races.values() if ranking(r["runners"], "score"))}')
+    for label, field in (('ML', 'ml'), ('analyzer', 'score'), ('SP favourites', 'sp')):
+        res = analyse(races, divs, field)
+        title = f'exotics_{label.replace(" ", "_")}'
+        rows = []
+        for kind, (bets, hits, cost, ret, best) in res.items():
+            if bets:
+                rows.append([kind, bets, hits, f'{100 * hits / bets:.1f}%', round(cost), round(ret),
+                             round(ret - cost), f'{100 * (ret - cost) / cost:.1f}%', round(best)])
+        ctx.table(title, ['bet', 'races', 'hits', 'hit%', 'outlay', 'return', 'profit', 'ROI', 'biggest'], rows)
