@@ -306,9 +306,8 @@ def load(conn, first=FIRST_DAY):
 
 
 def report(races, divs, field):
-    """Everything the page shows for one ranking ('ml' or 'score'), with favourites alongside."""
+    """Everything the page shows for one ranking ('ml' or 'score')."""
     ours = bets(races, divs, field)
-    favs = bets(races, divs, 'sp')
     order = SINGLE + [f'{p} top {k} each leg' for p in MULTI for k in (1, 2, 3, 4)]
     table = []
     for kind in order:
@@ -316,8 +315,7 @@ def report(races, divs, field):
         if not rows:
             continue
         s = summarise(rows)
-        s.update({'key': kind, 'bet': label(kind), 'curve': daily(rows),
-                  'favourites_roi': summarise(favs[kind])['roi'] if favs.get(kind) else None})
+        s.update({'key': kind, 'bet': label(kind), 'curve': daily(rows)})
         table.append(s)
     days = sorted({r['day'] for r in races.values() if r['day']})
     ready = sum(1 for r in races.values() if ranking(r['runners'], field))
