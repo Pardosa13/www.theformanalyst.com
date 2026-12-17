@@ -1,4 +1,10 @@
-"""Best Bets rules: a favourite the ML model also picks, and (trial) the ML pick that is not the favourite.
+"""Best Bets rules: trials on the ML model's top pick, plus one LAY rule.
+
+17 Dec 2026: the three rules below that this history describes (favourite +
+ML "quiet", the $2-$3 favourite + ML + PFAI, and the ML pick that is not the
+favourite) were dropped after a read-only check found them losing; see
+DROPPED_RULE_KEYS. The rules left are the 9 Dec 2026 ML pick trials and the
+LAY rule.
 
 From 21 Nov 2026 a second, narrower rule runs as a trial: the favourite at
 $2-$3 that the ML and PFAI both have on top, where the analyzer does not.
@@ -53,23 +59,6 @@ class Rule:
 
 
 RULES = (
-    Rule('agree_ml_fav_quiet',
-         'Favourite + ML top pick, and at most one other rating has it on top',
-         'ML + favourite, quiet', 'win', 1061, 38.2, 65.3, 4.0, -5.1,
-         'In profit in both halves of the year (+9.2%, +3.6%). The best win result in the sweep.'),
-    Rule('agree_fav_ml_pf_2to3',
-         'Favourite at $2-$3 + ML and PFAI both have it on top, the analyzer does not',
-         'ML + PFAI favourite $2-3', 'win', 130, 46.9, None, 21.2, None,
-         'Added 21 Nov 2026 as a trial. 130 bets Jul-Nov 2026: 61 won, +12.9% at the starting price, '
-         '+21.2% at Betfair (87 bets with a Betfair price). Lost in Aug and Sep. Picked as the best of '
-         'about 960 mixes and only works at $2-$3, so it is flattered and may be luck.'),
-    Rule('agree_ml_not_fav',
-         'ML top pick that is NOT the favourite',
-         'ML pick, not the favourite', 'win', 71, 29.6, None, 20.8, None,
-         'Added 30 Nov 2026 as a trial. Under the champion promoted 17 Nov 2026: 71 bets, 21 won, '
-         '+20.8% at the starting price (no Betfair prices loaded yet, so the return shown is at SP). '
-         'All the profit came from $4-$7 (32 bets, +$242); under $4 lost. The champion before it '
-         'lost 22% on these picks. Too few bets to trust yet.'),
     # Added 9 Dec 2026 from a read-only look at the current champion's first
     # 238 top picks (4-9 Dec 2026). Tested figures are the ML's top pick in
     # every race it scored, chosen on the last Ladbrokes price before the
@@ -115,6 +104,15 @@ ALL_RULES = RULES + LAY_RULES
 #   agree_ml_pfai_fav       favourite + ML + PFAI (15 Nov 2026 only)
 #   agree_fav_3of4_mid      favourite, 3+ ratings, 8-11 runners (15 Nov 2026 only)
 #   agree_fav_3of4_odds_on  favourite under $2, 3+ ratings (15 Nov 2026 only)
+# Dropped 17 Dec 2026 after a read-only check of every pick since 16 Oct 2026
+# (recorded picks at the starting price unless named):
+#   agree_ml_fav_quiet      favourite + ML, at most one other rating: 569 bets,
+#                           -13.4% at SP, +2.0% at Betfair (241 bets)
+#   agree_fav_ml_pf_2to3    $2-$3 favourite + ML + PFAI: 35 bets, 10 won, -33.1%
+#   agree_ml_not_fav        ML pick that is not the favourite: 50 bets, 6 won,
+#                           -58.4%; every race since 16 Oct: 482 bets, -22.9%.
+#                           As a Super Bet with $2-$3: 43 bets, -38.8%
+DROPPED_RULE_KEYS = ('agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav')
 
 
 def _load(value):
@@ -207,22 +205,19 @@ def rules_for(signals, is_favourite, price, starters, has_ratings=True):
     price is the live Ladbrokes win price of the favourite. starters is not
     used yet; it stays so a rule that needs it can be added without touching
     the callers.
+
+    The two favourite rules were dropped on 17 Dec 2026 (see the retired
+    keys above), so none is left; the favourite can still fit the ML pick
+    rules (ml_pick_rules_for).
     """
-    if not signals or not is_favourite or not has_ratings:
-        return []
-    keys = []
-    if signals['ml'] and signals['n4'] <= 1:
-        keys.append('agree_ml_fav_quiet')
-    if signals['ml'] and signals['pf'] and not signals['a'] and _in_band(price, 2.0, 3.0):
-        keys.append('agree_fav_ml_pf_2to3')
-    return [RULES_BY_KEY[key] for key in keys]
+    return []
 
 
 def not_favourite_rules_for(signals, is_favourite):
-    """Rules for a runner that is NOT the favourite: the ML's top pick, when the market has another horse first."""
-    if not signals or is_favourite or not signals['ml']:
-        return []
-    return [RULES_BY_KEY['agree_ml_not_fav']]
+    """Rules for a runner that is NOT the favourite. The only one, the ML pick
+    that is not the favourite, was dropped on 17 Dec 2026: it lost (see the
+    retired keys above). The ML pick rules still cover such a runner."""
+    return []
 
 
 def ml_pick_rules_for(signals, is_favourite, price):

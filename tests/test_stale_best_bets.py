@@ -20,11 +20,11 @@ def _sig(ml, ml_other):
 
 
 def test_stale_rule_keys():
-    routes = 'agree_ml_not_fav,agree_ml_fav_quiet,place_32_tdnowin'
+    routes = 'agree_ml_gap,agree_ml_2to3,place_32_tdnowin'
     assert best_bet_rules.stale_rule_keys(routes, _sig(True, False)) == []
-    assert best_bet_rules.stale_rule_keys(routes, _sig(False, True)) == ['agree_ml_fav_quiet', 'agree_ml_not_fav']
+    assert best_bet_rules.stale_rule_keys(routes, _sig(False, True)) == ['agree_ml_2to3', 'agree_ml_gap']
     # Scratched (no signals): every current rule goes; an old retired key is left alone.
-    assert best_bet_rules.stale_rule_keys(routes, None) == ['agree_ml_fav_quiet', 'agree_ml_not_fav']
+    assert best_bet_rules.stale_rule_keys(routes, None) == ['agree_ml_2to3', 'agree_ml_gap']
     lay = 'lay_fav_ml_other_3of4'
     assert best_bet_rules.stale_rule_keys(lay, _sig(False, True)) == []
     assert best_bet_rules.stale_rule_keys(lay, _sig(True, False)) == [lay]
@@ -57,16 +57,15 @@ def test_old_picks_are_dropped_when_the_ml_moves():
             early = start - timedelta(hours=8)
             final = start - timedelta(minutes=10)
             # Picked early as the ML's top pick; the last pre-race score moved to the favourite.
-            old = _runner(race, 'Old pick', 60, 'agree_ml_not_fav', final, early)
-            fav = _runner(race, 'Favourite', 100, 'agree_ml_fav_quiet', final, early)
+            old = _runner(race, 'Old pick', 60, 'agree_ml_gap', final, early)
+            fav = _runner(race, 'Favourite', 100, 'agree_ml_2to3', final, early)
             db.session.commit()
 
             assert appmod.drop_stale_settled_best_bet_routes() == 1
             db.session.commit()
             assert old.prediction.best_bet_routes is None
             assert old.prediction.best_bet_qualified_at is None
-            assert fav.prediction.best_bet_routes == 'agree_ml_fav_quiet'
-            assert best_bet_rules.chart(db.session)['series'][2]['bets'] == 0
+            assert fav.prediction.best_bet_routes == 'agree_ml_2to3'
             # Nothing left to drop on the next pass.
             assert appmod.drop_stale_settled_best_bet_routes() == 0
 
@@ -74,11 +73,29 @@ def test_old_picks_are_dropped_when_the_ml_moves():
             race2 = Race(meeting_id=meeting.id, race_number=2, start_time_utc=start)
             db.session.add(race2)
             db.session.flush()
-            late = _runner(race2, 'Late', 10, 'agree_ml_not_fav', start + timedelta(hours=1), early)
+            late = _runner(race2, 'Late', 10, 'agree_ml_gap', start + timedelta(hours=1), early)
             _runner(race2, 'Top', 100, None, start + timedelta(hours=1))
             db.session.commit()
             assert appmod.drop_stale_settled_best_bet_routes() == 0
-            assert late.prediction.best_bet_routes == 'agree_ml_not_fav'
+            assert late.prediction.best_bet_routes == 'agree_ml_gap'
         finally:
             db.session.remove()
             db.drop_all()
+
+
+def test_dropped_rule_keys_are_cleared_from_races_still_to_run():
+    """17 Dec 2026: a race still to run that was saved with a dropped rule loses
+    that key, so it is never counted as a bet. Other retired keys stay."""
+    from types import SimpleNamespace as NS
+    t = datetime(2026, 12, 17, 1, 0)
+    quiet = NS(id=1, prediction=NS(best_bet_routes='agree_ml_fav_quiet', best_bet_qualified_at=t,
+                                   best_bet_flagged_at=None))
+    mixed = NS(id=2, prediction=NS(best_bet_routes='agree_ml_not_fav,place_32_tdnowin', best_bet_qualified_at=t,
+                                   best_bet_flagged_at=None))
+    gap = NS(id=3, prediction=NS(best_bet_routes='agree_fav_ml_pf_2to3', best_bet_qualified_at=None,
+                                 best_bet_flagged_at=None))
+    race = NS(horses=[quiet, mixed, gap])
+    appmod.set_race_best_bet_routes(race, [{'horse': gap, 'rules': [best_bet_rules.RULES_BY_KEY['agree_ml_gap']]}])
+    assert quiet.prediction.best_bet_routes is None and quiet.prediction.best_bet_qualified_at is None
+    assert mixed.prediction.best_bet_routes == 'place_32_tdnowin'
+    assert gap.prediction.best_bet_routes == 'agree_ml_gap' and gap.prediction.best_bet_qualified_at is not None

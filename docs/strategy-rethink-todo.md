@@ -80,6 +80,26 @@ Things decided but parked for a later phase. Tick them off as they land.
   -11%. Dropped. Analyzer note components (class drop, fast last race and 211
   others) gave no clean filter on either rule.
 
+## Decisions log (17 Dec 2026)
+- Read-only check of every Best Bets rule: picks recorded before the jump, and
+  the ML's top pick in every race it scored before the jump since 16 Oct 2026
+  (2,345 races, on the last Ladbrokes price before the jump).
+- **Dropped** from Best Bets, its graph and the Telegram reminders
+  (`DROPPED_RULE_KEYS` in `best_bet_rules.py`):
+  - `agree_ml_fav_quiet` (favourite + ML, quiet): 569 recorded bets, -13.4% SP,
+    +2.0% Betfair (241 priced).
+  - `agree_fav_ml_pf_2to3` ($2-$3 favourite + ML + PFAI): 35 bets, 10 won,
+    -33.1% SP.
+  - `agree_ml_not_fav` (ML pick, not the favourite): 50 recorded bets, 6 won,
+    -58.4% SP. Every race: 482 bets, -22.9% SP, -14.0% Betfair. As a Super Bet
+    with $2-$3: 43 bets, -38.8% SP, -53.4% Betfair (32 priced).
+- Kept: ML pick $2-$3 (899 bets, -2.4% SP, +5.4% Betfair on 631), ML + all 3
+  (68 recorded, +5.0% SP), ML 10-20 pts clear (551 bets, -0.6% SP, +4.4%
+  Betfair on 399) and the LAY rule (8 lays, the horse lost every time).
+- The Super Bet that is $2-$3 and 10-20 pts clear did best: 355 bets, +7.7% SP,
+  +14.9% Betfair (244 priced), ahead in all three periods checked. Not proven:
+  about two months of races, with more than one ML champion.
+
 ## Missing runners (fixed 16 Oct 2026)
 - [x] **The CSV reader dropped runners.** `parseCSV` split on every comma, so
   any row with a quoted comma (a name, gear or comment) was silently thrown
