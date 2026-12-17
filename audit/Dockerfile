@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir psycopg2-binary==2.9.10 pandas==2.2.2 numpy==1.26
 WORKDIR /app
 COPY audit /app/audit
 COPY betfair_check.py /app/betfair_check.py
+# The Best Bets rules, so bbreview scores each rule with the live code.
+COPY best_bet_rules.py /app/best_bet_rules.py
 COPY notes_parsing.py /app/notes_parsing.py
 # The exotics sums the ML Data and Data pages show, so the audit prints the same numbers.
 COPY exotics_report.py /app/exotics_report.py
