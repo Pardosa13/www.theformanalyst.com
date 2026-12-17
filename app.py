@@ -12388,11 +12388,13 @@ def set_race_best_bet_routes(race, picks):
 
     A pick that no longer fits (the price drifted, the favourite changed, the
     ML moved) is taken off; a new one is added. So the last check before the
-    jump decides what is stored. Keys of retired rules are left alone. The
-    first time a runner becomes a pick is kept as best_bet_qualified_at. The
-    caller commits.
+    jump decides what is stored. Keys of retired rules are left alone, except
+    the ones dropped on 17 Dec 2026 (DROPPED_RULE_KEYS): a race still to run
+    loses those, so they are never counted as a bet. The first time a runner
+    becomes a pick is kept as best_bet_qualified_at. The caller commits.
     """
     current = {rule.key for rule in best_bet_rules.ALL_RULES}
+    dropped = set(best_bet_rules.DROPPED_RULE_KEYS)
     picked = {}
     for pick in picks:
         picked.setdefault(pick['horse'].id, set()).update(rule.key for rule in pick['rules'])
@@ -12401,7 +12403,7 @@ def set_race_best_bet_routes(race, picks):
         if prediction is None:
             continue
         old = {r for r in (prediction.best_bet_routes or '').split(',') if r}
-        new = {r for r in old if r not in current} | picked.get(horse.id, set())
+        new = {r for r in old if r not in current and r not in dropped} | picked.get(horse.id, set())
         if new != old:
             prediction.best_bet_routes = ','.join(sorted(new)) or None
         if new & current and not prediction.best_bet_qualified_at:

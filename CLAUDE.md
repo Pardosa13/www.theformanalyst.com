@@ -107,8 +107,9 @@ These exist because each one was broken before. Keep them intact.
 
 ### Best Bets
 
-`best_bet_rules.py` holds the current rules (a favourite the ML also picks,
-a trial for the ML pick that is not the favourite, plus one LAY rule). They need live Ladbrokes prices. `bet_alerts.py` (a Railway cron, every 5
+`best_bet_rules.py` holds the current rules (three trials on the ML's top
+pick, plus one LAY rule; three losing rules were dropped on 17 Dec 2026 and
+their keys kept in `DROPPED_RULE_KEYS`). They need live Ladbrokes prices. `bet_alerts.py` (a Railway cron, every 5
 minutes, about one pass a minute) works out and stores the picks of every race
 1-30 minutes from its real Ladbrokes jump, whether or not anyone is logged on.
 Each check sets the race's picks to exactly what fits then

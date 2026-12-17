@@ -1,5 +1,6 @@
-"""Best Bets rule from 15 Nov 2026: a favourite the ML also picks, where at
-most one other rating agrees (best_bet_rules.py)."""
+"""Best Bets rules (best_bet_rules.py): the 9 Dec 2026 ML pick trials and the
+LAY rule. The favourite rules and the ML pick that is not the favourite were
+dropped on 17 Dec 2026."""
 import json
 from types import SimpleNamespace
 
@@ -44,55 +45,19 @@ def test_rule_keys_are_unique_never_inside_each_other_and_not_place_routes():
         assert rule.bet in ('win', 'place')
 
 
-def test_only_a_favourite_is_ever_picked():
-    assert bbr.rules_for(_sig(ml=True), False, 2.8, 9) == []
-    assert bbr.rules_for(_sig(ml=True), True, 2.8, 9) != []
-    assert bbr.rules_for(None, True, 2.8, 9) == []
-
-
-def test_ml_favourite_with_few_other_ratings():
-    assert _keys(bbr.rules_for(_sig(ml=True), True, 3.0, 12)) == ['agree_ml_fav_quiet']
-    assert _keys(bbr.rules_for(_sig(ml=True, a=True), True, 3.0, 12)) == ['agree_ml_fav_quiet']
-    # Two other ratings on top: no longer "quiet".
-    assert _keys(bbr.rules_for(_sig(ml=True, a=True, t=True), True, 3.0, 12)) == []
-    # The ML picks another horse: not this rule.
-    assert _keys(bbr.rules_for(_sig(a=True, ml_other=True), True, 3.0, 12)) == []
-
-
-def test_rules_taken_off_the_page_no_longer_pick():
-    """15 Nov 2026: ML + PFAI + favourite, 3+ ratings in 8-11 runners and 3+
-    ratings under $2 were removed. 21 Nov 2026: the $2-$3 ML + PFAI trial was added.
-    30 Nov 2026: the ML-pick-not-the-favourite trial was added."""
-    assert _keys(bbr.RULES) == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav',
-                                'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap']
-    # $3.00 is outside the trial's $2-$3 band, so only the quiet rule fits.
-    assert _keys(bbr.rules_for(_sig(ml=True, pf=True), True, 3.0, 12)) == ['agree_ml_fav_quiet']
-    assert _keys(bbr.rules_for(_sig(ml=True, pf=True, t=True), True, 3.0, 12)) == []
-    three = _sig(a=True, pf=True, t=True)
-    assert bbr.rules_for(three, True, 2.6, 9) == []
-    assert bbr.rules_for(three, True, 1.9, 12) == []
+def test_rules_dropped_on_17_dec_2026_no_longer_pick():
+    """Favourite + ML "quiet", the $2-$3 favourite + ML + PFAI and the ML pick
+    that is not the favourite were all losing, so they were taken off."""
+    assert _keys(bbr.RULES) == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap']
+    assert set(bbr.DROPPED_RULE_KEYS) == {'agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav'}
+    assert not set(bbr.DROPPED_RULE_KEYS) & set(_keys(bbr.ALL_RULES))
+    for sig in (_sig(ml=True), _sig(ml=True, pf=True), _sig(ml=True, a=True)):
+        for price in (2.0, 2.5, 3.0):
+            assert bbr.rules_for(sig, True, price, 9) == []
+        assert bbr.not_favourite_rules_for(sig, False) == []
+    # Saved routes of the dropped rules are no longer read back as picks.
+    assert bbr.recorded_rules('agree_ml_fav_quiet,agree_fav_ml_pf_2to3,agree_ml_not_fav') == []
     assert not hasattr(bbr, 'to_avoid') and not hasattr(bbr, 'AVOID_NOTE')
-
-
-def test_ml_and_pfai_favourite_at_two_to_three_dollars():
-    """21 Nov 2026 trial: the favourite at $2-$3, top pick of the ML and PFAI, not of the analyzer."""
-    both = _sig(ml=True, pf=True)
-    assert _keys(bbr.rules_for(both, True, 2.0, 9)) == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3']
-    assert _keys(bbr.rules_for(both, True, 2.99, 9)) == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3']
-    # Time and class ratings also on top: no longer "quiet", but the trial still fits.
-    assert _keys(bbr.rules_for(_sig(ml=True, pf=True, t=True, w=True), True, '2.40', 9)) == ['agree_fav_ml_pf_2to3']
-    # Outside $2-$3, or no readable price: not the trial.
-    for price in (1.99, 3.0, 4.5, None, '', 'SP'):
-        assert 'agree_fav_ml_pf_2to3' not in _keys(bbr.rules_for(both, True, price, 9))
-    # The analyzer also has it on top, PFAI does not, the ML does not, or not the favourite: not the trial.
-    assert 'agree_fav_ml_pf_2to3' not in _keys(bbr.rules_for(_sig(ml=True, pf=True, a=True), True, 2.5, 9))
-    assert 'agree_fav_ml_pf_2to3' not in _keys(bbr.rules_for(_sig(ml=True), True, 2.5, 9))
-    assert bbr.rules_for(_sig(pf=True, ml_other=True), True, 2.5, 9) == []
-    assert bbr.rules_for(both, False, 2.5, 9) == []
-    assert bbr.rules_for(both, True, 2.5, 9, has_ratings=False) == []
-    # Saved routes for both rules read back as two win rules.
-    rules = bbr.recorded_rules('agree_ml_fav_quiet,agree_fav_ml_pf_2to3')
-    assert _keys(rules) == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3'] and bbr.bet_type(rules) == 'win'
 
 
 def test_no_saved_ratings_means_no_picks():
@@ -155,8 +120,8 @@ def test_a_lay_is_never_posted_as_a_bet_to_back():
     lay = bbr.recorded_rules('lay_fav_ml_other_3of4')
     assert bbr.bet_type(lay) == 'lay'
     # Even if the same horse was once listed as a pick, lay wins.
-    both = bbr.recorded_rules('agree_ml_fav_quiet,lay_fav_ml_other_3of4')
-    assert _keys(both) == ['agree_ml_fav_quiet', 'lay_fav_ml_other_3of4']
+    both = bbr.recorded_rules('agree_ml_2to3,lay_fav_ml_other_3of4')
+    assert _keys(both) == ['agree_ml_2to3', 'lay_fav_ml_other_3of4']
     assert bbr.bet_type(both) == 'lay'
     import betfair_check
     assert "NOT LIKE 'lay%'" in betfair_check._BEST_BET_BASE
@@ -169,8 +134,8 @@ def test_lay_return_risks_one_unit():
 
 
 def test_recorded_rules_and_bet_type():
-    rules = bbr.recorded_rules('agree_ml_fav_quiet,place_32_tdnowin')
-    assert _keys(rules) == ['agree_ml_fav_quiet']
+    rules = bbr.recorded_rules('agree_ml_gap,place_32_tdnowin')
+    assert _keys(rules) == ['agree_ml_gap']
     assert bbr.bet_type(rules) == 'win'
     # Routes saved by rules that have since been removed are ignored.
     assert bbr.recorded_rules('agree_ml_pfai_fav,agree_fav_3of4_mid,agree_fav_3of4_odds_on') == []
@@ -211,45 +176,23 @@ def test_chart_runs_a_line_per_rule_with_one_point_per_bet():
           (1,1,3.0,3.4),(2,5,3.0,3.0),(3,5,2.5,null),(4,1,2.0,null),(5,1,9.0,9.0);
     """)
     out = bbr.chart(s)
-    quiet, trial, not_fav, pick_2to3, all3, gap, super_bet, lay = out['series']
-    assert [x['key'] for x in out['series']] == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav',
-                                                 'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap', 'super_bet',
+    pick_2to3, all3, gap, super_bet, lay = out['series']
+    assert [x['key'] for x in out['series']] == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap', 'super_bet',
                                                  'lay_fav_ml_other_3of4']
     # The 9 Dec trials take their line from every race the champion scored (track_chart):
-    # with no champion there is none.
+    # with no champion there is none. Picks saved by dropped rules draw no line.
     assert all(x['backfilled'] and x['bets'] == 0 for x in (pick_2to3, all3, gap, super_bet))
-    assert not_fav['bets'] == 0
-    # Quiet rule: +$20 (won at $3), then -$10. The pick listed after the jump is left out.
-    assert (quiet['kind'], quiet['bets'], quiet['won'], quiet['profit']) == ('pick', 2, 1, 10.0)
-    assert [h['cumulative'] for h in quiet['history']] == [20.0, 10.0]
-    assert [h['profit'] for h in quiet['history']] == [20.0, -10.0]
-    first = quiet['history'][0]
-    assert (first['date'], first['meeting'], first['race'], first['horse'], first['price'], first['won']) == \
-        ('2026-11-16', 'Moe', 4, 'Alpha', 3.0, True)
-    # A horse that fits both rules is a bet on each line.
-    assert (trial['bets'], trial['won'], trial['profit']) == (1, 1, 20.0)
-    assert trial['short'] == 'ML + PFAI favourite $2-3'
     # Lay: the horse lost at Betfair $3 -> +$4.60. Then a horse won -> -$10, priced at the
     # starting price because the Betfair price has not loaded (an estimate).
     assert (lay['kind'], lay['bets'], lay['won'], lay['profit']) == ('lay', 2, 1, -5.4)
     assert [h['cumulative'] for h in lay['history']] == [4.6, -5.4]
     assert [h['estimate'] for h in lay['history']] == [False, True]
-    assert lay['estimated'] == 1 and quiet['estimated'] == 0
+    assert lay['estimated'] == 1
+    first = lay['history'][0]
+    assert (first['date'], first['meeting'], first['race'], first['horse'], first['price'], first['won']) == \
+        ('2026-11-16', 'Moe', 4, 'Bravo', 3.0, False)
     s.c.execute("delete from predictions")
     assert all(x['bets'] == 0 and x['history'] == [] for x in bbr.chart(s)['series'])
-
-
-def test_ml_pick_that_is_not_the_favourite():
-    # Trial from 30 Nov 2026: the ML's top pick when the market has another horse first.
-    assert _keys(bbr.not_favourite_rules_for(_sig(ml=True), False)) == ['agree_ml_not_fav']
-    # The favourite never fits it; that is the favourite rules' job.
-    assert bbr.not_favourite_rules_for(_sig(ml=True), True) == []
-    # A runner the ML does not have on top never fits it.
-    assert bbr.not_favourite_rules_for(_sig(a=True, ml_other=True), False) == []
-    assert bbr.not_favourite_rules_for(None, False) == []
-    # It is a win bet to back, never a lay.
-    rule = bbr.RULES_BY_KEY['agree_ml_not_fav']
-    assert rule.bet == 'win' and bbr.bet_type([rule]) == 'win'
 
 
 def _runner(hid, ml, mlp, a, price):
@@ -261,25 +204,32 @@ def test_track_lines_use_the_same_checks_as_the_page():
     runners = [_runner(1, 0.9, 0.40, 80, 2.5), _runner(2, 0.5, 0.25, 70, 4.0), _runner(3, 0.2, 0.10, 60, 8.0)]
     top, keys = bbr.track_line_keys(runners, {'pf': 1, 't': 2, 'w': 3}, True)
     assert top['horse_id'] == 1
-    # PFAI + analyzer on top -> not "quiet"; the analyzer has it -> not the $2-3 ML + PFAI rule.
     assert keys == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap']
     assert bbr.is_super_bet(keys)
-    # Only PFAI agrees: the quiet favourite rule and the ML + PFAI $2-3 rule too.
+    # Only PFAI agrees: no longer "all 3", still $2-$3 and clear.
     top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.40, 60, 2.5), _runner(2, 0.5, 0.25, 70, 4.0)],
                                     {'pf': 1}, True)
-    assert keys == ['agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_2to3', 'agree_ml_gap']
-    # Not the favourite, $3.00, 5 points clear: only "not the favourite". Not a Super Bet.
+    assert keys == ['agree_ml_2to3', 'agree_ml_gap']
+    # Not the favourite, $3.00, 5 points clear: no rule at all now.
     top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.30, 70, 3.0), _runner(2, 0.5, 0.25, 80, 2.2)], {}, True)
-    assert keys == ['agree_ml_not_fav'] and not bbr.is_super_bet(keys)
+    assert keys == [] and not bbr.is_super_bet(keys)
+    # Not the favourite at $2-$3, 5 points clear: the $2-$3 rule alone, not a Super Bet
+    # (the "not the favourite" banner no longer makes one).
+    top, keys = bbr.track_line_keys([_runner(1, 0.9, 0.30, 70, 2.6), _runner(2, 0.5, 0.25, 80, 2.2)], {}, True)
+    assert keys == ['agree_ml_2to3'] and not bbr.is_super_bet(keys)
     # No Ladbrokes prices: the page makes no picks, so neither does the line.
     assert bbr.track_line_keys([_runner(1, 0.9, 0.45, 80, None), _runner(2, 0.5, 0.30, 70, None)])[1] == []
     assert bbr.track_line_keys([]) == (None, [])
 
 
 def test_super_bet_is_the_2to3_pick_plus_one_more_rule():
-    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_fav_quiet'])
+    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_gap'])
+    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_all3'])
     assert not bbr.is_super_bet(['agree_ml_2to3'])                       # one banner
-    assert not bbr.is_super_bet(['agree_ml_fav_quiet', 'agree_ml_gap'])  # two banners, no $2-$3
+    assert not bbr.is_super_bet(['agree_ml_all3', 'agree_ml_gap'])       # two banners, no $2-$3
+    # A dropped rule's old saved key no longer counts as the second banner.
+    assert not bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_not_fav'])
+    assert not bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_fav_quiet'])
     assert not bbr.is_super_bet(['agree_ml_2to3', 'lay_fav_ml_other_3of4'])
     assert not bbr.is_super_bet(None)
 
