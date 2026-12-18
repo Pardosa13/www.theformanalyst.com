@@ -348,6 +348,16 @@ def _params(rule, since):
     return params
 
 
+def _iso_utc(value):
+    """A race's UTC start as 'YYYY-MM-DDTHH:MM:SSZ' for the graph's time
+    filter (Postgres gives a datetime, SQLite a string). '' when unknown."""
+    if not value:
+        return ''
+    text_value = value.isoformat() if hasattr(value, 'isoformat') else str(value)
+    text_value = text_value.replace(' ', 'T').split('.')[0].split('+')[0]
+    return text_value.rstrip('Z') + 'Z'
+
+
 def chart(session, since=None):
     """Running profit of each rule, one point per bet, for the Best Bets graph.
 
@@ -384,7 +394,7 @@ def chart(session, since=None):
             continue
         rows = session.execute(text(
             "SELECT m.date AS day, m.meeting_name AS meeting, rc.race_number AS race, h.horse_name AS horse, "
-            "r.finish_position AS fin, r.sp, r.bsp "
+            "r.finish_position AS fin, r.sp, r.bsp, rc.start_time_utc AS start "
             "FROM predictions p JOIN horses h ON h.id = p.horse_id JOIN races rc ON rc.id = h.race_id "
             "JOIN meetings m ON m.id = rc.meeting_id JOIN results r ON r.horse_id = h.id "
             "WHERE p.best_bet_routes LIKE :route AND r.finish_position > 0 "
@@ -394,7 +404,7 @@ def chart(session, since=None):
             _params(rule, since)).fetchall()
         lay = rule.bet == 'lay'
         history, good, profit, estimated = [], 0, 0.0, 0
-        for day, meeting, race, horse, fin, sp, bsp in rows:
+        for day, meeting, race, horse, fin, sp, bsp, start in rows:
             won = fin == 1
             estimate = False
             if lay:
@@ -412,7 +422,8 @@ def chart(session, since=None):
                 good += 1 if won else 0
             estimated += 1 if estimate else 0
             profit += result
-            history.append({'date': str(day)[:10] if day else '', 'meeting': meeting or '', 'race': race,
+            history.append({'date': str(day)[:10] if day else '', 'start': _iso_utc(start),
+                            'meeting': meeting or '', 'race': race,
                             'horse': horse or '', 'price': price, 'won': won,
                             'profit': round(result, 2), 'cumulative': round(profit, 2), 'estimate': estimate})
         series.append({'key': rule.key, 'name': rule.name, 'short': rule.short, 'kind': 'lay' if lay else 'pick',
@@ -515,7 +526,7 @@ def track_chart(session, since):
     from sqlalchemy import text
     sql = """
         SELECT rc.id AS race_id, m.date AS day, m.meeting_name AS meeting, rc.race_number AS race,
-               h.id AS horse_id, h.horse_name AS horse, p.ml_score, p.ml_win_probability AS mlp,
+               rc.start_time_utc AS start, h.id AS horse_id, h.horse_name AS horse, p.ml_score, p.ml_win_probability AS mlp,
                p.score AS a_score, r.finish_position AS fin, r.sp,
                {price} AS price
         FROM predictions p
@@ -543,9 +554,9 @@ def track_chart(session, since):
 
     races = {}
     for row in rows:
-        (race_id, day, meeting, race, horse_id, horse, ml_score, mlp, a_score, fin, sp, price) = tuple(row)
+        (race_id, day, meeting, race, start, horse_id, horse, ml_score, mlp, a_score, fin, sp, price) = tuple(row)
         races.setdefault(race_id, []).append({
-            'day': day, 'meeting': meeting, 'race': race, 'horse_id': horse_id, 'horse': horse,
+            'day': day, 'start': start, 'meeting': meeting, 'race': race, 'horse_id': horse_id, 'horse': horse,
             'ml_score': ml_score, 'mlp': mlp, 'a_score': a_score,
             'fin': fin, 'sp': sp, 'price': float(price) if price else None})
 
@@ -576,7 +587,8 @@ def track_chart(session, since):
             result = ((top['sp'] - 1) if won else -1.0) * CHART_STAKE
             s['profit'] += result
             s['won'] += 1 if won else 0
-            s['history'].append({'date': str(top['day'])[:10] if top['day'] else '', 'meeting': top['meeting'] or '',
+            s['history'].append({'date': str(top['day'])[:10] if top['day'] else '', 'start': _iso_utc(top['start']),
+                                 'meeting': top['meeting'] or '',
                                  'race': top['race'], 'horse': top['horse'] or '', 'price': top['sp'], 'won': won,
                                  'profit': round(result, 2), 'cumulative': round(s['profit'], 2),
                                  'estimate': False})
