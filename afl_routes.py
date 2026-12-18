@@ -3523,6 +3523,7 @@ def _calc_model_metrics(rows: list[dict]) -> dict:
             "roi": 0.0,
             "avg_odds": 0.0,
             "avg_edge": 0.0,
+            **_calc_closing_metrics([]),
         }
     wins = sum(1 for r in rows if r.get("result") == "win")
     losses = sum(1 for r in rows if r.get("result") == "loss")
@@ -3547,6 +3548,42 @@ def _calc_model_metrics(rows: list[dict]) -> dict:
         "roi": round((total_profit / max(decisions, 1)) * 100, 2),
         "avg_odds": avg_odds,
         "avg_edge": avg_edge,
+        **_calc_closing_metrics(rows),
+    }
+
+
+def _closing_price(row: dict) -> float | None:
+    """Closing price for a pick: same bookmaker if seen, else best across bookmakers."""
+    for key in ("close_odds", "close_best_odds"):
+        try:
+            val = float(row.get(key) or 0)
+        except (TypeError, ValueError):
+            continue
+        if val > 1.0:
+            return val
+    return None
+
+
+def _calc_closing_metrics(rows: list[dict]) -> dict:
+    """How the price taken compares with the last price before the start.
+
+    price gain = odds taken / closing odds - 1. Positive means the price
+    shortened after the pick was saved: the market moved towards it.
+    """
+    gains = []
+    for r in rows:
+        close = _closing_price(r)
+        try:
+            taken = float(r.get("odds") or 0)
+        except (TypeError, ValueError):
+            taken = 0.0
+        if close and taken > 1.0:
+            gains.append(taken / close - 1.0)
+    return {
+        "close_bets": len(gains),
+        "beat_close": sum(1 for g in gains if g > 0),
+        "same_as_close": sum(1 for g in gains if g == 0),
+        "avg_close_gain_pct": round(sum(gains) / len(gains) * 100, 2) if gains else 0.0,
     }
 
 
