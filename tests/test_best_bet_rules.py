@@ -191,8 +191,18 @@ def test_chart_runs_a_line_per_rule_with_one_point_per_bet():
     first = lay['history'][0]
     assert (first['date'], first['meeting'], first['race'], first['horse'], first['price'], first['won']) == \
         ('2026-11-16', 'Moe', 4, 'Bravo', 3.0, False)
+    # The race's UTC start, for the graph's time buttons (Last 24 hours etc).
+    assert first['start'] == '2026-11-16T05:00:00Z'
     s.c.execute("delete from predictions")
     assert all(x['bets'] == 0 and x['history'] == [] for x in bbr.chart(s)['series'])
+
+
+def test_iso_utc_handles_postgres_and_sqlite_values():
+    from datetime import datetime, timezone
+    assert bbr._iso_utc(datetime(2026, 12, 18, 3, 5, tzinfo=timezone.utc)) == '2026-12-18T03:05:00Z'
+    assert bbr._iso_utc(datetime(2026, 12, 18, 3, 5, 7, 123)) == '2026-12-18T03:05:07Z'
+    assert bbr._iso_utc('2026-12-18 03:05:00.5') == '2026-12-18T03:05:00Z'
+    assert bbr._iso_utc(None) == ''
 
 
 def _runner(hid, ml, mlp, a, price):

@@ -671,10 +671,19 @@
     The thick gold line is the <strong>&#11088; Super Bet</strong>, counted the same way.
   </p>
   {% if chart_series %}
+  <div class="rule-toggles" id="bbChartPeriods" style="margin-bottom:8px" role="group" aria-label="Time period">
+    <button type="button" class="rule-toggle" data-days="1" aria-pressed="false">Last 24 hours</button>
+    <button type="button" class="rule-toggle" data-days="7" aria-pressed="false">Last week</button>
+    <button type="button" class="rule-toggle" data-days="30" aria-pressed="false">Last month</button>
+    <button type="button" class="rule-toggle" data-days="365" aria-pressed="false">Last year</button>
+    <button type="button" class="rule-toggle on" data-days="all" aria-pressed="true">All time</button>
+  </div>
   <div class="rule-toggles" id="bbChartButtons" style="margin-bottom:12px"></div>
+  <p id="bbChartEmpty" style="display:none;font-size:13px;color:var(--text-muted);margin:0 0 12px">No settled bets in this time period.</p>
   <div style="position:relative;height:320px"><canvas id="bestBetsChart"></canvas></div>
   <div class="record-wrap" style="margin-top:12px">
     <table class="record-table">
+      <caption style="caption-side:top;font-size:12px;color:var(--text-muted);padding:0 0 6px">All time, whatever period the graph shows.</caption>
       <thead><tr><th>Line</th><th>Bets settled</th><th>Went your way</th><th>Profit so far</th><th>Per $100 put at risk</th></tr></thead>
       <tbody>
       {% for s in record_chart.series %}
@@ -1012,7 +1021,21 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
   const holder = document.getElementById('bestBetsChartData');
   const canvas = document.getElementById('bestBetsChart');
   if (!holder || !canvas || typeof Chart === 'undefined') return;
-  const series = JSON.parse(holder.textContent).filter((s) => s && s.history && s.history.length);
+  const allSeries = JSON.parse(holder.textContent).filter((s) => s && s.history && s.history.length);
+  // The time buttons keep only bets whose race started inside the period and
+  // restart each running total from $0 at the period's first bet.
+  let days = 'all';
+  const series = allSeries.map((s) => Object.assign({}, s));
+  function applyPeriod() {
+    const cutoff = days === 'all' ? null : Date.now() - Number(days) * 86400000;
+    allSeries.forEach((s, i) => {
+      let running = 0;
+      series[i].history = s.history
+        .filter((h) => cutoff === null || (h.start && Date.parse(h.start) >= cutoff))
+        .map((h) => { running += h.profit; return Object.assign({}, h, { cumulative: Math.round(running * 100) / 100 }); });
+    });
+  }
+  applyPeriod();
   if (!series.length) return;
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = (v) => (v < 0 ? '-$' : '+$') + Math.abs(v).toFixed(2);
@@ -1032,13 +1055,27 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
   const betsEl = document.getElementById('bbChartBets');
   let chart = null;
 
-  const finalOf = (s) => s.history[s.history.length - 1].cumulative;
+  const periodsEl = document.getElementById('bbChartPeriods');
+  const emptyEl = document.getElementById('bbChartEmpty');
+  const finalOf = (s) => (s.history.length ? s.history[s.history.length - 1].cumulative : 0);
 
   buttonsEl.innerHTML = series.map((s, i) =>
     '<button type="button" class="rule-toggle on" data-index="' + i + '" aria-pressed="true">' +
     '<span class="rule-dot" style="background:' + colours[i] + '"></span>' + esc(s.short || s.name) +
-    ' <span style="opacity:.7">(' + s.bets + ')</span></button>').join('') +
+    ' <span class="bb-count" style="opacity:.7"></span></button>').join('') +
     '<button type="button" class="rule-toggle on" data-index="all" aria-pressed="true">All</button>';
+  periodsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    days = b.dataset.days;
+    periodsEl.querySelectorAll('button').forEach((x) => {
+      const active = x === b;
+      x.className = 'rule-toggle' + (active ? ' on' : '');
+      x.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    applyPeriod();
+    draw();
+  });
   buttonsEl.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -1077,6 +1114,11 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
     totalEl.textContent = shown.length ? money(total) : '';
     totalEl.style.color = total >= 0 ? '#00e5b0' : '#f87171';
     betsEl.textContent = shown.length ? bets + ' bets' + (shown.length > 1 ? ' \u00b7 ' + shown.length + ' lines added together' : '') : 'No lines on';
+    buttonsEl.querySelectorAll('button[data-index]').forEach((b) => {
+      const count = b.querySelector('.bb-count');
+      if (count) count.textContent = '(' + series[Number(b.dataset.index)].history.length + ')';
+    });
+    emptyEl.style.display = shown.length && !bets ? '' : 'none';
     buttonsEl.querySelectorAll('button').forEach((b) => {
       const active = b.dataset.index === 'all' ? on.size === series.length : on.has(Number(b.dataset.index));
       b.className = 'rule-toggle' + (active ? ' on' : '');
