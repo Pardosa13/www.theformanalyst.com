@@ -261,7 +261,10 @@ AFL_SCHEMA_STATEMENTS = [
         recommendation      TEXT,
         actual_stat         FLOAT,
         result              TEXT DEFAULT 'pending',
-        profit_units        FLOAT DEFAULT 0
+        profit_units        FLOAT DEFAULT 0,
+        close_odds          FLOAT,
+        close_best_odds     FLOAT,
+        close_at            TIMESTAMP
     )
     """,
     """
@@ -495,6 +498,10 @@ AFL_MIGRATIONS = [
     "ALTER TABLE afl_model_selections ADD COLUMN IF NOT EXISTS actual_stat FLOAT",
     "ALTER TABLE afl_model_selections ADD COLUMN IF NOT EXISTS settled_at TIMESTAMP",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_afl_ms_snapshot_key ON afl_model_selections(snapshot_key)",
+    # Closing price: the last price seen before the game starts (record_closing_prices).
+    "ALTER TABLE afl_model_selections ADD COLUMN IF NOT EXISTS close_odds FLOAT",
+    "ALTER TABLE afl_model_selections ADD COLUMN IF NOT EXISTS close_best_odds FLOAT",
+    "ALTER TABLE afl_model_selections ADD COLUMN IF NOT EXISTS close_at TIMESTAMP",
 ]
 
 # Stable advisory-lock key derived from a namespace string.
@@ -1324,7 +1331,121 @@ def upsert_player_props(db, props: list[dict]) -> int:
             })
             count += 1
 
+    try:
+        record_closing_prices(db, props)
+    except Exception as exc:
+        logger.warning("Could not record AFL closing prices: %s", exc)
+
     return count
+
+
+def _utc_naive(value: Any) -> datetime | None:
+    """Return a naive UTC datetime from a datetime or ISO string, else None."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is not None:
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def _closing_key(event_id: Any, market: Any, player_name: Any, line_type: Any, line: Any) -> tuple:
+    from afl_data import _normalise_prop_market
+    try:
+        line_val = round(float(line), 2)
+    except (TypeError, ValueError):
+        line_val = None
+    return (
+        _s(event_id),
+        _normalise_prop_market(_s(market)),
+        _normalise_name(player_name),
+        _s(line_type).lower(),
+        line_val,
+    )
+
+
+def record_closing_prices(db, props: list[dict], now: datetime | None = None) -> int:
+    """Write the latest prices onto tracked picks whose game has not started.
+
+    Runs after every prop fetch. Each run overwrites the last one, so once the
+    game starts the stored price is the last one seen before the start: the
+    closing price. Picks whose game has started are never touched, so no price
+    from after the start can get in.
+
+    close_odds is the same bookmaker the pick was taken at; close_best_odds is
+    the best price across bookmakers (the pick's own odds were the best price
+    when it was saved). A price missing from this fetch leaves the old one.
+    """
+    if not props:
+        return 0
+    now = _utc_naive(now) or datetime.now(timezone.utc).replace(tzinfo=None)
+
+    same_book: dict[tuple, float] = {}
+    best: dict[tuple, float] = {}
+    for prop in props:
+        try:
+            odds = float(prop.get("odds") or 0)
+        except (TypeError, ValueError):
+            continue
+        if odds <= 1.0:
+            continue
+        key = _closing_key(
+            prop.get("event_id"), prop.get("market"),
+            prop.get("player_name", prop.get("player")),
+            prop.get("line_type", prop.get("selection_name")), prop.get("line"),
+        )
+        if key[4] is None:
+            continue
+        book = _s(prop.get("bookmaker")).lower()
+        same_book[key + (book,)] = odds
+        if odds > best.get(key, 0.0):
+            best[key] = odds
+    if not best:
+        return 0
+
+    pending_sql = db.text("""
+        SELECT id, event_id, market, player_name, line_type, line, bookmaker
+        FROM afl_model_selections
+        WHERE COALESCE(result, 'pending') = 'pending'
+          AND commence_time IS NOT NULL
+          AND commence_time > :now
+    """)
+    update_sql = db.text("""
+        UPDATE afl_model_selections
+        SET close_odds = COALESCE(:close_odds, close_odds),
+            close_best_odds = :close_best_odds,
+            close_at = :close_at
+        WHERE id = :id
+          AND COALESCE(result, 'pending') = 'pending'
+          AND commence_time > :now
+    """)
+
+    updated = 0
+    with db.engine.begin() as conn:
+        rows = conn.execute(pending_sql, {"now": now}).mappings().fetchall()
+        for row in rows:
+            key = _closing_key(
+                row.get("event_id"), row.get("market"), row.get("player_name"),
+                row.get("line_type"), row.get("line"),
+            )
+            best_odds = best.get(key)
+            if best_odds is None:
+                continue
+            book_odds = same_book.get(key + (_s(row.get("bookmaker")).lower(),))
+            updated += int(conn.execute(update_sql, {
+                "id": row["id"],
+                "close_odds": book_odds,
+                "close_best_odds": best_odds,
+                "close_at": now,
+                "now": now,
+            }).rowcount or 0)
+    return updated
 
 
 def upsert_match_markets(db, rows: list[dict]) -> int:
