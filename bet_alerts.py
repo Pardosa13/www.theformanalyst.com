@@ -8,13 +8,14 @@ gets the live Ladbrokes prices and runs the Best Bets rules
 fits now, so a horse that drifts out is taken off and the last pass before
 the jump decides what is stored.
 
-Telegram (private chat), Super Bets and LAY bets only:
+Telegram (private chat, plus the premium channel when set), Super Bets and LAY bets only:
 - a reminder when the jump is 3-10 minutes away, sent once;
 - an "OFF" message, once, when a horse already sent drops out before the jump.
 
 Settings (Railway variables):
     TELEGRAM_BOT_TOKEN       the bot that sends the message
     TELEGRAM_ADMIN_CHAT_ID   who gets it (the same chat as the daily-run alerts)
+    TELEGRAM_PREMIUM_CHANNEL_ID  a channel that gets the same messages (optional; the bot must be an admin there)
     BET_ALERT_FROM_MINUTES   earliest reminder before the jump (default 3)
     BET_ALERT_TO_MINUTES     latest reminder before the jump (default 10)
 
@@ -41,26 +42,38 @@ PASS_GAP_SECONDS = 60
 FIRST_HOUR, LAST_HOUR = 9, 23   # Melbourne time; no races outside this
 
 
-def send_telegram(text):
-    """Private message to TELEGRAM_ADMIN_CHAT_ID. True when Telegram took it."""
-    token, chat_id = os.environ.get('TELEGRAM_BOT_TOKEN'), os.environ.get('TELEGRAM_ADMIN_CHAT_ID')
-    if not token or token.startswith('${{') or not chat_id:
-        log.warning('Telegram: TELEGRAM_BOT_TOKEN or TELEGRAM_ADMIN_CHAT_ID not set, reminder not sent')
-        return False
+def _send_to(token, chat_id, text):
+    """One message to one chat. True when Telegram took it."""
     try:
         response = requests.post(f'https://api.telegram.org/bot{token}/sendMessage',
                                  json={'chat_id': chat_id, 'text': text}, timeout=15)
     except Exception as exc:
         # The exception text can contain the URL, and the URL holds the token.
-        log.warning('Telegram send failed: %s', type(exc).__name__)
+        log.warning('Telegram send to %s failed: %s', chat_id, type(exc).__name__)
         return False
     if not response.ok:
         try:
             reason = response.json().get('description')
         except ValueError:
             reason = response.status_code
-        log.warning('Telegram refused the reminder: %s', reason)
+        log.warning('Telegram refused the reminder for %s: %s', chat_id, reason)
     return response.ok
+
+
+def send_telegram(text):
+    """Send to TELEGRAM_ADMIN_CHAT_ID and, when set, TELEGRAM_PREMIUM_CHANNEL_ID.
+
+    True when at least one of them took it, so the reminder counts as sent and
+    is not sent again.
+    """
+    token = os.environ.get('TELEGRAM_BOT_TOKEN')
+    chats = [c for c in (os.environ.get('TELEGRAM_ADMIN_CHAT_ID'),
+                         os.environ.get('TELEGRAM_PREMIUM_CHANNEL_ID')) if c]
+    if not token or token.startswith('${{') or not chats:
+        log.warning('Telegram: TELEGRAM_BOT_TOKEN or a chat id not set, reminder not sent')
+        return False
+    results = [_send_to(token, chat_id, text) for chat_id in chats]
+    return any(results)
 
 
 def alert_kinds(pick):

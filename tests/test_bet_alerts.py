@@ -238,3 +238,35 @@ def test_stored_picks_follow_the_latest_check_before_the_jump():
     assert keep.best_bet_routes == 'place_32_tdnowin'         # drifted out; the retired place key stays
     assert gone.best_bet_routes is None and gone.best_bet_qualified_at is None
     assert new.best_bet_routes == 'agree_ml_2to3,lay_fav_ml_other_3of4' and new.best_bet_qualified_at is not None
+
+
+def test_send_telegram_goes_to_admin_and_premium_channel(monkeypatch):
+    import bet_alerts
+    sent = []
+
+    class Ok:
+        ok = True
+
+    monkeypatch.setenv('TELEGRAM_BOT_TOKEN', '123:abc')
+    monkeypatch.setenv('TELEGRAM_ADMIN_CHAT_ID', '111')
+    monkeypatch.setenv('TELEGRAM_PREMIUM_CHANNEL_ID', '-100222')
+    monkeypatch.setattr(bet_alerts.requests, 'post',
+                        lambda url, json, timeout: sent.append(json['chat_id']) or Ok())
+    assert bet_alerts.send_telegram('hi') is True
+    assert sent == ['111', '-100222']
+
+
+def test_send_telegram_without_premium_channel_sends_to_admin_only(monkeypatch):
+    import bet_alerts
+    sent = []
+
+    class Ok:
+        ok = True
+
+    monkeypatch.setenv('TELEGRAM_BOT_TOKEN', '123:abc')
+    monkeypatch.setenv('TELEGRAM_ADMIN_CHAT_ID', '111')
+    monkeypatch.delenv('TELEGRAM_PREMIUM_CHANNEL_ID', raising=False)
+    monkeypatch.setattr(bet_alerts.requests, 'post',
+                        lambda url, json, timeout: sent.append(json['chat_id']) or Ok())
+    assert bet_alerts.send_telegram('hi') is True
+    assert sent == ['111']
