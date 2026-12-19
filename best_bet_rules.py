@@ -98,6 +98,7 @@ LAY_RULES = (
 )
 LAY_RULES_BY_KEY = {rule.key: rule for rule in LAY_RULES}
 ALL_RULES = RULES + LAY_RULES
+ALL_RULES_BY_KEY = {rule.key: rule for rule in ALL_RULES}
 
 # Rules that made picks for a short time and were taken off the page. Their
 # keys stay reserved so an old saved route is never mistaken for a new rule.
@@ -388,7 +389,8 @@ def chart(session, since=None):
             session.rollback()
     for rule in ALL_RULES:
         if rule.bet == 'lay' and SUPER_BET_KEY not in [x['key'] for x in series]:
-            series.append(backfilled.get(SUPER_BET_KEY) or _empty_series())
+            for k in SUPER_LINE_KEYS:
+                series.append(backfilled.get(k) or _empty_series(key=k))
         if rule.backfilled:
             series.append(backfilled.get(rule.key) or _empty_series(rule))
             continue
@@ -455,12 +457,59 @@ BACKFILLED_RULES = tuple(rule for rule in RULES if rule.backfilled)
 SUPER_BET_KEY = 'super_bet'
 SUPER_BET_NAME = 'Super Bet: ML top pick at $2-$3 that the favourite, analyzer and PFAI agree on'
 SUPER_BET_SHORT = '\u2b50 Super Bet'
+# The two kinds of Super Bet, each with its own graph line (19 Dec 2026).
+# Graph keys only, never saved as routes.
+SUPER_TOP_KEY = 'super_top'
+SUPER_TOP_NAME = 'Super Bet: $2-$3 + all 3 agree + 10-20 points clear'
+SUPER_TOP_SHORT = '\u2b50 Super: all 3 + 10-20 clear'
+SUPER_ALL3_KEY = 'super_all3'
+SUPER_ALL3_NAME = 'Super Bet: $2-$3 + all 3 agree, not 10-20 points clear'
+SUPER_ALL3_SHORT = '\u2b50 Super: all 3 only'
+SUPER_LINE_KEYS = (SUPER_BET_KEY, SUPER_TOP_KEY, SUPER_ALL3_KEY)
+
+
+def super_kind_key(keys):
+    """SUPER_TOP_KEY or SUPER_ALL3_KEY for a Super Bet's rule keys, else None."""
+    if not is_super_bet(keys):
+        return None
+    return SUPER_TOP_KEY if 'agree_ml_gap' in set(keys) else SUPER_ALL3_KEY
 
 
 def is_super_bet(keys):
     """True when the saved back-rule keys hold both the $2-$3 ML pick and the all 3 agree rule."""
     back = set(keys or ())
     return 'agree_ml_2to3' in back and 'agree_ml_all3' in back
+
+
+# What the Telegram reminder says under the horse (bet_alerts.message), and
+# what the Best Bets page shows beside each pick, so the two always match.
+# Set 19 Dec 2026 by the owner.
+TOP_SUPER_KEYS = frozenset({'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap'})
+TOP_SUPER_RULES_TEXT = ('Rules: \n\n'
+                        'Proven Sweet Spot $2-$3 and Machine Learning Model agrees with PFAI and Analyzer Code. '
+                        'And horse is 10-20 ML ranking points rated in 1st.')
+ALL3_SUPER_KEYS = frozenset({'agree_ml_2to3', 'agree_ml_all3'})
+ALL3_SUPER_RULES_TEXT = ('Rules: \n\n'
+                         'Sweet Spot $2-$3 and Machine Learning Model agrees with PFAI and Analyzer Code '
+                         '(and it is the favourite). These picks are close to break even so far: '
+                         'have the form reviewed by a human before betting.')
+LAY_WHY_TEXT = ('Why lay it:\n\n'
+                'Favourite the Machine Learning Model does NOT rate as the winner, even though 3 or more '
+                'of the other ratings (PFAI, Analyzer Code, time, weight-class) have it on top. '
+                'Back this horse to lose on Betfair.')
+
+
+def alert_reason(keys, lay=False):
+    """The "Rules:" / "Why lay it:" text for a pick's rule keys."""
+    keys = set(keys or ())
+    if lay and 'lay_fav_ml_other_3of4' in keys:
+        return LAY_WHY_TEXT
+    if not lay and TOP_SUPER_KEYS <= keys:
+        return TOP_SUPER_RULES_TEXT
+    if not lay and keys == ALL3_SUPER_KEYS:
+        return ALL3_SUPER_RULES_TEXT
+    rules = [ALL_RULES_BY_KEY[k] for k in ALL_RULES_BY_KEY if k in keys]
+    return 'Rules: ' + '; '.join(rule.short for rule in rules)
 
 
 def track_line_keys(runners, top_ranks=None, has_ratings=False):
@@ -514,9 +563,14 @@ _PRE_JUMP_PRICE = ("(SELECT o.odds FROM live_odds_snapshots o WHERE o.race_id = 
                    "AND o.odds > 1 AND o.captured_at < rc.start_time_utc ORDER BY o.captured_at DESC LIMIT 1)")
 
 
-def _empty_series(rule=None):
-    """An empty backfilled line for a rule, or for the Super Bet when rule is None."""
-    key, name, short = (rule.key, rule.name, rule.short) if rule else (SUPER_BET_KEY, SUPER_BET_NAME, SUPER_BET_SHORT)
+_SUPER_LINE_NAMES = {SUPER_BET_KEY: (SUPER_BET_NAME, SUPER_BET_SHORT),
+                     SUPER_TOP_KEY: (SUPER_TOP_NAME, SUPER_TOP_SHORT),
+                     SUPER_ALL3_KEY: (SUPER_ALL3_NAME, SUPER_ALL3_SHORT)}
+
+
+def _empty_series(rule=None, key=SUPER_BET_KEY):
+    """An empty backfilled line for a rule, or for a Super Bet line (key) when rule is None."""
+    key, name, short = (rule.key, rule.name, rule.short) if rule else (key,) + _SUPER_LINE_NAMES[key]
     return {'key': key, 'name': name, 'short': short, 'kind': 'pick', 'backfilled': True,
             'bets': 0, 'won': 0, 'profit': 0.0, 'estimated': 0, 'history': []}
 
@@ -527,7 +581,7 @@ def track_chart(session, since):
     promoted at `since` scored before the jump. No champion (since None):
     empty lines."""
     if not since:
-        return [_empty_series(rule) for rule in BACKFILLED_RULES] + [_empty_series()]
+        return [_empty_series(rule) for rule in BACKFILLED_RULES] + [_empty_series(key=k) for k in SUPER_LINE_KEYS]
     from sqlalchemy import text
     sql = """
         SELECT rc.id AS race_id, m.date AS day, m.meeting_name AS meeting, rc.race_number AS race,
@@ -573,7 +627,8 @@ def track_chart(session, since):
                          [top['horse_id'] for top in tops.values()])
 
     lines = {rule.key: _empty_series(rule) for rule in BACKFILLED_RULES}
-    lines[SUPER_BET_KEY] = _empty_series()
+    for k in SUPER_LINE_KEYS:
+        lines[k] = _empty_series(key=k)
     for race_id, runners in races.items():          # already in race start order
         rating_row = ratings.get(race_id)
         ranks = ratings_ranks(SimpleNamespace(race_number=rating_row[1], ratings_json=rating_row[2])) \
@@ -583,7 +638,7 @@ def track_chart(session, since):
         has_ratings = any('pf' in r for r in ranks.values())
         top, keys = track_line_keys(runners, ranks.get(tab, {}), has_ratings)
         if is_super_bet(keys):
-            keys = keys + [SUPER_BET_KEY]
+            keys = keys + [SUPER_BET_KEY, super_kind_key(keys)]
         for key in keys:
             s = lines.get(key)
             if s is None:                           # a rule whose line comes from the recorded picks

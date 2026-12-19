@@ -108,33 +108,9 @@ def message(kind, meeting, race, pick, now_utc, start):
     return '\n'.join(lines)
 
 
-# The Super Bet that fits all three back rules gets its own wording (19 Dec 2026).
-TOP_SUPER_KEYS = frozenset({'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap'})
-TOP_SUPER_RULES_TEXT = ('Rules: \n\n'
-                        'Proven Sweet Spot $2-$3 and Machine Learning Model agrees with PFAI and Analyzer Code. '
-                        'And horse is 10-20 ML ranking points rated in 1st.')
-
-
-ALL3_SUPER_KEYS = frozenset({'agree_ml_2to3', 'agree_ml_all3'})
-ALL3_SUPER_RULES_TEXT = ('Rules: \n\n'
-                         'Sweet Spot $2-$3 and Machine Learning Model agrees with PFAI and Analyzer Code '
-                         '(and it is the favourite). These picks are close to break even so far: '
-                         'have the form reviewed by a human before betting.')
-LAY_WHY_TEXT = ('Why lay it:\n\n'
-                'Favourite the Machine Learning Model does NOT rate as the winner, even though 3 or more '
-                'of the other ratings (PFAI, Analyzer Code, time, weight-class) have it on top. '
-                'Back this horse to lose on Betfair.')
-
-
 def _rules_text(pick):
-    keys = {rule.key for rule in pick['rules']}
-    if pick['lay'] and 'lay_fav_ml_other_3of4' in keys:
-        return LAY_WHY_TEXT
-    if not pick['lay'] and TOP_SUPER_KEYS <= keys:
-        return TOP_SUPER_RULES_TEXT
-    if not pick['lay'] and keys == ALL3_SUPER_KEYS:
-        return ALL3_SUPER_RULES_TEXT
-    return 'Rules: ' + '; '.join(rule.short for rule in pick['rules'])
+    import best_bet_rules
+    return best_bet_rules.alert_reason([rule.key for rule in pick['rules']], pick['lay'])
 
 
 def off_message(kind, meeting, race, horse, now_utc, start):

@@ -101,14 +101,13 @@ def test_best_bets_records_routes_not_favourite_badges():
     # The 9 Dec 2026 ML top pick trials are listed and recorded for favourites and non-favourites.
     assert 'best_bet_rules.ml_pick_rules_for(sig, False, price)' in source
     assert 'best_bet_rules.ml_pick_rules_for(sig, True, price)' in source
-    # Super Bet badge: the $2-$3 ML pick plus at least one other rule.
-    assert "'super': best_bet_rules.is_super_bet([rule.key for rule in rules])" in _function_source('best_bets')
-    assert 'bet.super' in Path('templates/best_bets.html').read_text()
-    # A filter button shows only today's Super Bets.
+    # Super Bet badge, and the page lists only Super Bets (what Telegram sends).
+    source = _function_source('best_bets')
+    assert "'super': best_bet_rules.is_super_bet([rule.key for rule in rules])" in source
+    assert "best_bets = [b for b in best_bets if b['super']]" in source
     template = Path('templates/best_bets.html').read_text()
-    assert 'id="superOnly"' in template and 'data-super=' in template
-    # It shows every Super Bet whatever the rule buttons say (all rules off must not hide them).
-    assert "const show = superOnly ? tr.dataset.super === '1'" in template
+    assert 'bet.super' in template and 'bet.reason' in template
+    assert 'id="superOnly"' not in template and 'id="ruleToggles"' not in template
 
 
 

@@ -12489,6 +12489,8 @@ def best_bets():
             'bet_type': best_bet_rules.bet_type(rules) if rules else None,
             'best_bet_routes': [rule.key for rule in rules],
             'super': best_bet_rules.is_super_bet([rule.key for rule in rules]),
+            'reason': best_bet_rules.alert_reason([rule.key for rule in rules],
+                                                  bool(rules) and best_bet_rules.bet_type(rules) == 'lay'),
             'on_top': [label for key, label in (('ml', 'ML'), ('a', 'Analyzer'), ('pf', 'PFAI'),
                                                 ('t', 'Time rating'), ('w', 'Class rating'))
                        if signals and signals.get(key)],
@@ -12524,6 +12526,9 @@ def best_bets():
             (lay_bets if row['bet_type'] == 'lay' else best_bets).append(row)
 
     db.session.commit()
+    # The page lists what Telegram sends (19 Dec 2026): Super Bets, plus the
+    # LAY box. Other picks are still stored for the records, just not listed.
+    best_bets = [b for b in best_bets if b['super']]
     best_bets.sort(key=lambda b: (b['meeting_name'], b['race_number'], b['horse_name']))
     lay_bets.sort(key=lambda b: (b['meeting_name'], b['race_number'], b['horse_name']))
 
@@ -12563,6 +12568,8 @@ def best_bets():
     record_chart = {'series': []}
     try:
         record_chart = best_bet_rules.chart(db.session, since=record_since)
+        record_chart['series'] = [s for s in record_chart.get('series', [])
+                                  if s.get('key') in best_bet_rules.SUPER_LINE_KEYS or s.get('kind') == 'lay']
     except Exception as e:
         db.session.rollback()
         logger.warning("Best Bets graph unavailable: %s", e, exc_info=True)
