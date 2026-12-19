@@ -98,6 +98,7 @@ LAY_RULES = (
 )
 LAY_RULES_BY_KEY = {rule.key: rule for rule in LAY_RULES}
 ALL_RULES = RULES + LAY_RULES
+ALL_RULES_BY_KEY = {rule.key: rule for rule in ALL_RULES}
 
 # Rules that made picks for a short time and were taken off the page. Their
 # keys stay reserved so an old saved route is never mistaken for a new rule.
@@ -442,20 +443,56 @@ def chart(session, since=None):
 BACKFILLED_RULES = tuple(rule for rule in RULES if rule.backfilled)
 
 
-# Super Bet (9 Dec 2026): the ML pick at $2-$3 that fits at least one other
-# back rule, so it shows two or more banners. Not a rule of its own: a badge
+# Super Bet (9 Dec 2026): the ML pick at $2-$3 that also fits the "all 3
+# agree" rule (with or without 10-20 points clear). Narrowed 19 Dec 2026: the
+# $2-$3 + 10-20 clear pairing without all 3 agree was taken off after this
+# champion's recorded picks 10-19 Dec lost: 73 bets, 25 won, -$147 on $10 at
+# the starting price. Same run: $2-$3 + all 3 + 10-20 clear 22 bets, +$103;
+# $2-$3 + all 3 agree alone 32 bets, -$13. Too few bets to trust.
+# First version's notes: Not a rule of its own: a badge
 # on the pick and a line on the graph. On the champion's first 238 races
 # (4-9 Dec 2026, starting price): 79 bets, 38 won, +17.3%. Two or more
 # banners WITHOUT the $2-$3 one lost (15 bets, 4 won, -30.3%).
 SUPER_BET_KEY = 'super_bet'
-SUPER_BET_NAME = 'Super Bet: ML top pick at $2-$3 that fits at least one other rule'
+SUPER_BET_NAME = 'Super Bet: ML top pick at $2-$3 that the favourite, analyzer and PFAI agree on'
 SUPER_BET_SHORT = '\u2b50 Super Bet'
 
 
 def is_super_bet(keys):
-    """True when the saved back-rule keys hold the $2-$3 ML pick and at least one more."""
-    back = {key for key in keys or () if key in RULES_BY_KEY}
-    return 'agree_ml_2to3' in back and len(back) >= 2
+    """True when the saved back-rule keys hold both the $2-$3 ML pick and the all 3 agree rule."""
+    back = set(keys or ())
+    return 'agree_ml_2to3' in back and 'agree_ml_all3' in back
+
+
+# What the Telegram reminder says under the horse (bet_alerts.message), and
+# what the Best Bets page shows beside each pick, so the two always match.
+# Set 19 Dec 2026 by the owner.
+TOP_SUPER_KEYS = frozenset({'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap'})
+TOP_SUPER_RULES_TEXT = ('Rules: \n\n'
+                        'Proven Sweet Spot $2-$3 and Machine Learning Model agrees with PFAI and Analyzer Code. '
+                        'And horse is 10-20 ML ranking points rated in 1st.')
+ALL3_SUPER_KEYS = frozenset({'agree_ml_2to3', 'agree_ml_all3'})
+ALL3_SUPER_RULES_TEXT = ('Rules: \n\n'
+                         'Sweet Spot $2-$3 and Machine Learning Model agrees with PFAI and Analyzer Code '
+                         '(and it is the favourite). These picks are close to break even so far: '
+                         'have the form reviewed by a human before betting.')
+LAY_WHY_TEXT = ('Why lay it:\n\n'
+                'Favourite the Machine Learning Model does NOT rate as the winner, even though 3 or more '
+                'of the other ratings (PFAI, Analyzer Code, time, weight-class) have it on top. '
+                'Back this horse to lose on Betfair.')
+
+
+def alert_reason(keys, lay=False):
+    """The "Rules:" / "Why lay it:" text for a pick's rule keys."""
+    keys = set(keys or ())
+    if lay and 'lay_fav_ml_other_3of4' in keys:
+        return LAY_WHY_TEXT
+    if not lay and TOP_SUPER_KEYS <= keys:
+        return TOP_SUPER_RULES_TEXT
+    if not lay and keys == ALL3_SUPER_KEYS:
+        return ALL3_SUPER_RULES_TEXT
+    rules = [ALL_RULES_BY_KEY[k] for k in ALL_RULES_BY_KEY if k in keys]
+    return 'Rules: ' + '; '.join(rule.short for rule in rules)
 
 
 def track_line_keys(runners, top_ranks=None, has_ratings=False):

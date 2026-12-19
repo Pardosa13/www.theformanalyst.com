@@ -103,9 +103,14 @@ def message(kind, meeting, race, pick, now_utc, start):
         f'{track} R{race.race_number}' + (f' ({distance})' if distance else '') + f', {jumps} Melb time',
         f'{horse.horse_name}' + (f' (barrier {horse.barrier})' if horse.barrier else '')
         + (f' at ${price:.2f}' if price else ''),
-        'Rules: ' + '; '.join(rule.short for rule in pick['rules']),
+        _rules_text(pick),
     ]
     return '\n'.join(lines)
+
+
+def _rules_text(pick):
+    import best_bet_rules
+    return best_bet_rules.alert_reason([rule.key for rule in pick['rules']], pick['lay'])
 
 
 def off_message(kind, meeting, race, horse, now_utc, start):

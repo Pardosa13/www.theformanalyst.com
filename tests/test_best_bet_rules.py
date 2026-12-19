@@ -232,16 +232,24 @@ def test_track_lines_use_the_same_checks_as_the_page():
     assert bbr.track_line_keys([]) == (None, [])
 
 
-def test_super_bet_is_the_2to3_pick_plus_one_more_rule():
-    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_gap'])
+def test_super_bet_is_the_2to3_pick_with_all_3_agreeing():
     assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_all3'])
-    assert not bbr.is_super_bet(['agree_ml_2to3'])                       # one banner
-    assert not bbr.is_super_bet(['agree_ml_all3', 'agree_ml_gap'])       # two banners, no $2-$3
-    # A dropped rule's old saved key no longer counts as the second banner.
+    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap'])
+    assert not bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_gap'])       # dropped 19 Dec 2026
+    assert not bbr.is_super_bet(['agree_ml_2to3'])
+    assert not bbr.is_super_bet(['agree_ml_all3', 'agree_ml_gap'])       # no $2-$3
     assert not bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_not_fav'])
     assert not bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_fav_quiet'])
     assert not bbr.is_super_bet(['agree_ml_2to3', 'lay_fav_ml_other_3of4'])
     assert not bbr.is_super_bet(None)
+
+
+def test_alert_reason_matches_each_kind_of_bet():
+    assert bbr.alert_reason(['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap']).startswith(
+        'Rules: \n\nProven Sweet Spot $2-$3')
+    assert 'reviewed by a human' in bbr.alert_reason(['agree_ml_2to3', 'agree_ml_all3'])
+    assert bbr.alert_reason(['lay_fav_ml_other_3of4'], lay=True).startswith('Why lay it:')
+    assert bbr.alert_reason(['agree_ml_2to3', 'agree_ml_gap']) == 'Rules: ML pick $2-3; ML 10-20 pts clear'
 
 
 def test_track_chart_counts_the_champions_races_with_the_pre_jump_price():
