@@ -389,7 +389,8 @@ def chart(session, since=None):
             session.rollback()
     for rule in ALL_RULES:
         if rule.bet == 'lay' and SUPER_BET_KEY not in [x['key'] for x in series]:
-            series.append(backfilled.get(SUPER_BET_KEY) or _empty_series())
+            for k in SUPER_LINE_KEYS:
+                series.append(backfilled.get(k) or _empty_series(key=k))
         if rule.backfilled:
             series.append(backfilled.get(rule.key) or _empty_series(rule))
             continue
@@ -454,14 +455,30 @@ BACKFILLED_RULES = tuple(rule for rule in RULES if rule.backfilled)
 # (4-9 Dec 2026, starting price): 79 bets, 38 won, +17.3%. Two or more
 # banners WITHOUT the $2-$3 one lost (15 bets, 4 won, -30.3%).
 SUPER_BET_KEY = 'super_bet'
-SUPER_BET_NAME = 'Super Bet: ML top pick at $2-$3 that the favourite, analyzer and PFAI agree on'
-SUPER_BET_SHORT = '\u2b50 Super Bet'
+SUPER_BET_NAME = 'Super Bets A and B together: ML top pick at $2-$3 that the favourite, analyzer and PFAI agree on'
+SUPER_BET_SHORT = '\u2b50 Super Bets A + B'
+# Each kind of Super Bet also gets its own graph line (19 Dec 2026), named as
+# on Telegram. Graph keys only, never saved as routes.
+SUPER_TOP_KEY = 'super_top'
+SUPER_TOP_NAME = 'Super Bet A: $2-$3 + all 3 agree + 10-20 points clear'
+SUPER_TOP_SHORT = '\u2b50 Super Bet A: all 3 + 10-20 clear'
+SUPER_ALL3_KEY = 'super_all3'
+SUPER_ALL3_NAME = 'Super Bet B: $2-$3 + all 3 agree, not 10-20 points clear'
+SUPER_ALL3_SHORT = '\u2b50 Super Bet B: all 3 only'
+SUPER_LINE_KEYS = (SUPER_TOP_KEY, SUPER_ALL3_KEY, SUPER_BET_KEY)
 
 
 def is_super_bet(keys):
     """True when the saved back-rule keys hold both the $2-$3 ML pick and the all 3 agree rule."""
     back = set(keys or ())
     return 'agree_ml_2to3' in back and 'agree_ml_all3' in back
+
+
+def super_kind_key(keys):
+    """SUPER_TOP_KEY (A) or SUPER_ALL3_KEY (B) for a Super Bet's rule keys, else None."""
+    if not is_super_bet(keys):
+        return None
+    return SUPER_TOP_KEY if 'agree_ml_gap' in set(keys) else SUPER_ALL3_KEY
 
 
 # What the Telegram reminder says under the horse (bet_alerts.message), and
@@ -546,9 +563,11 @@ _PRE_JUMP_PRICE = ("(SELECT o.odds FROM live_odds_snapshots o WHERE o.race_id = 
                    "AND o.odds > 1 AND o.captured_at < rc.start_time_utc ORDER BY o.captured_at DESC LIMIT 1)")
 
 
-def _empty_series(rule=None):
-    """An empty backfilled line for a rule, or for the Super Bet when rule is None."""
-    key, name, short = (rule.key, rule.name, rule.short) if rule else (SUPER_BET_KEY, SUPER_BET_NAME, SUPER_BET_SHORT)
+def _empty_series(rule=None, key=SUPER_BET_KEY):
+    """An empty backfilled line for a rule, or for a Super Bet line (key) when rule is None."""
+    names = {SUPER_BET_KEY: (SUPER_BET_NAME, SUPER_BET_SHORT), SUPER_TOP_KEY: (SUPER_TOP_NAME, SUPER_TOP_SHORT),
+             SUPER_ALL3_KEY: (SUPER_ALL3_NAME, SUPER_ALL3_SHORT)}
+    key, name, short = (rule.key, rule.name, rule.short) if rule else (key,) + names[key]
     return {'key': key, 'name': name, 'short': short, 'kind': 'pick', 'backfilled': True,
             'bets': 0, 'won': 0, 'profit': 0.0, 'estimated': 0, 'history': []}
 
@@ -559,7 +578,7 @@ def track_chart(session, since):
     promoted at `since` scored before the jump. No champion (since None):
     empty lines."""
     if not since:
-        return [_empty_series(rule) for rule in BACKFILLED_RULES] + [_empty_series()]
+        return [_empty_series(rule) for rule in BACKFILLED_RULES] + [_empty_series(key=k) for k in SUPER_LINE_KEYS]
     from sqlalchemy import text
     sql = """
         SELECT rc.id AS race_id, m.date AS day, m.meeting_name AS meeting, rc.race_number AS race,
@@ -605,7 +624,8 @@ def track_chart(session, since):
                          [top['horse_id'] for top in tops.values()])
 
     lines = {rule.key: _empty_series(rule) for rule in BACKFILLED_RULES}
-    lines[SUPER_BET_KEY] = _empty_series()
+    for k in SUPER_LINE_KEYS:
+        lines[k] = _empty_series(key=k)
     for race_id, runners in races.items():          # already in race start order
         rating_row = ratings.get(race_id)
         ranks = ratings_ranks(SimpleNamespace(race_number=rating_row[1], ratings_json=rating_row[2])) \
@@ -615,7 +635,7 @@ def track_chart(session, since):
         has_ratings = any('pf' in r for r in ranks.values())
         top, keys = track_line_keys(runners, ranks.get(tab, {}), has_ratings)
         if is_super_bet(keys):
-            keys = keys + [SUPER_BET_KEY]
+            keys = keys + [super_kind_key(keys), SUPER_BET_KEY]
         for key in keys:
             s = lines.get(key)
             if s is None:                           # a rule whose line comes from the recorded picks

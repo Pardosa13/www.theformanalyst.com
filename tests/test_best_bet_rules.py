@@ -176,12 +176,12 @@ def test_chart_runs_a_line_per_rule_with_one_point_per_bet():
           (1,1,3.0,3.4),(2,5,3.0,3.0),(3,5,2.5,null),(4,1,2.0,null),(5,1,9.0,9.0);
     """)
     out = bbr.chart(s)
-    pick_2to3, all3, gap, super_bet, lay = out['series']
-    assert [x['key'] for x in out['series']] == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap', 'super_bet',
-                                                 'lay_fav_ml_other_3of4']
+    pick_2to3, all3, gap, super_a, super_b, super_bet, lay = out['series']
+    assert [x['key'] for x in out['series']] == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap', 'super_top',
+                                                 'super_all3', 'super_bet', 'lay_fav_ml_other_3of4']
     # The 9 Dec trials take their line from every race the champion scored (track_chart):
     # with no champion there is none. Picks saved by dropped rules draw no line.
-    assert all(x['backfilled'] and x['bets'] == 0 for x in (pick_2to3, all3, gap, super_bet))
+    assert all(x['backfilled'] and x['bets'] == 0 for x in (pick_2to3, all3, gap, super_a, super_b, super_bet))
     # Lay: the horse lost at Betfair $3 -> +$4.60. Then a horse won -> -$10, priced at the
     # starting price because the Betfair price has not loaded (an estimate).
     assert (lay['kind'], lay['bets'], lay['won'], lay['profit']) == ('lay', 2, 1, -5.4)
@@ -295,12 +295,16 @@ def test_track_chart_counts_the_champions_races_with_the_pre_jump_price():
     # Race 1: scored by the champion; race 2 has a score from before it; race 3 ran before it.
     s.c.execute("insert into races values(1,1,1,'2026-12-05 05:00:00',null,?),(2,1,2,'2026-12-05 06:00:00',null,null),"
                 "(3,1,3,'2026-12-03 06:00:00',null,null)", (ratings,))
-    keys = [rule.key for rule in bbr.RULES if rule.backfilled] + ['super_bet']
+    keys = [rule.key for rule in bbr.RULES if rule.backfilled] + ['super_top', 'super_all3', 'super_bet']
     assert [x['key'] for x in bbr.track_chart(s, None)] == keys
     assert all(x['bets'] == 0 for x in bbr.track_chart(s, None))
     out = {x['key']: x for x in bbr.track_chart(s, '2026-12-04 00:00:00')}
     assert list(out) == keys
+    # Alpha fits all three rules: Super Bet A, not B.
+    assert out['super_all3']['bets'] == 0
     for key in out:
+        if key == 'super_all3':
+            continue
         x = out[key]
         assert (x['kind'], x['backfilled'], x['bets'], x['won'], x['profit']) == ('pick', True, 1, 1, 24.0)
         h = x['history'][0]
