@@ -591,7 +591,7 @@
 <!-- Page header -->
 <div class="bets-header">
   <h2>🎯 Best Bets &mdash; What The ML Picks</h2>
-  <p>A short-list to <strong>check against the replays</strong>, not sure things. Three trials from 9 Dec 2026 take the <strong>ML model's top pick</strong>, favourite or not: at <strong>$2&ndash;$3</strong>; when the favourite, the analyzer and PFAI all have it on top too; and when the ML has it <strong>10&ndash;20 points clear</strong> of its second pick. A pick marked <strong>&#11088; Super Bet</strong> is the $2&ndash;$3 ML pick that also fits at least one other rule (a trial from 9 Dec 2026). Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
+  <p>A short-list to <strong>check against the replays</strong>, not sure things. Three trials from 9 Dec 2026 take the <strong>ML model's top pick</strong>, favourite or not: at <strong>$2&ndash;$3</strong>; when the favourite, the analyzer and PFAI all have it on top too; and when the ML has it <strong>10&ndash;20 points clear</strong> of its second pick. A pick marked <strong>&#11088; Super Bet</strong> is the $2&ndash;$3 ML pick that the favourite, the analyzer and PFAI also have on top (a trial from 9 Dec 2026, narrowed 19 Dec). Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
      Three older rules were taken off on 17 Dec 2026 because they were losing: the favourite the ML also picks with at most one other rating agreeing (569 bets, down 13% at the starting price), the $2&ndash;$3 favourite the ML and PFAI both pick (35 bets, down 33%), and the ML pick that is not the favourite (50 bets, down 58%).
      The old place rules were taken off this page on 15 Nov 2026.</p>
 </div>
@@ -732,7 +732,7 @@
     {% endfor %}
     <button type="button" class="rule-toggle on" data-rule="all" aria-pressed="true">All</button>
     {% set super_count = best_bets|selectattr('super')|list|length %}
-    <button type="button" class="rule-toggle super-only" id="superOnly" aria-pressed="false" title="Show only Super Bets: the ML pick at $2-$3 that fits at least one other rule.">&#11088; Super Bets only <span style="opacity:.7">({{ super_count }})</span></button>
+    <button type="button" class="rule-toggle super-only" id="superOnly" aria-pressed="false" title="Show only Super Bets: the ML pick at $2-$3 that the favourite, analyzer and PFAI also have on top.">&#11088; Super Bets only <span style="opacity:.7">({{ super_count }})</span></button>
   </div>
 </div>
 <div class="no-bets-alert" id="noRulePicks" style="display:none">
@@ -874,7 +874,7 @@
                     {{ bet.horse_name }}
                     {% if bet.race_started %}<span class="edge-badge" title="This race has started. The pick shown was made before the jump.">Started</span>{% endif %}
                   </div>
-                  {% if bet.super %}<div><span class="super-bet-badge" title="The ML pick at $2-$3 that fits at least one other rule. A trial from 9 Dec 2026, not a sure thing.">&#11088; Super Bet</span></div>{% endif %}
+                  {% if bet.super %}<div><span class="super-bet-badge" title="The ML pick at $2-$3 that the favourite, analyzer and PFAI also have on top. A trial from 9 Dec 2026, not a sure thing.">&#11088; Super Bet</span></div>{% endif %}
                   <div class="horse-form" title="Form, oldest to newest (x = spell)">Form {{ bet.last10 or '—' }}</div>
                   <div class="muted-note">{% if bet.bet_type == 'win' %}🏆 Suggested: WIN bet{% else %}🥉 Suggested: PLACE bet{% endif %} (Betfair price tested best)</div>
                 </td>
