@@ -12568,6 +12568,10 @@ def best_bets():
     record_chart = {'series': []}
     try:
         record_chart = best_bet_rules.chart(db.session, since=record_since)
+        # Graph lines match what Telegram sends (19 Dec 2026): Super Bets A and B,
+        # both together, and the LAY bets. The old per-rule lines are not shown.
+        record_chart['series'] = [s for s in record_chart.get('series', [])
+                                  if s.get('key') in best_bet_rules.SUPER_LINE_KEYS or s.get('kind') == 'lay']
     except Exception as e:
         db.session.rollback()
         logger.warning("Best Bets graph unavailable: %s", e, exc_info=True)
