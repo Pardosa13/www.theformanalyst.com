@@ -12568,8 +12568,6 @@ def best_bets():
     record_chart = {'series': []}
     try:
         record_chart = best_bet_rules.chart(db.session, since=record_since)
-        record_chart['series'] = [s for s in record_chart.get('series', [])
-                                  if s.get('key') in best_bet_rules.SUPER_LINE_KEYS or s.get('kind') == 'lay']
     except Exception as e:
         db.session.rollback()
         logger.warning("Best Bets graph unavailable: %s", e, exc_info=True)
