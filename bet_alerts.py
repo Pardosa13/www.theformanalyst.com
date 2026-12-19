@@ -115,8 +115,16 @@ TOP_SUPER_RULES_TEXT = ('Rules: \n\n'
                         'And horse is 10-20 ML ranking points rated in 1st.')
 
 
+LAY_WHY_TEXT = ('Why lay it:\n\n'
+                'Favourite the Machine Learning Model does NOT rate as the winner, even though 3 or more '
+                'of the other ratings (PFAI, Analyzer Code, time, weight-class) have it on top. '
+                'Back this horse to lose on Betfair.')
+
+
 def _rules_text(pick):
     keys = {rule.key for rule in pick['rules']}
+    if pick['lay'] and 'lay_fav_ml_other_3of4' in keys:
+        return LAY_WHY_TEXT
     if not pick['lay'] and TOP_SUPER_KEYS <= keys:
         return TOP_SUPER_RULES_TEXT
     return 'Rules: ' + '; '.join(rule.short for rule in pick['rules'])
