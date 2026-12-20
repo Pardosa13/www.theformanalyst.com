@@ -1,397 +1,583 @@
-race_date,track,race,horse,posted_price,won,price_in_winner_post,unclear_which_horse_won,profit_units_at_posted_price,post_link
-2026-01-15,PINJARRA SCARPSIDE,3,Hubble's Dragon,3.15,Y,,Y,2.15,https://x.com/TheFormAnalystX/status/2011649424842506266
-2026-01-15,PINJARRA SCARPSIDE,4,Southern Firetail,7.06,,,Y,-1,https://x.com/TheFormAnalystX/status/2011649424842506266
-2026-01-15,Newcastle BEAUMONT,6,Powerhouse,2.89,,,,-1,https://x.com/TheFormAnalystX/status/2011649462306066925
-2026-01-16,PAKENHAM,4,Bradford,2.81,,,,-1,https://x.com/TheFormAnalystX/status/2011649502789452158
-2026-01-16,TOWNSVILLE,4,Wired For Fun,4.57,Y,,,3.57,https://x.com/TheFormAnalystX/status/2011649544468250741
-2026-01-17,ASCOT,3,Our Paladin Al,2.93,,,,-1,https://x.com/TheFormAnalystX/status/2011658010863812690
-2026-01-17,ROSEHILL,4,Better Late,4.59,,,,-1,https://x.com/TheFormAnalystX/status/2011659290294337539
-2026-01-17,ROSEHILL,5,Pleasure Artist,4.47,,,,-1,https://x.com/TheFormAnalystX/status/2011659290294337539
-2026-01-17,GOLD COAST,6,Spywire,9.01,,,,-1,https://x.com/TheFormAnalystX/status/2011659295008739338
-2026-01-17,GOLD COAST,4,Tambeloa,8.48,,,,-1,https://x.com/TheFormAnalystX/status/2011659295008739338
-2026-01-17,FLEMINGTON,9,Botanical Boy,6.92,,,,-1,https://x.com/TheFormAnalystX/status/2011659299366584818
-2026-01-17,DOOMBEN,1,Adora Djon's,2.55,,,,-1,https://x.com/TheFormAnalystX/status/2011659303753839072
-2026-01-18,HOBART,5,Rubbleonthedouble,5.1,,,,-1,https://x.com/TheFormAnalystX/status/2011662919684276660
-2026-01-18,WANGARATTA,4,Watten Assett,5.67,,,,-1,https://x.com/TheFormAnalystX/status/2011662924172181664
-2026-01-20,GEELONG,1,Oyster Lane,3.36,,,,-1,https://x.com/TheFormAnalystX/status/2012750237350473805
-2026-01-20,KEMBLA GRANGE,2,Barking Mad,4.4,,,,-1,https://x.com/TheFormAnalystX/status/2012750241943192051
-2026-01-21,RANDWICK-KENSINGTON,3,Point Score,3.15,,,,-1,https://x.com/TheFormAnalystX/status/2013401272536440900
-2026-01-22,CRANBOURNE,2,Tower Bridge,4.12,,,,-1,https://x.com/TheFormAnalystX/status/2013768307359539390
-2026-01-22,TAMWORTH,6,Blue De Beers,4.97,,,,-1,https://x.com/TheFormAnalystX/status/2013768759073468676
-2026-01-22,KEMBLA GRANGE,2,Barking Mad,4.59,,,,-1,https://x.com/TheFormAnalystX/status/2013769450424803373
-2026-01-23,GERALDTON,7,Crampin' My Style,4.65,,,,-1,https://x.com/TheFormAnalystX/status/2013851535734906905
-2026-01-23,PAKENHAM,7,Jimmy Recard,2.27,,,,-1,https://x.com/TheFormAnalystX/status/2013852157053935935
-2026-01-24,ASCOT,6,Heeza Phoenix,4.14,,,,-1,https://x.com/TheFormAnalystX/status/2013855058849656895
-2026-01-24,CAULFIELD,8,Space Rider,5.5,Y,14,,4.5,https://x.com/TheFormAnalystX/status/2013855063421370443
-2026-01-24,SUNSHINE COAST,1,Star Of Jamaica,1.04,,,,-1,https://x.com/TheFormAnalystX/status/2013855067879899299
-2026-01-24,SUNSHINE COAST,10,Yoyo Yeezy,8.14,,,,-1,https://x.com/TheFormAnalystX/status/2013855067879899299
-2026-01-25,WYONG,4,All Star,6.69,,,,-1,https://x.com/TheFormAnalystX/status/2014648647120810406
-2026-01-25,WYONG,5,Dezignation,3.98,,,,-1,https://x.com/TheFormAnalystX/status/2014648647120810406
-2026-01-25,WYONG,2,Copycat,4.7,,,,-1,https://x.com/TheFormAnalystX/status/2014648647120810406
-2026-01-26,BUNBURY,6,Galway Shawl,3.85,Y,3,,2.85,https://x.com/TheFormAnalystX/status/2014650325563826221
-2026-01-26,WARWICK FARM,4,Lancelot Du Lac,5.73,,,Y,-1,https://x.com/TheFormAnalystX/status/2014650329988792803
-2026-01-26,WARWICK FARM,1,Epic,3.73,Y,,Y,2.73,https://x.com/TheFormAnalystX/status/2014650329988792803
-2026-01-26,WAGGA,2,Undercut,8.6,,,,-1,https://x.com/TheFormAnalystX/status/2014650334686413132
-2026-01-26,GEELONG,2,Cuttin' Class,5.72,,,,-1,https://x.com/TheFormAnalystX/status/2014650340243865634
-2026-01-27,GOULBURN,6,Curado,4.61,Y,,,3.61,https://x.com/TheFormAnalystX/status/2014650934245392517
-2026-01-28,SANDOWN-HILLSIDE,8,Taka Speed,5.2,Y,,Y,4.2,https://x.com/TheFormAnalystX/status/2016048242585424238
-2026-01-28,SANDOWN-HILLSIDE,2,Saludar,5.86,,,Y,-1,https://x.com/TheFormAnalystX/status/2016048242585424238
-2026-01-29,PAKENHAM,8,Best Of The Best,5.78,,,,-1,https://x.com/TheFormAnalystX/status/2016466870698901696
-2026-01-29,PAKENHAM,5,Wetumpka,2.25,,,,-1,https://x.com/TheFormAnalystX/status/2016466870698901696
-2026-01-29,DOOMBEN,3,Whispering Rogue,3.54,,,,-1,https://x.com/TheFormAnalystX/status/2016466876034150802
-2026-01-29,SCONE,5,Almonzo,3.55,,,,-1,https://x.com/TheFormAnalystX/status/2016466881675423762
-2026-01-30,TAREE,2,Aeternum,2.83,Y,,,1.83,https://x.com/TheFormAnalystX/status/2016468037780771244
-2026-01-30,CRANBOURNE,8,Valedictorian,5.81,,,,-1,https://x.com/TheFormAnalystX/status/2016468042956587058
-2026-01-31,MORPHETTVILLE,6,World's My Oyster,3.08,Y,,,2.08,https://x.com/TheFormAnalystX/status/2016470534847090734
-2026-01-31,EAGLE FARM,7,Giapponese,5.43,Y,92.2,,4.43,https://x.com/TheFormAnalystX/status/2016470539435704696
-2026-01-31,CAULFIELD,5,Komito,5.56,,,,-1,https://x.com/TheFormAnalystX/status/2016470544154284486
-2026-01-31,BUNDABERG,2,Aces Up,4.15,,,,-1,https://x.com/TheFormAnalystX/status/2017376669296955788
-2026-01-31,SAPPHIRE COAST,4,Amanoah,4.91,,,,-1,https://x.com/TheFormAnalystX/status/2017380201811038691
-2026-01-31,IPSWICH,2,Glaciele,3.69,,,,-1,https://x.com/TheFormAnalystX/status/2017380206194135273
-2026-02-02,NEWCASTLE,3,Bugatte,3.82,,,,-1,https://x.com/TheFormAnalystX/status/2017899930464170133
-2026-02-03,SEYMOUR,8,Cashout,5.58,,,,-1,https://x.com/TheFormAnalystX/status/2018224385317028062
-2026-02-03,SEYMOUR,3,Cuttin' Class,4.19,,,,-1,https://x.com/TheFormAnalystX/status/2018224385317028062
-2026-02-04,SANDOWN-HILLSIDE,7,Enamorada,3.71,,,,-1,https://x.com/TheFormAnalystX/status/2018576050775843006
-2026-02-05,GOSFORD,7,Transgress,6.35,,,,-1,https://x.com/TheFormAnalystX/status/2018852018249732154
-2026-02-06,CANBERRA,7,Xcessive Force,5.75,,,,-1,https://x.com/TheFormAnalystX/status/2018855102468292962
-2026-02-06,CRANBOURNE,5,Nordic Strike,2.44,,,,-1,https://x.com/TheFormAnalystX/status/2018855106872324285
-2026-02-06,CRANBOURNE,6,Yamashita's Gold,3.35,,,,-1,https://x.com/TheFormAnalystX/status/2018855106872324285
-2026-02-06,COLAC,2,Cuttin' Class,4.32,,,,-1,https://x.com/TheFormAnalystX/status/2018855111943213281
-2026-02-06,COLAC,3,Fully Justified,4.21,Y,11,,3.21,https://x.com/TheFormAnalystX/status/2018855111943213281
-2026-02-06,COLAC,8,Kokonotsu,7.92,,,,-1,https://x.com/TheFormAnalystX/status/2018855111943213281
-2026-02-07,MORPHETTVILLE,4,World's My Oyster,3.04,,,,-1,https://x.com/TheFormAnalystX/status/2018860306488037614
-2026-02-07,DOOMBEN,1,Harry's Back,1.03,,,,-1,https://x.com/TheFormAnalystX/status/2018860311051383142
-2026-02-07,CAULFIELD,5,Observer,4.06,Y,,,3.06,https://x.com/TheFormAnalystX/status/2018860717324243372
-2026-02-07,CAULFIELD,6,Pallaton,2.96,,,,-1,https://x.com/TheFormAnalystX/status/2018860717324243372
-2026-02-07,CAULFIELD,3,Invicto,3.11,,,,-1,https://x.com/TheFormAnalystX/status/2018860717324243372
-2026-02-07,CAULFIELD,4,Moana Spirit,2.74,,,,-1,https://x.com/TheFormAnalystX/status/2018860717324243372
-2026-02-07,RANDWICK,4,Lancelot Du Lac,2.94,,,,-1,https://x.com/TheFormAnalystX/status/2018860721728278632
-2026-02-07,RANDWICK,5,Oakfield Jupiter,4.01,,,,-1,https://x.com/TheFormAnalystX/status/2018860721728278632
-2026-02-07,RANDWICK,7,Star Of Jamaica,10.65,,,,-1,https://x.com/TheFormAnalystX/status/2018860721728278632
-2026-02-06,HOBART,3,Aristopolos,1.16,Y,,,0.16,https://x.com/TheFormAnalystX/status/2018931858751594584
-2026-02-06,HOBART,4,Mazzini,2.78,,,,-1,https://x.com/TheFormAnalystX/status/2018931858751594584
-2026-02-08,HOBART,7,Sanniya,5.26,Y,,,4.26,https://x.com/TheFormAnalystX/status/2020239352530682325
-2026-02-08,ARARAT,2,Cuttin' Class,6.1,,,,-1,https://x.com/TheFormAnalystX/status/2020322249597939730
-2026-02-10,WYONG,4,Providence,5.32,Y,,,4.32,https://x.com/TheFormAnalystX/status/2020756132755837393
-2026-02-11,SALE,1,Covert Mission,1.69,Y,,Y,0.69,https://x.com/TheFormAnalystX/status/2020757016013369686
-2026-02-11,SALE,6,Tower Bridge,3.93,,,Y,-1,https://x.com/TheFormAnalystX/status/2020757016013369686
-2026-02-13,SUNSHINE COAST,1,Sniper Boom,1.05,,,,-1,https://x.com/TheFormAnalystX/status/2021874350794920355
-2026-02-14,FLEMINGTON,1,Zambales,1.79,,,,-1,https://x.com/TheFormAnalystX/status/2022197251578462416
-2026-02-14,FLEMINGTON,9,West Of Swindon,5.74,,,,-1,https://x.com/TheFormAnalystX/status/2022198134122979392
-2026-02-15,STONY CREEK,4,Cable De Vega,6.98,,,,-1,https://x.com/TheFormAnalystX/status/2022820278754226314
-2026-02-17,KEMBLA GRANGE,2,Waerea,7.04,Y,,,6.04,https://x.com/TheFormAnalystX/status/2023337857755312560
-2026-02-17,WERRIBEE,4,Watten Assett,4.65,,,,-1,https://x.com/TheFormAnalystX/status/2023339242823491787
-2026-02-18,WARWICK FARM,5,Decorum,1.99,Y,,,0.99,https://x.com/TheFormAnalystX/status/2023617691249242405
-2026-02-18,STRATHALBYN,3,Aitch D'amico,2.09,,,,-1,https://x.com/TheFormAnalystX/status/2023621389794836631
-2026-02-19,PAKENHAM,2,Light Moves,2.76,Y,,,1.76,https://x.com/TheFormAnalystX/status/2023973057241751922
-2026-02-20,CANTERBURY,7,Ornithology,3.05,,,,-1,https://x.com/TheFormAnalystX/status/2024411813086187603
-2026-02-20,LAUNCESTON,5,Aristopolos,1.3,,,,-1,https://x.com/TheFormAnalystX/status/2024411817695728114
-2026-02-24,HORSHAM,5,Fully Justified,3.85,,,,-1,https://x.com/TheFormAnalystX/status/2025853957349015980
-2026-02-25,BELMONT PARK,4,Savorski,2.39,,,,-1,https://x.com/TheFormAnalystX/status/2026166943703851422
-2026-02-25,BELMONT PARK,5,Modelistic,3.23,,,,-1,https://x.com/TheFormAnalystX/status/2026167738872606796
-2026-02-26,PAKENHAM,7,Cyber Link,3.95,,,,-1,https://x.com/TheFormAnalystX/status/2026889195558752407
-2026-02-28,ASCOT,8,Dominatus,2.79,,,,-1,https://x.com/TheFormAnalystX/status/2027515318101504105
-2026-02-28,EAGLE FARM,3,Areprice,2.96,,,,-1,https://x.com/TheFormAnalystX/status/2027515322396512678
-2026-02-28,FLEMINGTON,8,Observer,1.89,,,,-1,https://x.com/TheFormAnalystX/status/2027515326737633742
-2026-02-28,GOLD COAST,1,Sniper Boom,2.35,,,,-1,https://x.com/TheFormAnalystX/status/2027515331024195672
-2026-02-28,RANDWICK,5,Warwoven,2.52,,,,-1,https://x.com/TheFormAnalystX/status/2027515335210102988
-2026-03-14,ROSEHILL,3,Pembrey,3.11,Y,,,2.11,https://x.com/TheFormAnalystX/status/2032648792458277182
-2026-03-14,ASCOT,3,Lucky I Am,3.32,,,,-1,https://x.com/TheFormAnalystX/status/2032650821859672303
-2026-03-14,CAULFIELD,8,Apulia,2.09,,,,-1,https://x.com/TheFormAnalystX/status/2032650856789848468
-2026-03-14,GOLD COAST,8,Earn To Burn,2.08,,,,-1,https://x.com/TheFormAnalystX/status/2032650896157589977
-2026-03-14,GOSFORD,6,Quein Step,2.11,,,,-1,https://x.com/TheFormAnalystX/status/2032650973521588733
-2026-03-14,IPSWICH,3,Campai,2.6,,,,-1,https://x.com/TheFormAnalystX/status/2032651044971491445
-2026-03-14,IPSWICH,4,Deep Kharma,1.51,,,,-1,https://x.com/TheFormAnalystX/status/2032651044971491445
-2026-03-14,IPSWICH,5,Russian Diva,1.61,,,,-1,https://x.com/TheFormAnalystX/status/2032651044971491445
-2026-03-14,ROSEHILL,7,Sixties,2.41,,,,-1,https://x.com/TheFormAnalystX/status/2032651083500445981
-2026-03-14,CAULFIELD,5,High On The Hill,4.1,,,,-1,https://x.com/TheFormAnalystX/status/2032651174399324272
-2026-04-04,RANDWICK,8,Sheza Alibi,3.2,Y,,,2.2,https://x.com/TheFormAnalystX/status/2040207452336202191
-2026-04-04,CAULFIELD,1,Hallowed Halls,4.3,,,,-1,https://x.com/TheFormAnalystX/status/2040207490323992839
-2026-04-04,ASCOT,6,Westbound,3.06,,,,-1,https://x.com/TheFormAnalystX/status/2040207534540431838
-2026-04-04,ASCOT,7,Beatty,2.02,Y,,,1.02,https://x.com/TheFormAnalystX/status/2040207534540431838
-2026-04-18,RANDWICK,3,Estremo,3.03,,,,-1,https://x.com/TheFormAnalystX/status/2045331684078546998
-2026-04-18,GOLD COAST,4,Blitzburg,3.04,,,,-1,https://x.com/TheFormAnalystX/status/2045335184976015784
-2026-04-18,KEMBLA GRANGE,1,All Star,3.33,,,,-1,https://x.com/TheFormAnalystX/status/2045335226705220040
-2026-04-18,MORNINGTON,7,Satirically,2.24,,,,-1,https://x.com/TheFormAnalystX/status/2045335289426747456
-2026-04-24,WERRIBEE,5,Which Floor,3.61,,,,-1,https://x.com/TheFormAnalystX/status/2047533944892183025
-2026-04-25,MORPHETTVILLE,3,Mcwoody,1.61,,,,-1,https://x.com/TheFormAnalystX/status/2047801818013650948
-2026-04-25,MORPHETTVILLE,7,Getta Good Feeling,2.46,,,,-1,https://x.com/TheFormAnalystX/status/2047804558345466058
-2026-04-25,MORPHETTVILLE,2,Ole Go,1.22,,,,-1,https://x.com/TheFormAnalystX/status/2047804598401060938
-2026-04-25,FLEMINGTON,5,King Zephyr,1.93,,,,-1,https://x.com/TheFormAnalystX/status/2047804656924164115
-2026-04-25,RANDWICK,1,Extremely Tempted,1.63,,,,-1,https://x.com/TheFormAnalystX/status/2047869113050218741
-2026-04-29,IPSWICH,7,Lyneham,3.39,,,,-1,https://x.com/TheFormAnalystX/status/2049333988767248833
-2026-04-29,STRATHALBYN,3,Minya Murra,2.37,,,,-1,https://x.com/TheFormAnalystX/status/2049348517236441288
-2026-04-30,BALLARAT,4,Soul Glow,3.71,,,Y,-1,https://x.com/TheFormAnalystX/status/2049702845839257796
-2026-04-30,BALLARAT,7,Bold Strike,1.37,Y,,Y,0.37,https://x.com/TheFormAnalystX/status/2049702845839257796
-2026-04-30,TOWNSVILLE,3,Fools Play,3.99,,,Y,-1,https://x.com/TheFormAnalystX/status/2049702883940286842
-2026-04-30,TOWNSVILLE,7,Hyde Park,3.34,Y,,Y,2.34,https://x.com/TheFormAnalystX/status/2049702883940286842
-2026-04-30,WAGGA,7,Rue De Royale,3.92,,,,-1,https://x.com/TheFormAnalystX/status/2049703011379998874
-2026-04-30,WYONG,1,Miles Of Glory,2.11,Y,,,1.11,https://x.com/TheFormAnalystX/status/2049703016035737978
-2026-05-01,MACKAY,1,Wasabi Barbie,1.77,,,,-1,https://x.com/TheFormAnalystX/status/2050024193203605638
-2026-05-01,WAGGA,3,Coulter,2.57,,,,-1,https://x.com/TheFormAnalystX/status/2050024250896212013
-2026-05-01,WAGGA,5,Judith's Revenge,4.24,,,,-1,https://x.com/TheFormAnalystX/status/2050024250896212013
-2026-05-02,BENDIGO,4,Oak Beach,2.67,,,,-1,https://x.com/TheFormAnalystX/status/2050385711233438054
-2026-05-02,BENDIGO,5,Oh Too Good,3.51,,,,-1,https://x.com/TheFormAnalystX/status/2050385711233438054
-2026-05-02,BENDIGO,10,You're Two Vain,3.1,,,,-1,https://x.com/TheFormAnalystX/status/2050385711233438054
-2026-05-02,EAGLE FARM,8,Transatlantic,2.32,,,,-1,https://x.com/TheFormAnalystX/status/2050385764639481909
-2026-05-02,GOLD COAST POLY,1,Promises Made,1.16,,,,-1,https://x.com/TheFormAnalystX/status/2050385800756695387
-2026-05-02,GOLD COAST POLY,5,Halfachance,3.15,,,,-1,https://x.com/TheFormAnalystX/status/2050385800756695387
-2026-05-02,HAWKESBURY,4,Oceanfront,4.36,,,,-1,https://x.com/TheFormAnalystX/status/2050385832935367052
-2026-05-02,HAWKESBURY,6,Skyhook,2.4,Y,3.3,,1.4,https://x.com/TheFormAnalystX/status/2050385832935367052
-2026-05-02,HAWKESBURY,10,Estremo,1.73,,,,-1,https://x.com/TheFormAnalystX/status/2050385832935367052
-2026-05-02,MORPHETTVILLE,6,Alainge,3.77,Y,14,,2.77,https://x.com/TheFormAnalystX/status/2050385869060915285
-2026-05-02,MORPHETTVILLE,8,Silvasista,3.01,,,,-1,https://x.com/TheFormAnalystX/status/2050385869060915285
-2026-05-02,NEWCASTLE,1,All Star,2.52,Y,7,,1.52,https://x.com/TheFormAnalystX/status/2050385901029900536
-2026-05-02,TOOWOOMBA,2,Golden Loom,5.31,,,,-1,https://x.com/TheFormAnalystX/status/2050385941584568582
-2026-05-03,DUBBO,5,Chandon Star,2.37,,,,-1,https://x.com/TheFormAnalystX/status/2050725351891054730
-2026-05-03,SALE,5,Bit Of Shoosh,4.05,Y,4,,3.05,https://x.com/TheFormAnalystX/status/2050725630715809948
-2026-05-04,IPSWICH,1,I'lltellyouanytime,1.13,,,,-1,https://x.com/TheFormAnalystX/status/2051093366327366045
-2026-05-04,IPSWICH,4,Certify,2.14,Y,4.4,,1.14,https://x.com/TheFormAnalystX/status/2051093366327366045
-2026-05-04,KILMORE,3,Wanted Enuff,3.19,,,,-1,https://x.com/TheFormAnalystX/status/2051093413332992313
-2026-05-04,PIONEER PARK,6,Lucky Fortuna,4.43,,,Y,-1,https://x.com/TheFormAnalystX/status/2051093508195541149
-2026-05-04,PIONEER PARK,9,Vanguard Legend,3.72,Y,,Y,2.72,https://x.com/TheFormAnalystX/status/2051093508195541149
-2026-05-05,ILLAWARRA GRANGE,3,Prince Harrison,2.04,,,,-1,https://x.com/TheFormAnalystX/status/2051466429061583249
-2026-05-05,ILLAWARRA GRANGE,6,She Within,7.9,,,,-1,https://x.com/TheFormAnalystX/status/2051466429061583249
-2026-05-05,ROCKHAMPTON,1,Ten Carat Lucy,2.13,,,,-1,https://x.com/TheFormAnalystX/status/2051466477413560442
-2026-05-05,ROCKHAMPTON,4,Sujeed,2.01,,,,-1,https://x.com/TheFormAnalystX/status/2051466477413560442
-2026-05-05,ROCKHAMPTON,7,Yellow Brick,3.7,Y,3.6,,2.7,https://x.com/TheFormAnalystX/status/2051466477413560442
-2026-05-05,WARRNAMBOOL,3,Galilaeus,1.73,,,,-1,https://x.com/TheFormAnalystX/status/2051466523408290096
-2026-05-05,WARRNAMBOOL,6,Stern Idol,1.39,Y,2,,0.39,https://x.com/TheFormAnalystX/status/2051466523408290096
-2026-05-05,WARRNAMBOOL,7,Customer Service,4.87,,,,-1,https://x.com/TheFormAnalystX/status/2051466523408290096
-2026-05-06,ASCOT,4,Mighty Hosanna,2.94,,,,-1,https://x.com/TheFormAnalystX/status/2051883055506427986
-2026-05-06,MURRAY BRIDGE GH,3,Artful Maximus,4.97,,,,-1,https://x.com/TheFormAnalystX/status/2051883086212972927
-2026-05-06,MURRAY BRIDGE GH,4,United Legend,2.56,Y,4.4,,1.56,https://x.com/TheFormAnalystX/status/2051883086212972927
-2026-05-06,MURRAY BRIDGE GH,6,Gruelling,2.82,,,,-1,https://x.com/TheFormAnalystX/status/2051883086212972927
-2026-05-06,WARRNAMBOOL,5,Le Beau Gosse,2.34,,,,-1,https://x.com/TheFormAnalystX/status/2051883123420626945
-2026-05-07,WARRNAMBOOL,4,Pariah Pearl,8.15,,,,-1,https://x.com/TheFormAnalystX/status/2052198632515108888
-2026-05-07,WARRNAMBOOL,7,Duke Of Bedford,2.22,,,,-1,https://x.com/TheFormAnalystX/status/2052198632515108888
-2026-05-07,WARRNAMBOOL,9,Alder,3.23,,,,-1,https://x.com/TheFormAnalystX/status/2052198632515108888
-2026-05-07,ALBANY,7,Gingers Sister,2.59,,,,-1,https://x.com/TheFormAnalystX/status/2052198671027208318
-2026-05-08,CANBERRA,4,Pure Melody,1.32,,,,-1,https://x.com/TheFormAnalystX/status/2052545658218012870
-2026-05-08,PORT AUGUSTA,7,Never Surrender,3.2,,,,-1,https://x.com/TheFormAnalystX/status/2052545691449438700
-2026-05-09,CAULFIELD,2,Dreams Come True,4.15,,,,-1,https://x.com/TheFormAnalystX/status/2052901612126146630
-2026-05-09,CAULFIELD,7,Brave One,3.58,Y,,,2.58,https://x.com/TheFormAnalystX/status/2052901612126146630
-2026-05-09,CAULFIELD,9,Glasgow Lass,3.77,,,,-1,https://x.com/TheFormAnalystX/status/2052901612126146630
-2026-05-09,GOLD COAST,1,Pasima,2.5,,,,-1,https://x.com/TheFormAnalystX/status/2052901672821924059
-2026-05-09,GOLD COAST,7,Half Yours,3.87,,,,-1,https://x.com/TheFormAnalystX/status/2052901672821924059
-2026-05-09,GOLD COAST,8,Beadman,2.14,Y,,,1.14,https://x.com/TheFormAnalystX/status/2052901672821924059
-2026-05-09,GOLD COAST,9,Tuned,3.03,,,,-1,https://x.com/TheFormAnalystX/status/2052901672821924059
-2026-05-09,GOSFORD,6,De Louviere,4.76,,,,-1,https://x.com/TheFormAnalystX/status/2052901795538907159
-2026-05-09,GOSFORD,7,Kerguelen,3.06,,,,-1,https://x.com/TheFormAnalystX/status/2052901795538907159
-2026-05-09,GOSFORD,8,Sarrismo,2.68,,,,-1,https://x.com/TheFormAnalystX/status/2052901795538907159
-2026-05-09,GOSFORD,10,Damien,4.4,,,,-1,https://x.com/TheFormAnalystX/status/2052901795538907159
-2026-05-09,KEMBLA GRANGE,4,Hellova Nature,2.63,Y,,,1.63,https://x.com/TheFormAnalystX/status/2052901839981674825
-2026-05-09,KEMBLA GRANGE,6,Vision In A Dream,3.18,,,,-1,https://x.com/TheFormAnalystX/status/2052901839981674825
-2026-05-09,MORPHETTVILLE,5,Cushioned,2.36,,,,-1,https://x.com/TheFormAnalystX/status/2052901881689915801
-2026-05-09,MORPHETTVILLE,8,Tycoon Star,2.61,,,,-1,https://x.com/TheFormAnalystX/status/2052901881689915801
-2026-05-10,MORNINGTON,3,Chisholm,1.19,Y,,,0.19,https://x.com/TheFormAnalystX/status/2053297000972796367
-2026-05-10,MUDGEE,6,Ditterich,3.55,,,,-1,https://x.com/TheFormAnalystX/status/2053297043284934878
-2026-05-10,SUNSHINE COAST,6,Blitzwater,3.37,,,,-1,https://x.com/TheFormAnalystX/status/2053297105964544166
-2026-05-12,BATHURST,4,Michelangelo,1.35,Y,,,0.35,https://x.com/TheFormAnalystX/status/2054026305709208056
-2026-05-12,MOE,1,Miss Lola,1.64,,,,-1,https://x.com/TheFormAnalystX/status/2054026350764388547
-2026-05-12,MOE,4,Phantom's Chase,2.82,,,,-1,https://x.com/TheFormAnalystX/status/2054026350764388547
-2026-05-12,TAREE,7,On My Command,1.5,,,,-1,https://x.com/TheFormAnalystX/status/2054026391163994573
-2026-05-13,BENDIGO,7,Prince Tycoon,2.28,Y,3.1,,1.28,https://x.com/TheFormAnalystX/status/2054363321001033989
-2026-05-13,GAWLER,1,Winning All Round,2.52,,,,-1,https://x.com/TheFormAnalystX/status/2054363369868804571
-2026-05-13,GAWLER,2,Goldfields Grey,2.13,,,,-1,https://x.com/TheFormAnalystX/status/2054363369868804571
-2026-05-13,IPSWICH,1,Tassorati,1.65,,,,-1,https://x.com/TheFormAnalystX/status/2054363403620372654
-2026-05-13,PINJARRA,1,Sassy Snippet,2.2,,,,-1,https://x.com/TheFormAnalystX/status/2054363435694260314
-2026-05-13,PINJARRA,2,Is This Thing On,1.61,,,,-1,https://x.com/TheFormAnalystX/status/2054363435694260314
-2026-05-13,PINJARRA,5,Arizona Sky,2.56,Y,,,1.56,https://x.com/TheFormAnalystX/status/2054363435694260314
-2026-05-13,RANDWICK-KENSINGTON,1,Rolling Home,1.62,,,,-1,https://x.com/TheFormAnalystX/status/2054363471614259205
-2026-05-13,RANDWICK-KENSINGTON,2,Mehsun,2.47,,,,-1,https://x.com/TheFormAnalystX/status/2054363471614259205
-2026-05-13,RANDWICK-KENSINGTON,7,Thames,1.77,Y,8.8,,0.77,https://x.com/TheFormAnalystX/status/2054363471614259205
-2026-05-13,BENDIGO,1,Zephyr Song,1.52,,,,-1,https://x.com/TheFormAnalystX/status/2054363707002802384
-2026-05-13,BENDIGO,2,Kandinsky,2.07,,,,-1,https://x.com/TheFormAnalystX/status/2054364254220988471
-2026-05-14,HAWKESBURY,3,Up To Mischief,1.68,,,,-1,https://x.com/TheFormAnalystX/status/2054708811164987876
-2026-05-14,MACKAY,8,Neverenoughlego,1.65,,,,-1,https://x.com/TheFormAnalystX/status/2054708846829203941
-2026-05-14,WERRIBEE,5,Proshow,4.47,,,,-1,https://x.com/TheFormAnalystX/status/2054708888482783685
-2026-05-16,BELMONT PARK,2,Antique Star,2.63,Y,,,1.63,https://x.com/TheFormAnalystX/status/2055431567934386681
-2026-05-16,BELMONT PARK,8,Western Empire,2.28,Y,,,1.28,https://x.com/TheFormAnalystX/status/2055431567934386681
-2026-05-16,DOOMBEN,3,Estremo,2.4,Y,,,1.4,https://x.com/TheFormAnalystX/status/2055431603791540460
-2026-05-16,DOOMBEN,8,Jimmysstar,2.76,,,,-1,https://x.com/TheFormAnalystX/status/2055431603791540460
-2026-05-16,DOOMBEN,9,Providence,2.55,,,,-1,https://x.com/TheFormAnalystX/status/2055431603791540460
-2026-05-16,FLEMINGTON,4,Concord Connie,2.7,Y,,,1.7,https://x.com/TheFormAnalystX/status/2055431637236961671
-2026-05-16,FLEMINGTON,7,Changingoftheguard,3.02,,,,-1,https://x.com/TheFormAnalystX/status/2055431637236961671
-2026-05-16,KEMBLA GRANGE,6,Squeezebox,2.12,,,,-1,https://x.com/TheFormAnalystX/status/2055431669176471747
-2026-05-16,MORPHETTVILLE PARKS,6,Kalmana,1.81,,,,-1,https://x.com/TheFormAnalystX/status/2055431726068015299
-2026-05-16,SCONE,2,Autumn King,3.78,Y,,,2.78,https://x.com/TheFormAnalystX/status/2055431759739949228
-2026-05-16,SCONE,10,Know Thyself,2.7,,,,-1,https://x.com/TheFormAnalystX/status/2055431759739949228
-2026-05-16,WODONGA,2,Triumvirate,1.67,,,,-1,https://x.com/TheFormAnalystX/status/2055431799912923561
-2026-05-17,CASTERTON,3,Gripping,3.55,,,,-1,https://x.com/TheFormAnalystX/status/2055808411477082208
-2026-05-17,CASTERTON,4,Golden Garden,1.29,Y,,,0.29,https://x.com/TheFormAnalystX/status/2055808411477082208
-2026-05-17,DEVONPORT SYNTHETIC,5,Roundle Park,2.98,,,,-1,https://x.com/TheFormAnalystX/status/2055808451977396372
-2026-05-17,DEVONPORT SYNTHETIC,8,Simply Deep,2.54,,,,-1,https://x.com/TheFormAnalystX/status/2055808451977396372
-2026-05-17,KALGOORLIE,6,Ideally,2.6,,,,-1,https://x.com/TheFormAnalystX/status/2055808484508373103
-2026-05-17,QUEANBEYAN,6,Soul Lady,3.01,,,,-1,https://x.com/TheFormAnalystX/status/2055808515764289585
-2026-05-17,SALE,5,Mauna Kea Miss,2.32,,,,-1,https://x.com/TheFormAnalystX/status/2055808546961510710
-2026-05-17,SALE,8,Flying Mikki,2.87,Y,8.9,,1.87,https://x.com/TheFormAnalystX/status/2055808546961510710
-2026-05-17,STRATHALBYN,6,Bit Of A Rebel,2.78,,,,-1,https://x.com/TheFormAnalystX/status/2055808579018654129
-2026-05-17,SUNSHINE COAST POLY,2,Divakara,1.38,Y,,,0.38,https://x.com/TheFormAnalystX/status/2055808698661159375
-2026-05-18,STAWELL,6,Jaz Tycoon,2.45,Y,,,1.45,https://x.com/TheFormAnalystX/status/2056209649159012682
-2026-05-18,STAWELL,8,Matrooshi,2.13,,,,-1,https://x.com/TheFormAnalystX/status/2056209649159012682
-2026-05-19,HORSHAM,3,Oyster Lane,1.79,,,,-1,https://x.com/TheFormAnalystX/status/2056586616538616064
-2026-05-19,HORSHAM,4,Sweetsop,4.26,,,,-1,https://x.com/TheFormAnalystX/status/2056586616538616064
-2026-05-19,HORSHAM,5,Kijivu,1.91,,,,-1,https://x.com/TheFormAnalystX/status/2056586616538616064
-2026-05-19,HORSHAM,6,Castlefield Flyer,3.15,,,,-1,https://x.com/TheFormAnalystX/status/2056586616538616064
-2026-05-20,CAULFIELD HEATH,2,Rubare,1.88,,,,-1,https://x.com/TheFormAnalystX/status/2056930044392685920
-2026-05-20,BALAKLAVA,5,Lysander,3.09,,,,-1,https://x.com/TheFormAnalystX/status/2056937030102499770
-2026-05-20,BALAKLAVA,6,Jackson Run,3.84,,,,-1,https://x.com/TheFormAnalystX/status/2056937030102499770
-2026-05-20,BELMONT PARK,1,Long Service Leaf,1.29,Y,,,0.29,https://x.com/TheFormAnalystX/status/2056937069755449598
-2026-05-20,BELMONT PARK,3,Brave Wasp,2.11,Y,,,1.11,https://x.com/TheFormAnalystX/status/2056937069755449598
-2026-05-20,BELMONT PARK,5,A Summer Fling,2.36,Y,,,1.36,https://x.com/TheFormAnalystX/status/2056937069755449598
-2026-05-20,WARWICK FARM,7,Island Dream,3.48,,,,-1,https://x.com/TheFormAnalystX/status/2056937107315445787
-2026-05-21,HAWKESBURY,8,The Cristal,1.79,,,,-1,https://x.com/TheFormAnalystX/status/2057262856102642075
-2026-05-21,IPSWICH,1,Ever So Ready,2.23,,,,-1,https://x.com/TheFormAnalystX/status/2057262885064376703
-2026-05-21,IPSWICH,8,Options,3.93,,,,-1,https://x.com/TheFormAnalystX/status/2057262885064376703
-2026-05-21,PINJARRA,2,King Of The Town,1.8,,,,-1,https://x.com/TheFormAnalystX/status/2057262918346142114
-2026-05-21,SEYMOUR,4,Deal Done Fast,2.08,,,,-1,https://x.com/TheFormAnalystX/status/2057262963015462932
-2026-05-22,CANBERRA ACTON,2,Reel Crystal,1.35,Y,,Y,0.35,https://x.com/TheFormAnalystX/status/2057657724679385247
-2026-05-22,CANBERRA ACTON,5,Comic Culture,2.15,,,Y,-1,https://x.com/TheFormAnalystX/status/2057657724679385247
-2026-05-22,GEELONG,4,Colizzi,2.75,,,,-1,https://x.com/TheFormAnalystX/status/2057657800738869436
-2026-05-22,GEELONG,6,Le Troisir,3.32,,,,-1,https://x.com/TheFormAnalystX/status/2057657800738869436
-2026-05-22,GEELONG,7,Chewing Gum,2.04,,,,-1,https://x.com/TheFormAnalystX/status/2057657800738869436
-2026-05-22,INVERELL,5,Ring Ahoy,3.83,,,,-1,https://x.com/TheFormAnalystX/status/2057657832603042257
-2026-05-22,KILCOY,7,Captain Eagle,1.67,,,,-1,https://x.com/TheFormAnalystX/status/2057657864882413619
-2026-05-22,MOUNT GAMBIER,7,Shaddap,1.73,,,,-1,https://x.com/TheFormAnalystX/status/2057658230596317439
-2026-05-22,PAKENHAM,8,Off Their Perch,2.69,,,,-1,https://x.com/TheFormAnalystX/status/2057658266629587129
-2026-05-23,BELMONT PARK,6,Spectacular Park,2.28,,,,-1,https://x.com/TheFormAnalystX/status/2057979973970145712
-2026-05-23,BROOME,1,Ole Grande,2.44,,,,-1,https://x.com/TheFormAnalystX/status/2057980009835540681
-2026-05-23,BROOME,3,Aces To Win,2.3,,,,-1,https://x.com/TheFormAnalystX/status/2057980009835540681
-2026-05-23,ECHUCA,7,Dubai Fountain,3.17,,,,-1,https://x.com/TheFormAnalystX/status/2057980045508161807
-2026-05-23,NEWCASTLE,6,Nosey Parker,1.9,,,,-1,https://x.com/TheFormAnalystX/status/2057980073098314011
-2026-05-23,RANDWICK,1,Keen To Exceed,2.08,,,,-1,https://x.com/TheFormAnalystX/status/2057980112847688051
-2026-05-24,BALLARAT,2,Gamadale Paddy,3.6,,,,-1,https://x.com/TheFormAnalystX/status/2058381416560496830
-2026-05-24,KALGOORLIE,3,Monty Zoomer,1.93,,,,-1,https://x.com/TheFormAnalystX/status/2058417005330661881
-2026-05-24,SUNSHINE COAST,8,Downey,3.16,,,,-1,https://x.com/TheFormAnalystX/status/2058417061156864474
-2026-05-25,MORNINGTON,3,Espana,2.36,,,,-1,https://x.com/TheFormAnalystX/status/2058730887433642036
-2026-05-25,MORNINGTON,4,Queen Beira,3.15,,,,-1,https://x.com/TheFormAnalystX/status/2058730887433642036
-2026-05-25,TOWNSVILLE,3,Carlando,2.36,,,,-1,https://x.com/TheFormAnalystX/status/2058730945122009472
-2026-05-25,TOWNSVILLE,5,Blue Stratum,2.6,,,,-1,https://x.com/TheFormAnalystX/status/2058730945122009472
-2026-05-26,HAMILTON,6,Sacred Fort,1.72,,,,-1,https://x.com/TheFormAnalystX/status/2059102143794254007
-2026-06-13,EAGLE FARM,4,Skyhook,2.25,Y,,,1.25,https://x.com/TheFormAnalystX/status/2065564605368479775
-2026-06-13,EAGLE FARM,7,Tron Bolt,2.35,Y,,,1.35,https://x.com/TheFormAnalystX/status/2065564605368479775
-2026-06-13,SANDOWN-HILLSIDE,4,Clevor Trever,1.68,Y,,,0.68,https://x.com/TheFormAnalystX/status/2065564648733053321
-2026-06-13,SANDOWN-HILLSIDE,7,Straand Deal,3.91,Y,5,,2.91,https://x.com/TheFormAnalystX/status/2065564648733053321
-2026-06-20,FLEMINGTON,4,Poker,4.12,,,,-1,https://x.com/TheFormAnalystX/status/2067911382532767894
-2026-06-20,IPSWICH,6,Navy Pilot,1.98,,,,-1,https://x.com/TheFormAnalystX/status/2068184511742115876
-2026-06-20,IPSWICH,7,Prince Levi,2.17,,,,-1,https://x.com/TheFormAnalystX/status/2068184511742115876
-2026-06-27,EAGLE FARM,1,Grinzinger Champ,1.96,,,,-1,https://x.com/TheFormAnalystX/status/2070666055090139225
-2026-06-27,EAGLE FARM,2,Town Crier,3.77,,,,-1,https://x.com/TheFormAnalystX/status/2070666055090139225
-2026-06-27,EAGLE FARM,6,Future History,1.86,,,,-1,https://x.com/TheFormAnalystX/status/2070666055090139225
-2026-06-27,EAGLE FARM,8,Manaal,3.41,,,,-1,https://x.com/TheFormAnalystX/status/2070666055090139225
-2026-06-27,FANNIE BAY,7,Watadeel,2.93,,,,-1,https://x.com/TheFormAnalystX/status/2070666092255797336
-2026-06-27,GOLD COAST,4,Grey Effects,1.49,,,,-1,https://x.com/TheFormAnalystX/status/2070666322451796202
-2026-06-27,GOLD COAST,7,Blitzburg,3.34,,,,-1,https://x.com/TheFormAnalystX/status/2070666322451796202
-2026-06-27,ROSEHILL,1,Cold Brew,2.62,Y,5,,1.62,https://x.com/TheFormAnalystX/status/2070666361769238657
-2026-07-04,ROSEHILL,4,Big Red Tequila,3.11,Y,,,2.11,https://x.com/TheFormAnalystX/status/2073237897944461412
-2026-07-04,FLEMINGTON,5,Losesomewinmore,2.53,,,,-1,https://x.com/TheFormAnalystX/status/2073237937836433812
-2026-07-04,FLEMINGTON,7,Seafall,2.94,,,,-1,https://x.com/TheFormAnalystX/status/2073237937836433812
-2026-07-04,BELMONT PARK,2,Desert Dancing,3.47,,,,-1,https://x.com/TheFormAnalystX/status/2073237973358022841
-2026-07-04,BELMONT PARK,3,Watto's Mark,1.48,Y,,,0.48,https://x.com/TheFormAnalystX/status/2073237973358022841
-2026-07-11,DOOMBEN,2,Dracena,2.06,,,,-1,https://x.com/TheFormAnalystX/status/2075768970821681662
-2026-07-11,BELMONT PARK,1,Morning Thunder,2.39,,,,-1,https://x.com/TheFormAnalystX/status/2075770518503076198
-2026-07-11,BELMONT PARK,3,Mardusa,2.96,,,,-1,https://x.com/TheFormAnalystX/status/2075770518503076198
-2026-07-11,BELMONT PARK,6,Zourun Run,2.79,,,,-1,https://x.com/TheFormAnalystX/status/2075770518503076198
-2026-07-11,BELMONT PARK,8,Moonwalk,4.01,,,,-1,https://x.com/TheFormAnalystX/status/2075770518503076198
-2026-07-11,CAULFIELD,7,Sir Now,3.0,,,,-1,https://x.com/TheFormAnalystX/status/2075770554779598856
-2026-07-11,DOOMBEN,3,Cavalry Man,2.94,,,,-1,https://x.com/TheFormAnalystX/status/2075770610505105580
-2026-07-11,DOOMBEN,4,Koruto,3.13,,,,-1,https://x.com/TheFormAnalystX/status/2075770610505105580
-2026-07-11,DOOMBEN,5,Let'sfacethemusic,2.36,Y,,,1.36,https://x.com/TheFormAnalystX/status/2075770610505105580
-2026-07-11,DOOMBEN,6,Chinqui,2.44,,,,-1,https://x.com/TheFormAnalystX/status/2075770610505105580
-2026-07-11,FANNIE BAY,3,Yule Point,1.75,Y,,,0.75,https://x.com/TheFormAnalystX/status/2075770697184583855
-2026-07-11,FANNIE BAY,4,Press Express,2.78,,,,-1,https://x.com/TheFormAnalystX/status/2075770697184583855
-2026-07-11,FANNIE BAY,5,Bollon,2.52,Y,,,1.52,https://x.com/TheFormAnalystX/status/2075770697184583855
-2026-07-11,GOLD COAST,1,Wrigley Field,1.87,,,,-1,https://x.com/TheFormAnalystX/status/2075770764025082184
-2026-07-11,GOLD COAST,3,Watermelon,2.3,,,,-1,https://x.com/TheFormAnalystX/status/2075770764025082184
-2026-07-11,GOLD COAST,5,Sort Cha Mess,1.64,,,,-1,https://x.com/TheFormAnalystX/status/2075770764025082184
-2026-07-11,GOLD COAST,7,Zousain's Choice,3.97,,,,-1,https://x.com/TheFormAnalystX/status/2075770764025082184
-2026-07-11,MORPHETTVILLE PARKS,2,Word Game,1.79,,,,-1,https://x.com/TheFormAnalystX/status/2075770798623887792
-2026-07-11,MORPHETTVILLE PARKS,5,Pierroplane,1.89,,,,-1,https://x.com/TheFormAnalystX/status/2075770798623887792
-2026-07-11,MORPHETTVILLE PARKS,8,Skadoosh,2.52,,,,-1,https://x.com/TheFormAnalystX/status/2075770798623887792
-2026-07-11,NEWCASTLE,3,Misty Veil,1.86,Y,,,0.86,https://x.com/TheFormAnalystX/status/2075770830802583803
-2026-07-11,NEWCASTLE,4,Letters Patent,1.1,Y,,,0.1,https://x.com/TheFormAnalystX/status/2075770830802583803
-2026-07-11,NEWCASTLE,5,I'm Relevant,1.33,,,,-1,https://x.com/TheFormAnalystX/status/2075770830802583803
-2026-07-11,RANDWICK,5,Sacrify,3.62,,,,-1,https://x.com/TheFormAnalystX/status/2075770867355910225
-2026-07-11,RANDWICK,6,Petticoat,1.84,,,,-1,https://x.com/TheFormAnalystX/status/2075770867355910225
-2026-07-11,RANDWICK,8,Seven's,3.55,,,,-1,https://x.com/TheFormAnalystX/status/2075770867355910225
-2026-07-15,SANDOWN-HILLSIDE,6,Blue Willow,2.67,,,,-1,https://x.com/TheFormAnalystX/status/2077197946815488504
-2026-07-15,WARWICK FARM,6,Jarrito,3.35,Y,,,2.35,https://x.com/TheFormAnalystX/status/2077197976817283255
-2026-07-15,SANDOWN-HILLSIDE,3,Silent Shares,2.5,Y,4.2,,1.5,https://x.com/TheFormAnalystX/status/2077222838243831923
-2026-07-15,WARWICK FARM,7,Mamushka,3.01,,,,-1,https://x.com/TheFormAnalystX/status/2077277468827025720
-2026-07-15,BUNBURY,7,Esta Mirando,3.8,Y,,,2.8,https://x.com/TheFormAnalystX/status/2077277898848026843
-2026-07-15,SANDOWN-HILLSIDE,8,He'll Rip,4.7,,,,-1,https://x.com/TheFormAnalystX/status/2077277943131472180
-2026-07-16,CRANBOURNE,3,Alien Angel,2.97,Y,3.2,,1.97,https://x.com/TheFormAnalystX/status/2077605313646350473
-2026-07-16,CRANBOURNE,8,Decanted,2.93,,,,-1,https://x.com/TheFormAnalystX/status/2077605313646350473
-2026-07-16,GRAFTON,6,Tough Guy,2.49,Y,3.7,,1.49,https://x.com/TheFormAnalystX/status/2077605356734439590
-2026-07-16,GRAFTON,8,Mister Bianco,2.5,,,,-1,https://x.com/TheFormAnalystX/status/2077605356734439590
-2026-07-16,IPSWICH,4,Divine Justice,1.89,,,,-1,https://x.com/TheFormAnalystX/status/2077605393015157086
-2026-07-16,KEMBLA GRANGE,7,Century Song,1.47,Y,2.7,,0.47,https://x.com/TheFormAnalystX/status/2077605425244156384
-2026-07-16,PINJARRA,5,Rocking In Vegas,2.85,,,,-1,https://x.com/TheFormAnalystX/status/2077605462753919402
-2026-07-17,MILDURA,2,Mission Taichi,3.16,,,,-1,https://x.com/TheFormAnalystX/status/2077949641543540899
-2026-07-17,MILDURA,8,Zorro's Flight,3.32,,,,-1,https://x.com/TheFormAnalystX/status/2077949641543540899
-2026-07-17,GOULBURN,7,Extrio,2.56,Y,4.2,,1.56,https://x.com/TheFormAnalystX/status/2077949691199943040
-2026-07-18,GOSFORD,7,Celestial Deal,2.01,,,,-1,https://x.com/TheFormAnalystX/status/2078281540648489339
-2026-07-18,MORPHETTVILLE PARKS,5,Wolfy,1.55,,,,-1,https://x.com/TheFormAnalystX/status/2078281582566318146
-2026-07-18,ROSEHILL,2,Embrace The Wind,1.85,,,,-1,https://x.com/TheFormAnalystX/status/2078281624694009960
-2026-07-18,ROSEHILL,4,Ballpark,1.52,,,,-1,https://x.com/TheFormAnalystX/status/2078281624694009960
-2026-07-25,MORPHETTVILLE,6,Cavalry Girl,2.5,Y,,,1.5,https://x.com/TheFormAnalystX/status/2080823048274694604
-2026-07-25,RANDWICK,10,So You Pence,2.84,Y,4.5,,1.84,https://x.com/TheFormAnalystX/status/2080823179782881332
-2026-07-26,DEVONPORT SYNTHETIC,4,Azonto,2.22,Y,3,,1.22,https://x.com/TheFormAnalystX/status/2081188035086229555
-2026-07-26,KALGOORLIE,3,God's Grin,1.71,,,,-1,https://x.com/TheFormAnalystX/status/2081188072134455726
-2026-07-26,KALGOORLIE,5,Door Buster,2.35,,,,-1,https://x.com/TheFormAnalystX/status/2081188072134455726
-2026-07-26,SALE,2,Diamond Eye,1.81,,,,-1,https://x.com/TheFormAnalystX/status/2081188105311433058
-2026-07-26,SAPPHIRE COAST,5,Alamagan,2.5,,,,-1,https://x.com/TheFormAnalystX/status/2081188142565163047
-2026-07-26,SUNSHINE COAST,5,Oohlalouvre,1.82,,,,-1,https://x.com/TheFormAnalystX/status/2081188178917208567
-2026-07-29,BELMONT PARK,7,Mai Aloha,2.93,Y,2.0,,1.93,https://x.com/TheFormAnalystX/status/2082312927416324237
-2026-07-29,EAGLE FARM,9,Dust Cloud,3.18,Y,3.3,,2.18,https://x.com/TheFormAnalystX/status/2082312961616662967
-2026-07-29,SANDOWN-HILLSIDE,5,Empress Of The Sun,1.41,,,,-1,https://x.com/TheFormAnalystX/status/2082313002578247799
-2026-07-30,BENDIGO,5,Our Justify,2.97,,,,-1,https://x.com/TheFormAnalystX/status/2082629033289015399
-2026-07-30,ILLAWARRA GRANGE,8,Three Arrows,9.65,,,,-1,https://x.com/TheFormAnalystX/status/2082629063181767131
-2026-07-31,ROCKHAMPTON,6,I Can Help,2.71,,,,-1,https://x.com/TheFormAnalystX/status/2082975287533510800
-2026-07-31,WANGARATTA,7,Raven's Silver,3.47,,,,-1,https://x.com/TheFormAnalystX/status/2082975330814570959
-2026-07-31,CARNARVON,1,Tango Rhythm,2.06,Y,2.2,,1.06,https://x.com/TheFormAnalystX/status/2083010613362713042
-2026-07-31,CARNARVON,3,Magic Carats,2.39,,,,-1,https://x.com/TheFormAnalystX/status/2083010613362713042
-2026-08-01,BELMONT PARK,6,Sherpa Express,3.43,,,,-1,https://x.com/TheFormAnalystX/status/2083343206448800085
-2026-08-01,DOOMBEN,3,Galano,1.81,,,,-1,https://x.com/TheFormAnalystX/status/2083348222031139019
-2026-08-01,DOOMBEN,7,North Pole,3.52,,,,-1,https://x.com/TheFormAnalystX/status/2083348222031139019
-2026-08-01,FLEMINGTON,2,Covert Action,3.55,,,,-1,https://x.com/TheFormAnalystX/status/2083348310434431433
-2026-08-01,GOLD COAST,1,Nozomu,2.47,Y,3.4,,1.47,https://x.com/TheFormAnalystX/status/2083348358064914724
-2026-08-01,GOLD COAST,2,Sir Don,1.94,Y,5.2,,0.94,https://x.com/TheFormAnalystX/status/2083348358064914724
-2026-08-01,GOLD COAST,3,Yattazou,1.85,,,,-1,https://x.com/TheFormAnalystX/status/2083348358064914724
-2026-08-01,GOLD COAST,4,Nails And Pride,2.25,,,,-1,https://x.com/TheFormAnalystX/status/2083348358064914724
-2026-08-01,MORPHETTVILLE PARKS,1,Street Legal,2.49,,,,-1,https://x.com/TheFormAnalystX/status/2083348393938817123
-2026-08-01,MORPHETTVILLE PARKS,9,Grande Terre,,,,,-1,https://x.com/TheFormAnalystX/status/2083348393938817123
-2026-08-01,NEWCASTLE,7,Southerly Buster,1.95,,,,-1,https://x.com/TheFormAnalystX/status/2083348430437707880
-2026-08-01,DARWIN,7,Balastier ( Looks a good multi filler ),2.0,,,,-1,https://x.com/TheFormAnalystX/status/2083348525765873807
-2026-08-15,CAULFIELD,4,Duchess Zou,2.08,,,,-1,https://x.com/TheFormAnalystX/status/2088420771052003557
-2026-08-15,CAULFIELD,6,Natural Fling,2.86,Y,,,1.86,https://x.com/TheFormAnalystX/status/2088420771052003557
-2026-08-15,DOOMBEN,7,Braveheart,2.11,Y,,,1.11,https://x.com/TheFormAnalystX/status/2088420813238350094
-2026-08-15,ROSEHILL,8,Blue Door,2.45,,,,-1,https://x.com/TheFormAnalystX/status/2088420850936721791
-2026-08-22,DOOMBEN,6,Let'sfacethemusic,2.59,Y,,,1.59,https://x.com/TheFormAnalystX/status/2090946439157551449
-2026-08-22,RANDWICK,2,Mrs Goldberg,3.0,Y,4.5,,2.0,https://x.com/TheFormAnalystX/status/2090946475882881146
-2026-08-22,RANDWICK,3,Le Troisir,4.51,,,,-1,https://x.com/TheFormAnalystX/status/2090946475882881146
-2026-08-22,SANDOWN-HILLSIDE,3,Nearco Frod,2.79,Y,,,1.79,https://x.com/TheFormAnalystX/status/2090946513224818994
-2026-08-22,SANDOWN-HILLSIDE,4,First Chorus,1.84,,,,-1,https://x.com/TheFormAnalystX/status/2090946513224818994
-2026-08-22,SANDOWN-HILLSIDE,5,Shooting Brake,2.62,,,,-1,https://x.com/TheFormAnalystX/status/2090946513224818994
-2026-08-29,EAGLE FARM,7,Grinzinger Champ,2.08,,,,-1,https://x.com/TheFormAnalystX/status/2093556130547138911
-2026-08-29,EAGLE FARM,8,Polyglot,2.62,,,,-1,https://x.com/TheFormAnalystX/status/2093556130547138911
-2026-08-29,EAGLE FARM,10,Braveheart,2.32,,,,-1,https://x.com/TheFormAnalystX/status/2093556130547138911
-2026-08-29,MORPHETTVILLE,4,Extremely Rowdy,3.16,,,,-1,https://x.com/TheFormAnalystX/status/2093556170510467485
-2026-09-12,BELMONT PARK,7,Haida Gwaii,3.48,,,,-1,https://x.com/TheFormAnalystX/status/2098583447761834410
-2026-09-12,KEMBLA GRANGE,6,Eviction Notice,1.84,,,,-1,https://x.com/TheFormAnalystX/status/2098583488899473505
-2026-09-12,ROSEHILL,10,Eagle Express,1.7,,,,-1,https://x.com/TheFormAnalystX/status/2098583541030567975
-2026-09-12,ROSEHILL,8,St Gotthard,2.3,,,,-1,https://x.com/TheFormAnalystX/status/2098584364884148733
-2026-09-12,FLEMINGTON,9,Butternut Princess,5.0,,,,-1,https://x.com/TheFormAnalystX/status/2098585341657837937
-2026-09-12,ROSEHILL,2,Heroic Deed,3.2,,,,-1,https://x.com/TheFormAnalystX/status/2098598643234418969
-2026-10-09,CANBERRA,4,Kurithea,2.33,,,,-1,https://x.com/TheFormAnalystX/status/2108404925709586640
-2026-10-09,CRANBOURNE,7,Behaviour,2.9,,,,-1,https://x.com/TheFormAnalystX/status/2108404978738213146
-2026-10-09,LAUNCESTON,4,Novalargo,2.65,,,,-1,https://x.com/TheFormAnalystX/status/2108405018533740656
-2026-10-09,LAUNCESTON,6,Simply Deep,1.43,,,,-1,https://x.com/TheFormAnalystX/status/2108405018533740656
-2026-10-10,ASCOT,4,So Si God,3.27,,,,-1,https://x.com/TheFormAnalystX/status/2108730114972484065
-2026-10-10,ASCOT,8,Holler Nuff,2.32,,,,-1,https://x.com/TheFormAnalystX/status/2108730114972484065
-2026-10-10,MORPHETTVILLE,5,Bargain Boy,2.61,,,,-1,https://x.com/TheFormAnalystX/status/2108730166558232773
-2026-10-10,ROSEHILL,5,Omolong,1.83,,,,-1,https://x.com/TheFormAnalystX/status/2108730227006587281
-2026-10-10,ROSEHILL,8,Headley Grange,3.93,,,,-1,https://x.com/TheFormAnalystX/status/2108730227006587281
-2026-10-10,CAULFIELD,5,Point Barrow,1.96,Y,,,0.96,https://x.com/TheFormAnalystX/status/2108730288461496713
-2026-10-10,CAULFIELD,10,Steparty,2.53,,,,-1,https://x.com/TheFormAnalystX/status/2108730288461496713
+date,type,selection,track,race,price,won,price_in_winner_reply,unclear_which_horse_won,profit_units,in_totals,post_link
+2026-01-15,Horse (bet alert),Hubble's Dragon,PINJARRA SCARPSIDE,3,3.15,Y,,Y,2.15,Y,https://x.com/TheFormAnalystX/status/2011649424842506266
+2026-01-15,Horse (bet alert),Southern Firetail,PINJARRA SCARPSIDE,4,7.06,N,,Y,-1,Y,https://x.com/TheFormAnalystX/status/2011649424842506266
+2026-01-15,Horse (bet alert),Powerhouse,Newcastle BEAUMONT,6,2.89,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011649462306066925
+2026-01-16,Horse (bet alert),Bradford,PAKENHAM,4,2.81,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011649502789452158
+2026-01-16,Horse (bet alert),Wired For Fun,TOWNSVILLE,4,4.57,Y,,,3.57,Y,https://x.com/TheFormAnalystX/status/2011649544468250741
+2026-01-17,Horse (bet alert),Our Paladin Al,ASCOT,3,2.93,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011658010863812690
+2026-01-17,Horse (bet alert),Better Late,ROSEHILL,4,4.59,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011659290294337539
+2026-01-17,Horse (bet alert),Pleasure Artist,ROSEHILL,5,4.47,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011659290294337539
+2026-01-17,Horse (bet alert),Spywire,GOLD COAST,6,9.01,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011659295008739338
+2026-01-17,Horse (bet alert),Tambeloa,GOLD COAST,4,8.48,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011659295008739338
+2026-01-17,Horse (bet alert),Botanical Boy,FLEMINGTON,9,6.92,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011659299366584818
+2026-01-17,Horse (bet alert),Adora Djon's,DOOMBEN,1,2.55,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011659303753839072
+2026-01-18,Horse (bet alert),Rubbleonthedouble,HOBART,5,5.1,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011662919684276660
+2026-01-18,Horse (bet alert),Watten Assett,WANGARATTA,4,5.67,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2011662924172181664
+2026-01-20,Horse (bet alert),Oyster Lane,GEELONG,1,3.36,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2012750237350473805
+2026-01-20,Horse (bet alert),Barking Mad,KEMBLA GRANGE,2,4.4,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2012750241943192051
+2026-01-21,Horse (bet alert),Point Score,RANDWICK-KENSINGTON,3,3.15,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2013401272536440900
+2026-01-22,Horse (bet alert),Tower Bridge,CRANBOURNE,2,4.12,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2013768307359539390
+2026-01-22,Horse (bet alert),Blue De Beers,TAMWORTH,6,4.97,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2013768759073468676
+2026-01-22,Horse (bet alert),Barking Mad,KEMBLA GRANGE,2,4.59,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2013769450424803373
+2026-01-23,Horse (bet alert),Crampin' My Style,GERALDTON,7,4.65,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2013851535734906905
+2026-01-23,Horse (bet alert),Jimmy Recard,PAKENHAM,7,2.27,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2013852157053935935
+2026-01-24,Horse (bet alert),Heeza Phoenix,ASCOT,6,4.14,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2013855058849656895
+2026-01-24,Horse (bet alert),Space Rider,CAULFIELD,8,5.5,Y,14,,4.5,Y,https://x.com/TheFormAnalystX/status/2013855063421370443
+2026-01-24,Horse (bet alert),Star Of Jamaica,SUNSHINE COAST,1,1.04,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2013855067879899299
+2026-01-24,Horse (bet alert),Yoyo Yeezy,SUNSHINE COAST,10,8.14,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2013855067879899299
+2026-01-25,Horse (bet alert),All Star,WYONG,4,6.69,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2014648647120810406
+2026-01-25,Horse (bet alert),Dezignation,WYONG,5,3.98,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2014648647120810406
+2026-01-25,Horse (bet alert),Copycat,WYONG,2,4.7,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2014648647120810406
+2026-01-26,Horse (bet alert),Galway Shawl,BUNBURY,6,3.85,Y,3,,2.85,Y,https://x.com/TheFormAnalystX/status/2014650325563826221
+2026-01-26,Horse (bet alert),Lancelot Du Lac,WARWICK FARM,4,5.73,N,,Y,-1,Y,https://x.com/TheFormAnalystX/status/2014650329988792803
+2026-01-26,Horse (bet alert),Epic,WARWICK FARM,1,3.73,Y,,Y,2.73,Y,https://x.com/TheFormAnalystX/status/2014650329988792803
+2026-01-26,Horse (bet alert),Undercut,WAGGA,2,8.6,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2014650334686413132
+2026-01-26,Horse (bet alert),Cuttin' Class,GEELONG,2,5.72,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2014650340243865634
+2026-01-27,Horse (bet alert),Curado,GOULBURN,6,4.61,Y,,,3.61,Y,https://x.com/TheFormAnalystX/status/2014650934245392517
+2026-01-28,Horse (bet alert),Taka Speed,SANDOWN-HILLSIDE,8,5.2,Y,,Y,4.2,Y,https://x.com/TheFormAnalystX/status/2016048242585424238
+2026-01-28,Horse (bet alert),Saludar,SANDOWN-HILLSIDE,2,5.86,N,,Y,-1,Y,https://x.com/TheFormAnalystX/status/2016048242585424238
+2026-01-29,Horse (bet alert),Best Of The Best,PAKENHAM,8,5.78,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2016466870698901696
+2026-01-29,Horse (bet alert),Wetumpka,PAKENHAM,5,2.25,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2016466870698901696
+2026-01-29,Horse (bet alert),Whispering Rogue,DOOMBEN,3,3.54,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2016466876034150802
+2026-01-29,Horse (bet alert),Almonzo,SCONE,5,3.55,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2016466881675423762
+2026-01-30,Horse (bet alert),Aeternum,TAREE,2,2.83,Y,,,1.83,Y,https://x.com/TheFormAnalystX/status/2016468037780771244
+2026-01-30,Horse (bet alert),Valedictorian,CRANBOURNE,8,5.81,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2016468042956587058
+2026-01-31,Horse (bet alert),World's My Oyster,MORPHETTVILLE,6,3.08,Y,,,2.08,Y,https://x.com/TheFormAnalystX/status/2016470534847090734
+2026-01-31,Horse (bet alert),Giapponese,EAGLE FARM,7,5.43,Y,92.2,,4.43,Y,https://x.com/TheFormAnalystX/status/2016470539435704696
+2026-01-31,Horse (bet alert),Komito,CAULFIELD,5,5.56,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2016470544154284486
+2026-01-31,Horse (bet alert),Aces Up,BUNDABERG,2,4.15,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2017376669296955788
+2026-01-31,Horse (bet alert),Amanoah,SAPPHIRE COAST,4,4.91,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2017380201811038691
+2026-01-31,Horse (bet alert),Glaciele,IPSWICH,2,3.69,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2017380206194135273
+2026-02-02,Horse (bet alert),Bugatte,NEWCASTLE,3,3.82,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2017899930464170133
+2026-02-03,Horse (bet alert),Cashout,SEYMOUR,8,5.58,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018224385317028062
+2026-02-03,Horse (bet alert),Cuttin' Class,SEYMOUR,3,4.19,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018224385317028062
+2026-02-04,Horse (bet alert),Enamorada,SANDOWN-HILLSIDE,7,3.71,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018576050775843006
+2026-02-05,Horse (bet alert),Transgress,GOSFORD,7,6.35,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018852018249732154
+2026-02-06,Horse (bet alert),Xcessive Force,CANBERRA,7,5.75,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018855102468292962
+2026-02-06,Horse (bet alert),Nordic Strike,CRANBOURNE,5,2.44,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018855106872324285
+2026-02-06,Horse (bet alert),Yamashita's Gold,CRANBOURNE,6,3.35,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018855106872324285
+2026-02-06,Horse (bet alert),Cuttin' Class,COLAC,2,4.32,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018855111943213281
+2026-02-06,Horse (bet alert),Fully Justified,COLAC,3,4.21,Y,11,,3.21,Y,https://x.com/TheFormAnalystX/status/2018855111943213281
+2026-02-06,Horse (bet alert),Kokonotsu,COLAC,8,7.92,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018855111943213281
+2026-02-06,Horse (bet alert),Aristopolos,HOBART,3,1.16,Y,,,0.16,Y,https://x.com/TheFormAnalystX/status/2018931858751594584
+2026-02-06,Horse (bet alert),Mazzini,HOBART,4,2.78,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018931858751594584
+2026-02-07,Horse (bet alert),World's My Oyster,MORPHETTVILLE,4,3.04,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018860306488037614
+2026-02-07,Horse (bet alert),Harry's Back,DOOMBEN,1,1.03,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018860311051383142
+2026-02-07,Horse (bet alert),Observer,CAULFIELD,5,4.06,Y,,,3.06,Y,https://x.com/TheFormAnalystX/status/2018860717324243372
+2026-02-07,Horse (bet alert),Pallaton,CAULFIELD,6,2.96,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018860717324243372
+2026-02-07,Horse (bet alert),Invicto,CAULFIELD,3,3.11,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018860717324243372
+2026-02-07,Horse (bet alert),Moana Spirit,CAULFIELD,4,2.74,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018860717324243372
+2026-02-07,Horse (bet alert),Lancelot Du Lac,RANDWICK,4,2.94,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018860721728278632
+2026-02-07,Horse (bet alert),Oakfield Jupiter,RANDWICK,5,4.01,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018860721728278632
+2026-02-07,Horse (bet alert),Star Of Jamaica,RANDWICK,7,10.65,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2018860721728278632
+2026-02-08,Horse (bet alert),Sanniya,HOBART,7,5.26,Y,,,4.26,Y,https://x.com/TheFormAnalystX/status/2020239352530682325
+2026-02-08,Horse (bet alert),Cuttin' Class,ARARAT,2,6.1,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2020322249597939730
+2026-02-10,Horse (bet alert),Providence,WYONG,4,5.32,Y,,,4.32,Y,https://x.com/TheFormAnalystX/status/2020756132755837393
+2026-02-11,Horse (bet alert),Covert Mission,SALE,1,1.69,Y,,Y,0.69,Y,https://x.com/TheFormAnalystX/status/2020757016013369686
+2026-02-11,Horse (bet alert),Tower Bridge,SALE,6,3.93,N,,Y,-1,Y,https://x.com/TheFormAnalystX/status/2020757016013369686
+2026-02-13,Horse (bet alert),Sniper Boom,SUNSHINE COAST,1,1.05,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2021874350794920355
+2026-02-14,Horse (bet alert),Zambales,FLEMINGTON,1,1.79,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2022197251578462416
+2026-02-14,Horse (bet alert),West Of Swindon,FLEMINGTON,9,5.74,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2022198134122979392
+2026-02-15,Horse (bet alert),Cable De Vega,STONY CREEK,4,6.98,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2022820278754226314
+2026-02-17,Horse (bet alert),Waerea,KEMBLA GRANGE,2,7.04,Y,,,6.04,Y,https://x.com/TheFormAnalystX/status/2023337857755312560
+2026-02-17,Horse (bet alert),Watten Assett,WERRIBEE,4,4.65,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2023339242823491787
+2026-02-18,Horse (bet alert),Decorum,WARWICK FARM,5,1.99,Y,,,0.99,Y,https://x.com/TheFormAnalystX/status/2023617691249242405
+2026-02-18,Horse (bet alert),Aitch D'amico,STRATHALBYN,3,2.09,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2023621389794836631
+2026-02-19,Horse (bet alert),Light Moves,PAKENHAM,2,2.76,Y,,,1.76,Y,https://x.com/TheFormAnalystX/status/2023973057241751922
+2026-02-20,Horse (bet alert),Ornithology,CANTERBURY,7,3.05,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2024411813086187603
+2026-02-20,Horse (bet alert),Aristopolos,LAUNCESTON,5,1.3,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2024411817695728114
+2026-02-24,Horse (bet alert),Fully Justified,HORSHAM,5,3.85,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2025853957349015980
+2026-02-25,Horse (bet alert),Savorski,BELMONT PARK,4,2.39,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2026166943703851422
+2026-02-25,Horse (bet alert),Modelistic,BELMONT PARK,5,3.23,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2026167738872606796
+2026-02-26,Horse (bet alert),Cyber Link,PAKENHAM,7,3.95,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2026889195558752407
+2026-02-28,Horse (bet alert),Dominatus,ASCOT,8,2.79,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2027515318101504105
+2026-02-28,Horse (bet alert),Areprice,EAGLE FARM,3,2.96,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2027515322396512678
+2026-02-28,Horse (bet alert),Observer,FLEMINGTON,8,1.89,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2027515326737633742
+2026-02-28,Horse (bet alert),Sniper Boom,GOLD COAST,1,2.35,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2027515331024195672
+2026-02-28,Horse (bet alert),Warwoven,RANDWICK,5,2.52,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2027515335210102988
+2026-03-14,Horse (bet alert),Pembrey,ROSEHILL,3,3.11,Y,,,2.11,Y,https://x.com/TheFormAnalystX/status/2032648792458277182
+2026-03-14,Horse (bet alert),Lucky I Am,ASCOT,3,3.32,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2032650821859672303
+2026-03-14,Horse (bet alert),Apulia,CAULFIELD,8,2.09,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2032650856789848468
+2026-03-14,Horse (bet alert),Earn To Burn,GOLD COAST,8,2.08,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2032650896157589977
+2026-03-14,Horse (bet alert),Quein Step,GOSFORD,6,2.11,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2032650973521588733
+2026-03-14,Horse (bet alert),Campai,IPSWICH,3,2.6,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2032651044971491445
+2026-03-14,Horse (bet alert),Deep Kharma,IPSWICH,4,1.51,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2032651044971491445
+2026-03-14,Horse (bet alert),Russian Diva,IPSWICH,5,1.61,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2032651044971491445
+2026-03-14,Horse (bet alert),Sixties,ROSEHILL,7,2.41,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2032651083500445981
+2026-03-14,Horse (bet alert),High On The Hill,CAULFIELD,5,4.1,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2032651174399324272
+2026-04-04,Horse (bet alert),Sheza Alibi,RANDWICK,8,3.2,Y,,,2.2,Y,https://x.com/TheFormAnalystX/status/2040207452336202191
+2026-04-04,Horse (bet alert),Hallowed Halls,CAULFIELD,1,4.3,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2040207490323992839
+2026-04-04,Horse (bet alert),Westbound,ASCOT,6,3.06,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2040207534540431838
+2026-04-04,Horse (bet alert),Beatty,ASCOT,7,2.02,Y,,,1.02,Y,https://x.com/TheFormAnalystX/status/2040207534540431838
+2026-04-18,Horse (bet alert),Estremo,RANDWICK,3,3.03,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2045331684078546998
+2026-04-18,Horse (bet alert),Blitzburg,GOLD COAST,4,3.04,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2045335184976015784
+2026-04-18,Horse (bet alert),All Star,KEMBLA GRANGE,1,3.33,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2045335226705220040
+2026-04-18,Horse (bet alert),Satirically,MORNINGTON,7,2.24,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2045335289426747456
+2026-04-24,Horse (bet alert),Which Floor,WERRIBEE,5,3.61,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2047533944892183025
+2026-04-25,Horse (bet alert),Mcwoody,MORPHETTVILLE,3,1.61,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2047801818013650948
+2026-04-25,Horse (bet alert),Getta Good Feeling,MORPHETTVILLE,7,2.46,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2047804558345466058
+2026-04-25,Horse (bet alert),Ole Go,MORPHETTVILLE,2,1.22,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2047804598401060938
+2026-04-25,Horse (bet alert),King Zephyr,FLEMINGTON,5,1.93,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2047804656924164115
+2026-04-25,Horse (bet alert),Extremely Tempted,RANDWICK,1,1.63,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2047869113050218741
+2026-04-29,Horse (bet alert),Lyneham,IPSWICH,7,3.39,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2049333988767248833
+2026-04-29,Horse (bet alert),Minya Murra,STRATHALBYN,3,2.37,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2049348517236441288
+2026-04-30,Horse (bet alert),Soul Glow,BALLARAT,4,3.71,N,,Y,-1,Y,https://x.com/TheFormAnalystX/status/2049702845839257796
+2026-04-30,Horse (bet alert),Bold Strike,BALLARAT,7,1.37,Y,,Y,0.37,Y,https://x.com/TheFormAnalystX/status/2049702845839257796
+2026-04-30,Horse (bet alert),Fools Play,TOWNSVILLE,3,3.99,N,,Y,-1,Y,https://x.com/TheFormAnalystX/status/2049702883940286842
+2026-04-30,Horse (bet alert),Hyde Park,TOWNSVILLE,7,3.34,Y,,Y,2.34,Y,https://x.com/TheFormAnalystX/status/2049702883940286842
+2026-04-30,Horse (bet alert),Rue De Royale,WAGGA,7,3.92,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2049703011379998874
+2026-04-30,Horse (bet alert),Miles Of Glory,WYONG,1,2.11,Y,,,1.11,Y,https://x.com/TheFormAnalystX/status/2049703016035737978
+2026-05-01,Horse (bet alert),Wasabi Barbie,MACKAY,1,1.77,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050024193203605638
+2026-05-01,Horse (bet alert),Coulter,WAGGA,3,2.57,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050024250896212013
+2026-05-01,Horse (bet alert),Judith's Revenge,WAGGA,5,4.24,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050024250896212013
+2026-05-02,Horse (bet alert),Oak Beach,BENDIGO,4,2.67,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385711233438054
+2026-05-02,Horse (bet alert),Oh Too Good,BENDIGO,5,3.51,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385711233438054
+2026-05-02,Horse (bet alert),You're Two Vain,BENDIGO,10,3.1,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385711233438054
+2026-05-02,Horse (bet alert),Transatlantic,EAGLE FARM,8,2.32,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385764639481909
+2026-05-02,Horse (bet alert),Promises Made,GOLD COAST POLY,1,1.16,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385800756695387
+2026-05-02,Horse (bet alert),Halfachance,GOLD COAST POLY,5,3.15,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385800756695387
+2026-05-02,Horse (bet alert),Oceanfront,HAWKESBURY,4,4.36,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385832935367052
+2026-05-02,Horse (bet alert),Skyhook,HAWKESBURY,6,2.4,Y,3.3,,1.4,Y,https://x.com/TheFormAnalystX/status/2050385832935367052
+2026-05-02,Horse (bet alert),Estremo,HAWKESBURY,10,1.73,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385832935367052
+2026-05-02,Horse (bet alert),Alainge,MORPHETTVILLE,6,3.77,Y,14,,2.77,Y,https://x.com/TheFormAnalystX/status/2050385869060915285
+2026-05-02,Horse (bet alert),Silvasista,MORPHETTVILLE,8,3.01,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385869060915285
+2026-05-02,Horse (bet alert),All Star,NEWCASTLE,1,2.52,Y,7,,1.52,Y,https://x.com/TheFormAnalystX/status/2050385901029900536
+2026-05-02,Horse (bet alert),Golden Loom,TOOWOOMBA,2,5.31,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050385941584568582
+2026-05-02,AFL,Richmond h2h,,,3.1,Y,,,2.1,Y,
+2026-05-02,UFC,Themba Gorimbo,,,3.0,N,,,-1,Y,
+2026-05-02,UFC,Gerald Meerschaert,,,11.0,N,,,-1,Y,
+2026-05-02,UFC,Wes Schultz,,,2.5,Y,,,1.5,Y,
+2026-05-02,AFL,GWS h2h,,,2.5,N,,,-1,Y,
+2026-05-03,Horse (bet alert),Chandon Star,DUBBO,5,2.37,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2050725351891054730
+2026-05-03,Horse (bet alert),Bit Of Shoosh,SALE,5,4.05,Y,4,,3.05,Y,https://x.com/TheFormAnalystX/status/2050725630715809948
+2026-05-03,AFL,Wicks/Graham U18.5 multi,,,3.2,N,,,-1,Y,
+2026-05-04,Horse (bet alert),I'lltellyouanytime,IPSWICH,1,1.13,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051093366327366045
+2026-05-04,Horse (bet alert),Certify,IPSWICH,4,2.14,Y,4.4,,1.14,Y,https://x.com/TheFormAnalystX/status/2051093366327366045
+2026-05-04,Horse (bet alert),Wanted Enuff,KILMORE,3,3.19,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051093413332992313
+2026-05-04,Horse (bet alert),Lucky Fortuna,PIONEER PARK,6,4.43,N,,Y,-1,Y,https://x.com/TheFormAnalystX/status/2051093508195541149
+2026-05-04,Horse (bet alert),Vanguard Legend,PIONEER PARK,9,3.72,Y,,Y,2.72,Y,https://x.com/TheFormAnalystX/status/2051093508195541149
+2026-05-05,Horse (bet alert),Prince Harrison,ILLAWARRA GRANGE,3,2.04,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051466429061583249
+2026-05-05,Horse (bet alert),She Within,ILLAWARRA GRANGE,6,7.9,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051466429061583249
+2026-05-05,Horse (bet alert),Ten Carat Lucy,ROCKHAMPTON,1,2.13,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051466477413560442
+2026-05-05,Horse (bet alert),Sujeed,ROCKHAMPTON,4,2.01,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051466477413560442
+2026-05-05,Horse (bet alert),Yellow Brick,ROCKHAMPTON,7,3.7,Y,3.6,,2.7,Y,https://x.com/TheFormAnalystX/status/2051466477413560442
+2026-05-05,Horse (bet alert),Galilaeus,WARRNAMBOOL,3,1.73,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051466523408290096
+2026-05-05,Horse (bet alert),Stern Idol,WARRNAMBOOL,6,1.39,Y,2,,0.39,Y,https://x.com/TheFormAnalystX/status/2051466523408290096
+2026-05-05,Horse (bet alert),Customer Service,WARRNAMBOOL,7,4.87,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051466523408290096
+2026-05-06,Horse (bet alert),Mighty Hosanna,ASCOT,4,2.94,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051883055506427986
+2026-05-06,Horse (bet alert),Artful Maximus,MURRAY BRIDGE GH,3,4.97,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051883086212972927
+2026-05-06,Horse (bet alert),United Legend,MURRAY BRIDGE GH,4,2.56,Y,4.4,,1.56,Y,https://x.com/TheFormAnalystX/status/2051883086212972927
+2026-05-06,Horse (bet alert),Gruelling,MURRAY BRIDGE GH,6,2.82,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051883086212972927
+2026-05-06,Horse (bet alert),Le Beau Gosse,WARRNAMBOOL,5,2.34,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2051883123420626945
+2026-05-07,Horse (bet alert),Pariah Pearl,WARRNAMBOOL,4,8.15,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052198632515108888
+2026-05-07,Horse (bet alert),Duke Of Bedford,WARRNAMBOOL,7,2.22,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052198632515108888
+2026-05-07,Horse (bet alert),Alder,WARRNAMBOOL,9,3.23,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052198632515108888
+2026-05-07,Horse (bet alert),Gingers Sister,ALBANY,7,2.59,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052198671027208318
+2026-05-08,Horse (bet alert),Pure Melody,CANBERRA,4,1.32,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052545658218012870
+2026-05-08,Horse (bet alert),Never Surrender,PORT AUGUSTA,7,3.2,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052545691449438700
+2026-05-08,AFL,O'Sullivan U17.5,,,1.87,N,,,-1,Y,
+2026-05-08,AFL,Redman U22.5,,,1.9,N,,,-1,Y,
+2026-05-08,AFL,Sparrow U22.5,,,1.8,N,,,-1,Y,
+2026-05-08,AFL,Langdon U22.5,,,1.95,N,,,-1,Y,
+2026-05-08,AFL,D Wilson U21.5,,,1.8,N,,,-1,Y,
+2026-05-09,Horse (bet alert),Dreams Come True,CAULFIELD,2,4.15,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901612126146630
+2026-05-09,Horse (bet alert),Brave One,CAULFIELD,7,3.58,Y,,,2.58,Y,https://x.com/TheFormAnalystX/status/2052901612126146630
+2026-05-09,Horse (bet alert),Glasgow Lass,CAULFIELD,9,3.77,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901612126146630
+2026-05-09,Horse (bet alert),Pasima,GOLD COAST,1,2.5,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901672821924059
+2026-05-09,Horse (bet alert),Half Yours,GOLD COAST,7,3.87,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901672821924059
+2026-05-09,Horse (bet alert),Beadman,GOLD COAST,8,2.14,Y,,,1.14,Y,https://x.com/TheFormAnalystX/status/2052901672821924059
+2026-05-09,Horse (bet alert),Tuned,GOLD COAST,9,3.03,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901672821924059
+2026-05-09,Horse (bet alert),De Louviere,GOSFORD,6,4.76,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901795538907159
+2026-05-09,Horse (bet alert),Kerguelen,GOSFORD,7,3.06,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901795538907159
+2026-05-09,Horse (bet alert),Sarrismo,GOSFORD,8,2.68,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901795538907159
+2026-05-09,Horse (bet alert),Damien,GOSFORD,10,4.4,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901795538907159
+2026-05-09,Horse (bet alert),Hellova Nature,KEMBLA GRANGE,4,2.63,Y,,,1.63,Y,https://x.com/TheFormAnalystX/status/2052901839981674825
+2026-05-09,Horse (bet alert),Vision In A Dream,KEMBLA GRANGE,6,3.18,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901839981674825
+2026-05-09,Horse (bet alert),Cushioned,MORPHETTVILLE,5,2.36,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901881689915801
+2026-05-09,Horse (bet alert),Tycoon Star,MORPHETTVILLE,8,2.61,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2052901881689915801
+2026-05-09,UFC,Jim Miller,,,3.46,Y,,,2.46,Y,
+2026-05-09,UFC,Joaquin Buckley,,,2.41,N,,,-1,Y,
+2026-05-09,UFC,Joel Alvarez,,,2.46,N,,,-1,Y,
+2026-05-10,Horse (bet alert),Chisholm,MORNINGTON,3,1.19,Y,,,0.19,Y,https://x.com/TheFormAnalystX/status/2053297000972796367
+2026-05-10,Horse (bet alert),Ditterich,MUDGEE,6,3.55,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2053297043284934878
+2026-05-10,Horse (bet alert),Blitzwater,SUNSHINE COAST,6,3.37,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2053297105964544166
+2026-05-10,AFL,Sparrow U21.5,,,1.88,N,,,-1,Y,
+2026-05-10,AFL,Pickett U25.5,,,1.9,N,,,-1,Y,
+2026-05-10,AFL,Tholstrup U18.5,,,1.8,N,,,-1,Y,
+2026-05-10,AFL,Reid U23.5,,,1.95,N,,,-1,Y,
+2026-05-10,AFL,Cook U18.5,,,1.87,N,,,-1,Y,
+2026-05-10,AFL,Rachele U21.5,,,1.8,N,,,-1,Y,
+2026-05-12,Horse (bet alert),Michelangelo,BATHURST,4,1.35,Y,,,0.35,Y,https://x.com/TheFormAnalystX/status/2054026305709208056
+2026-05-12,Horse (bet alert),Miss Lola,MOE,1,1.64,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054026350764388547
+2026-05-12,Horse (bet alert),Phantom's Chase,MOE,4,2.82,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054026350764388547
+2026-05-12,Horse (bet alert),On My Command,TAREE,7,1.5,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054026391163994573
+2026-05-13,Horse (bet alert),Prince Tycoon,BENDIGO,7,2.28,Y,3.1,,1.28,Y,https://x.com/TheFormAnalystX/status/2054363321001033989
+2026-05-13,Horse (bet alert),Winning All Round,GAWLER,1,2.52,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054363369868804571
+2026-05-13,Horse (bet alert),Goldfields Grey,GAWLER,2,2.13,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054363369868804571
+2026-05-13,Horse (bet alert),Tassorati,IPSWICH,1,1.65,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054363403620372654
+2026-05-13,Horse (bet alert),Sassy Snippet,PINJARRA,1,2.2,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054363435694260314
+2026-05-13,Horse (bet alert),Is This Thing On,PINJARRA,2,1.61,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054363435694260314
+2026-05-13,Horse (bet alert),Arizona Sky,PINJARRA,5,2.56,Y,,,1.56,Y,https://x.com/TheFormAnalystX/status/2054363435694260314
+2026-05-13,Horse (bet alert),Rolling Home,RANDWICK-KENSINGTON,1,1.62,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054363471614259205
+2026-05-13,Horse (bet alert),Mehsun,RANDWICK-KENSINGTON,2,2.47,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054363471614259205
+2026-05-13,Horse (bet alert),Thames,RANDWICK-KENSINGTON,7,1.77,Y,8.8,,0.77,Y,https://x.com/TheFormAnalystX/status/2054363471614259205
+2026-05-13,Horse (bet alert),Zephyr Song,BENDIGO,1,1.52,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054363707002802384
+2026-05-13,Horse (bet alert),Kandinsky,BENDIGO,2,2.07,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054364254220988471
+2026-05-14,Horse (bet alert),Up To Mischief,HAWKESBURY,3,1.68,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054708811164987876
+2026-05-14,Horse (bet alert),Neverenoughlego,MACKAY,8,1.65,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054708846829203941
+2026-05-14,Horse (bet alert),Proshow,WERRIBEE,5,4.47,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2054708888482783685
+2026-05-14,AFL,Dunkley O20.5,,,1.85,N,,,-1,Y,
+2026-05-14,AFL,Dangerfield 10+ kicks,,,5.8,N,,,-1,Y,
+2026-05-14,AFL,McKenna 4+ marks,,,2.6,N,,,-1,Y,
+2026-05-15,AFL,Uwland U23.5,,,1.87,N,,,-1,Y,
+2026-05-15,AFL,Wicks U19.5,,,1.87,N,,,-1,Y,
+2026-05-16,Horse (bet alert),Antique Star,BELMONT PARK,2,2.63,Y,,,1.63,Y,https://x.com/TheFormAnalystX/status/2055431567934386681
+2026-05-16,Horse (bet alert),Western Empire,BELMONT PARK,8,2.28,Y,,,1.28,Y,https://x.com/TheFormAnalystX/status/2055431567934386681
+2026-05-16,Horse (bet alert),Estremo,DOOMBEN,3,2.4,Y,,,1.4,Y,https://x.com/TheFormAnalystX/status/2055431603791540460
+2026-05-16,Horse (bet alert),Jimmysstar,DOOMBEN,8,2.76,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055431603791540460
+2026-05-16,Horse (bet alert),Providence,DOOMBEN,9,2.55,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055431603791540460
+2026-05-16,Horse (bet alert),Concord Connie,FLEMINGTON,4,2.7,Y,,,1.7,Y,https://x.com/TheFormAnalystX/status/2055431637236961671
+2026-05-16,Horse (bet alert),Changingoftheguard,FLEMINGTON,7,3.02,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055431637236961671
+2026-05-16,Horse (bet alert),Squeezebox,KEMBLA GRANGE,6,2.12,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055431669176471747
+2026-05-16,Horse (bet alert),Kalmana,MORPHETTVILLE PARKS,6,1.81,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055431726068015299
+2026-05-16,Horse (bet alert),Autumn King,SCONE,2,3.78,Y,,,2.78,Y,https://x.com/TheFormAnalystX/status/2055431759739949228
+2026-05-16,Horse (bet alert),Know Thyself,SCONE,10,2.7,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055431759739949228
+2026-05-16,Horse (bet alert),Triumvirate,WODONGA,2,1.67,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055431799912923561
+2026-05-17,Horse (bet alert),Gripping,CASTERTON,3,3.55,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055808411477082208
+2026-05-17,Horse (bet alert),Golden Garden,CASTERTON,4,1.29,Y,,,0.29,Y,https://x.com/TheFormAnalystX/status/2055808411477082208
+2026-05-17,Horse (bet alert),Roundle Park,DEVONPORT SYNTHETIC,5,2.98,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055808451977396372
+2026-05-17,Horse (bet alert),Simply Deep,DEVONPORT SYNTHETIC,8,2.54,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055808451977396372
+2026-05-17,Horse (bet alert),Ideally,KALGOORLIE,6,2.6,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055808484508373103
+2026-05-17,Horse (bet alert),Soul Lady,QUEANBEYAN,6,3.01,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055808515764289585
+2026-05-17,Horse (bet alert),Mauna Kea Miss,SALE,5,2.32,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055808546961510710
+2026-05-17,Horse (bet alert),Flying Mikki,SALE,8,2.87,Y,8.9,,1.87,Y,https://x.com/TheFormAnalystX/status/2055808546961510710
+2026-05-17,Horse (bet alert),Bit Of A Rebel,STRATHALBYN,6,2.78,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2055808579018654129
+2026-05-17,Horse (bet alert),Divakara,SUNSHINE COAST POLY,2,1.38,Y,,,0.38,Y,https://x.com/TheFormAnalystX/status/2055808698661159375
+2026-05-18,Horse (bet alert),Jaz Tycoon,STAWELL,6,2.45,Y,,,1.45,Y,https://x.com/TheFormAnalystX/status/2056209649159012682
+2026-05-18,Horse (bet alert),Matrooshi,STAWELL,8,2.13,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2056209649159012682
+2026-05-19,Horse (bet alert),Oyster Lane,HORSHAM,3,1.79,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2056586616538616064
+2026-05-19,Horse (bet alert),Sweetsop,HORSHAM,4,4.26,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2056586616538616064
+2026-05-19,Horse (bet alert),Kijivu,HORSHAM,5,1.91,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2056586616538616064
+2026-05-19,Horse (bet alert),Castlefield Flyer,HORSHAM,6,3.15,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2056586616538616064
+2026-05-20,Horse (bet alert),Rubare,CAULFIELD HEATH,2,1.88,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2056930044392685920
+2026-05-20,Horse (bet alert),Lysander,BALAKLAVA,5,3.09,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2056937030102499770
+2026-05-20,Horse (bet alert),Jackson Run,BALAKLAVA,6,3.84,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2056937030102499770
+2026-05-20,Horse (bet alert),Long Service Leaf,BELMONT PARK,1,1.29,Y,,,0.29,Y,https://x.com/TheFormAnalystX/status/2056937069755449598
+2026-05-20,Horse (bet alert),Brave Wasp,BELMONT PARK,3,2.11,Y,,,1.11,Y,https://x.com/TheFormAnalystX/status/2056937069755449598
+2026-05-20,Horse (bet alert),A Summer Fling,BELMONT PARK,5,2.36,Y,,,1.36,Y,https://x.com/TheFormAnalystX/status/2056937069755449598
+2026-05-20,Horse (bet alert),Island Dream,WARWICK FARM,7,3.48,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2056937107315445787
+2026-05-21,Horse (bet alert),The Cristal,HAWKESBURY,8,1.79,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057262856102642075
+2026-05-21,Horse (bet alert),Ever So Ready,IPSWICH,1,2.23,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057262885064376703
+2026-05-21,Horse (bet alert),Options,IPSWICH,8,3.93,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057262885064376703
+2026-05-21,Horse (bet alert),King Of The Town,PINJARRA,2,1.8,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057262918346142114
+2026-05-21,Horse (bet alert),Deal Done Fast,SEYMOUR,4,2.08,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057262963015462932
+2026-05-22,Horse (bet alert),Reel Crystal,CANBERRA ACTON,2,1.35,Y,,Y,0.35,Y,https://x.com/TheFormAnalystX/status/2057657724679385247
+2026-05-22,Horse (bet alert),Comic Culture,CANBERRA ACTON,5,2.15,N,,Y,-1,Y,https://x.com/TheFormAnalystX/status/2057657724679385247
+2026-05-22,Horse (bet alert),Colizzi,GEELONG,4,2.75,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057657800738869436
+2026-05-22,Horse (bet alert),Le Troisir,GEELONG,6,3.32,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057657800738869436
+2026-05-22,Horse (bet alert),Chewing Gum,GEELONG,7,2.04,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057657800738869436
+2026-05-22,Horse (bet alert),Ring Ahoy,INVERELL,5,3.83,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057657832603042257
+2026-05-22,Horse (bet alert),Captain Eagle,KILCOY,7,1.67,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057657864882413619
+2026-05-22,Horse (bet alert),Shaddap,MOUNT GAMBIER,7,1.73,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057658230596317439
+2026-05-22,Horse (bet alert),Off Their Perch,PAKENHAM,8,2.69,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057658266629587129
+2026-05-23,Horse (bet alert),Spectacular Park,BELMONT PARK,6,2.28,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057979973970145712
+2026-05-23,Horse (bet alert),Ole Grande,BROOME,1,2.44,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057980009835540681
+2026-05-23,Horse (bet alert),Aces To Win,BROOME,3,2.3,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057980009835540681
+2026-05-23,Horse (bet alert),Dubai Fountain,ECHUCA,7,3.17,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057980045508161807
+2026-05-23,Horse (bet alert),Nosey Parker,NEWCASTLE,6,1.9,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057980073098314011
+2026-05-23,Horse (bet alert),Keen To Exceed,RANDWICK,1,2.08,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2057980112847688051
+2026-05-24,Horse (bet alert),Gamadale Paddy,BALLARAT,2,3.6,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2058381416560496830
+2026-05-24,Horse (bet alert),Monty Zoomer,KALGOORLIE,3,1.93,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2058417005330661881
+2026-05-24,Horse (bet alert),Downey,SUNSHINE COAST,8,3.16,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2058417061156864474
+2026-05-25,Horse (bet alert),Espana,MORNINGTON,3,2.36,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2058730887433642036
+2026-05-25,Horse (bet alert),Queen Beira,MORNINGTON,4,3.15,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2058730887433642036
+2026-05-25,Horse (bet alert),Carlando,TOWNSVILLE,3,2.36,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2058730945122009472
+2026-05-25,Horse (bet alert),Blue Stratum,TOWNSVILLE,5,2.6,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2058730945122009472
+2026-05-26,Horse (bet alert),Sacred Fort,HAMILTON,6,1.72,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2059102143794254007
+2026-06-06,Soccer,Spain win World Cup,,,6.0,Y,,,5.0,Y,
+2026-06-06,Soccer,France win World Cup,,,6.0,N,,,-1,Y,
+2026-06-06,Soccer,Colombia win World Cup,,,50,N,,,-1,Y,
+2026-06-06,Soccer,Norway make final,,,14,N,,,-1,Y,
+2026-06-06,Soccer,Colombia make final,,,17,N,,,-1,Y,
+2026-06-06,Soccer,Haaland Golden Boot,,,13,N,,,-1,Y,
+2026-06-06,Soccer,Oyarzabal Golden Boot,,,13,N,,,-1,Y,
+2026-06-06,Soccer,Diaz Golden Boot,,,51,N,,,-1,Y,
+2026-06-06,Soccer,Mbappe Golden Boot,,,7,Y,,,6,Y,
+2026-06-06,Soccer,Kane Golden Boot,,,8,N,,,-1,Y,
+2026-06-06,Soccer,Yamal Best Young Player,,,2.5,N,,,-1,Y,
+2026-06-09,Soccer,Mexico v South Africa,,,1.42,Y,,,0.42,Y,
+2026-06-09,Soccer,South Korea,,,2.8,Y,,,1.8,Y,
+2026-06-11,AFL,Adelaide h2h,,,2.3,Y,,,1.3,Y,
+2026-06-12,Soccer,Bosnia,,,4.6,N,,,-1,Y,
+2026-06-12,Soccer,Paraguay,,,4.0,N,,,-1,Y,
+2026-06-13,Horse (bet alert),Skyhook,EAGLE FARM,4,2.25,Y,,,1.25,Y,https://x.com/TheFormAnalystX/status/2065564605368479775
+2026-06-13,Horse (bet alert),Tron Bolt,EAGLE FARM,7,2.35,Y,,,1.35,Y,https://x.com/TheFormAnalystX/status/2065564605368479775
+2026-06-13,Horse (bet alert),Clevor Trever,SANDOWN-HILLSIDE,4,1.68,Y,,,0.68,Y,https://x.com/TheFormAnalystX/status/2065564648733053321
+2026-06-13,Horse (bet alert),Straand Deal,SANDOWN-HILLSIDE,7,3.91,Y,5,,2.91,Y,https://x.com/TheFormAnalystX/status/2065564648733053321
+2026-06-13,Soccer,Brazil v Morocco over 2.5,,,2.15,N,,,-1,Y,
+2026-06-14,Soccer,Turkiye v Australia,,,1.65,N,,,-1,Y,
+2026-06-14,Soccer,Japan,,,3.7,N,,,-1,Y,
+2026-06-14,Soccer,Ecuador,,,2.55,N,,,-1,Y,
+2026-06-14,Soccer,Germany -4.5,,,2.3,Y,,,1.3,Y,
+2026-06-19,Soccer,Turkiye v Paraguay,,,2.0,N,,,-1,Y,
+2026-06-20,Horse (bet alert),Poker,FLEMINGTON,4,4.12,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2067911382532767894
+2026-06-20,Horse (bet alert),Navy Pilot,IPSWICH,6,1.98,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2068184511742115876
+2026-06-20,Horse (bet alert),Prince Levi,IPSWICH,7,2.17,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2068184511742115876
+2026-06-27,Horse (bet alert),Grinzinger Champ,EAGLE FARM,1,1.96,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2070666055090139225
+2026-06-27,Horse (bet alert),Town Crier,EAGLE FARM,2,3.77,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2070666055090139225
+2026-06-27,Horse (bet alert),Future History,EAGLE FARM,6,1.86,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2070666055090139225
+2026-06-27,Horse (bet alert),Manaal,EAGLE FARM,8,3.41,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2070666055090139225
+2026-06-27,Horse (bet alert),Watadeel,FANNIE BAY,7,2.93,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2070666092255797336
+2026-06-27,Horse (bet alert),Grey Effects,GOLD COAST,4,1.49,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2070666322451796202
+2026-06-27,Horse (bet alert),Blitzburg,GOLD COAST,7,3.34,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2070666322451796202
+2026-06-27,Horse (bet alert),Cold Brew,ROSEHILL,1,2.62,Y,5,,1.62,Y,https://x.com/TheFormAnalystX/status/2070666361769238657
+2026-07-04,Horse (bet alert),Big Red Tequila,ROSEHILL,4,3.11,Y,,,2.11,Y,https://x.com/TheFormAnalystX/status/2073237897944461412
+2026-07-04,Horse (bet alert),Losesomewinmore,FLEMINGTON,5,2.53,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2073237937836433812
+2026-07-04,Horse (bet alert),Seafall,FLEMINGTON,7,2.94,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2073237937836433812
+2026-07-04,Horse (bet alert),Desert Dancing,BELMONT PARK,2,3.47,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2073237973358022841
+2026-07-04,Horse (bet alert),Watto's Mark,BELMONT PARK,3,1.48,Y,,,0.48,Y,https://x.com/TheFormAnalystX/status/2073237973358022841
+2026-07-11,Horse (bet alert),Dracena,DOOMBEN,2,2.06,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075768970821681662
+2026-07-11,Horse (bet alert),Morning Thunder,BELMONT PARK,1,2.39,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770518503076198
+2026-07-11,Horse (bet alert),Mardusa,BELMONT PARK,3,2.96,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770518503076198
+2026-07-11,Horse (bet alert),Zourun Run,BELMONT PARK,6,2.79,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770518503076198
+2026-07-11,Horse (bet alert),Moonwalk,BELMONT PARK,8,4.01,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770518503076198
+2026-07-11,Horse (bet alert),Sir Now,CAULFIELD,7,3.0,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770554779598856
+2026-07-11,Horse (bet alert),Cavalry Man,DOOMBEN,3,2.94,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770610505105580
+2026-07-11,Horse (bet alert),Koruto,DOOMBEN,4,3.13,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770610505105580
+2026-07-11,Horse (bet alert),Let'sfacethemusic,DOOMBEN,5,2.36,Y,,,1.36,Y,https://x.com/TheFormAnalystX/status/2075770610505105580
+2026-07-11,Horse (bet alert),Chinqui,DOOMBEN,6,2.44,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770610505105580
+2026-07-11,Horse (bet alert),Yule Point,FANNIE BAY,3,1.75,Y,,,0.75,Y,https://x.com/TheFormAnalystX/status/2075770697184583855
+2026-07-11,Horse (bet alert),Press Express,FANNIE BAY,4,2.78,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770697184583855
+2026-07-11,Horse (bet alert),Bollon,FANNIE BAY,5,2.52,Y,,,1.52,Y,https://x.com/TheFormAnalystX/status/2075770697184583855
+2026-07-11,Horse (bet alert),Wrigley Field,GOLD COAST,1,1.87,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770764025082184
+2026-07-11,Horse (bet alert),Watermelon,GOLD COAST,3,2.3,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770764025082184
+2026-07-11,Horse (bet alert),Sort Cha Mess,GOLD COAST,5,1.64,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770764025082184
+2026-07-11,Horse (bet alert),Zousain's Choice,GOLD COAST,7,3.97,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770764025082184
+2026-07-11,Horse (bet alert),Word Game,MORPHETTVILLE PARKS,2,1.79,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770798623887792
+2026-07-11,Horse (bet alert),Pierroplane,MORPHETTVILLE PARKS,5,1.89,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770798623887792
+2026-07-11,Horse (bet alert),Skadoosh,MORPHETTVILLE PARKS,8,2.52,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770798623887792
+2026-07-11,Horse (bet alert),Misty Veil,NEWCASTLE,3,1.86,Y,,,0.86,Y,https://x.com/TheFormAnalystX/status/2075770830802583803
+2026-07-11,Horse (bet alert),Letters Patent,NEWCASTLE,4,1.1,Y,,,0.1,Y,https://x.com/TheFormAnalystX/status/2075770830802583803
+2026-07-11,Horse (bet alert),I'm Relevant,NEWCASTLE,5,1.33,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770830802583803
+2026-07-11,Horse (bet alert),Sacrify,RANDWICK,5,3.62,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770867355910225
+2026-07-11,Horse (bet alert),Petticoat,RANDWICK,6,1.84,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770867355910225
+2026-07-11,Horse (bet alert),Seven's,RANDWICK,8,3.55,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2075770867355910225
+2026-07-15,Horse (bet alert),Blue Willow,SANDOWN-HILLSIDE,6,2.67,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2077197946815488504
+2026-07-15,Horse (bet alert),Jarrito,WARWICK FARM,6,3.35,Y,,,2.35,Y,https://x.com/TheFormAnalystX/status/2077197976817283255
+2026-07-15,Horse (bet alert),Silent Shares,SANDOWN-HILLSIDE,3,2.5,Y,4.2,,1.5,Y,https://x.com/TheFormAnalystX/status/2077222838243831923
+2026-07-15,Horse (bet alert),Mamushka,WARWICK FARM,7,3.01,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2077277468827025720
+2026-07-15,Horse (bet alert),Esta Mirando,BUNBURY,7,3.8,Y,,,2.8,Y,https://x.com/TheFormAnalystX/status/2077277898848026843
+2026-07-15,Horse (bet alert),He'll Rip,SANDOWN-HILLSIDE,8,4.7,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2077277943131472180
+2026-07-16,Horse (bet alert),Alien Angel,CRANBOURNE,3,2.97,Y,3.2,,1.97,Y,https://x.com/TheFormAnalystX/status/2077605313646350473
+2026-07-16,Horse (bet alert),Decanted,CRANBOURNE,8,2.93,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2077605313646350473
+2026-07-16,Horse (bet alert),Tough Guy,GRAFTON,6,2.49,Y,3.7,,1.49,Y,https://x.com/TheFormAnalystX/status/2077605356734439590
+2026-07-16,Horse (bet alert),Mister Bianco,GRAFTON,8,2.5,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2077605356734439590
+2026-07-16,Horse (bet alert),Divine Justice,IPSWICH,4,1.89,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2077605393015157086
+2026-07-16,Horse (bet alert),Century Song,KEMBLA GRANGE,7,1.47,Y,2.7,,0.47,Y,https://x.com/TheFormAnalystX/status/2077605425244156384
+2026-07-16,Horse (bet alert),Rocking In Vegas,PINJARRA,5,2.85,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2077605462753919402
+2026-07-17,Horse (bet alert),Mission Taichi,MILDURA,2,3.16,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2077949641543540899
+2026-07-17,Horse (bet alert),Zorro's Flight,MILDURA,8,3.32,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2077949641543540899
+2026-07-17,Horse (bet alert),Extrio,GOULBURN,7,2.56,Y,4.2,,1.56,Y,https://x.com/TheFormAnalystX/status/2077949691199943040
+2026-07-18,Horse (bet alert),Celestial Deal,GOSFORD,7,2.01,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2078281540648489339
+2026-07-18,Horse (bet alert),Wolfy,MORPHETTVILLE PARKS,5,1.55,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2078281582566318146
+2026-07-18,Horse (bet alert),Embrace The Wind,ROSEHILL,2,1.85,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2078281624694009960
+2026-07-18,Horse (bet alert),Ballpark,ROSEHILL,4,1.52,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2078281624694009960
+2026-07-25,Horse (bet alert),Cavalry Girl,MORPHETTVILLE,6,2.5,Y,,,1.5,Y,https://x.com/TheFormAnalystX/status/2080823048274694604
+2026-07-25,Horse (bet alert),So You Pence,RANDWICK,10,2.84,Y,4.5,,1.84,Y,https://x.com/TheFormAnalystX/status/2080823179782881332
+2026-07-25,Horse,Cosmic Crusader,,,2.25,Y,,,1.25,Y,
+2026-07-26,Horse (bet alert),Azonto,DEVONPORT SYNTHETIC,4,2.22,Y,3,,1.22,Y,https://x.com/TheFormAnalystX/status/2081188035086229555
+2026-07-26,Horse (bet alert),God's Grin,KALGOORLIE,3,1.71,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2081188072134455726
+2026-07-26,Horse (bet alert),Door Buster,KALGOORLIE,5,2.35,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2081188072134455726
+2026-07-26,Horse (bet alert),Diamond Eye,SALE,2,1.81,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2081188105311433058
+2026-07-26,Horse (bet alert),Alamagan,SAPPHIRE COAST,5,2.5,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2081188142565163047
+2026-07-26,Horse (bet alert),Oohlalouvre,SUNSHINE COAST,5,1.82,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2081188178917208567
+2026-07-29,Horse (bet alert),Mai Aloha,BELMONT PARK,7,2.93,Y,2.0,,1.93,Y,https://x.com/TheFormAnalystX/status/2082312927416324237
+2026-07-29,Horse (bet alert),Dust Cloud,EAGLE FARM,9,3.18,Y,3.3,,2.18,Y,https://x.com/TheFormAnalystX/status/2082312961616662967
+2026-07-29,Horse (bet alert),Empress Of The Sun,SANDOWN-HILLSIDE,5,1.41,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2082313002578247799
+2026-07-30,Horse (bet alert),Our Justify,BENDIGO,5,2.97,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2082629033289015399
+2026-07-30,Horse (bet alert),Three Arrows,ILLAWARRA GRANGE,8,9.65,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2082629063181767131
+2026-07-31,Horse (bet alert),I Can Help,ROCKHAMPTON,6,2.71,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2082975287533510800
+2026-07-31,Horse (bet alert),Raven's Silver,WANGARATTA,7,3.47,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2082975330814570959
+2026-07-31,Horse (bet alert),Tango Rhythm,CARNARVON,1,2.06,Y,2.2,,1.06,Y,https://x.com/TheFormAnalystX/status/2083010613362713042
+2026-07-31,Horse (bet alert),Magic Carats,CARNARVON,3,2.39,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083010613362713042
+2026-08-01,Horse (bet alert),Sherpa Express,BELMONT PARK,6,3.43,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083343206448800085
+2026-08-01,Horse (bet alert),Galano,DOOMBEN,3,1.81,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083348222031139019
+2026-08-01,Horse (bet alert),North Pole,DOOMBEN,7,3.52,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083348222031139019
+2026-08-01,Horse (bet alert),Covert Action,FLEMINGTON,2,3.55,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083348310434431433
+2026-08-01,Horse (bet alert),Nozomu,GOLD COAST,1,2.47,Y,3.4,,1.47,Y,https://x.com/TheFormAnalystX/status/2083348358064914724
+2026-08-01,Horse (bet alert),Sir Don,GOLD COAST,2,1.94,Y,5.2,,0.94,Y,https://x.com/TheFormAnalystX/status/2083348358064914724
+2026-08-01,Horse (bet alert),Yattazou,GOLD COAST,3,1.85,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083348358064914724
+2026-08-01,Horse (bet alert),Nails And Pride,GOLD COAST,4,2.25,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083348358064914724
+2026-08-01,Horse (bet alert),Street Legal,MORPHETTVILLE PARKS,1,2.49,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083348393938817123
+2026-08-01,Horse (bet alert),Southerly Buster,NEWCASTLE,7,1.95,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083348430437707880
+2026-08-01,Horse (bet alert),Balastier ( Looks a good multi filler ),DARWIN,7,2.0,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2083348525765873807
+2026-08-01,Horse,"Royal Insignia (2nd, promo)",,,12,Y,7.5,,11,Y,
+2026-08-06,Horse,Lingani,,,8,N,,,-1,Y,
+2026-08-08,Horse,Ninja,,,3.8,Y,5.0,,2.8,Y,
+2026-08-13,Horse,Evaporate,,,6,N,,,-1,Y,
+2026-08-13,Horse,Feroce,,,10,N,,,-1,Y,
+2026-08-15,Horse (bet alert),Duchess Zou,CAULFIELD,4,2.08,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2088420771052003557
+2026-08-15,Horse (bet alert),Natural Fling,CAULFIELD,6,2.86,Y,,,1.86,Y,https://x.com/TheFormAnalystX/status/2088420771052003557
+2026-08-15,Horse (bet alert),Braveheart,DOOMBEN,7,2.11,Y,,,1.11,Y,https://x.com/TheFormAnalystX/status/2088420813238350094
+2026-08-15,Horse (bet alert),Blue Door,ROSEHILL,8,2.45,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2088420850936721791
+2026-08-15,Horse,Big Wigs,,,7,N,,,-1,Y,
+2026-08-15,Horse,Sassy Little Miss,,,6,N,,,-1,Y,
+2026-08-22,Horse (bet alert),Let'sfacethemusic,DOOMBEN,6,2.59,Y,,,1.59,Y,https://x.com/TheFormAnalystX/status/2090946439157551449
+2026-08-22,Horse (bet alert),Mrs Goldberg,RANDWICK,2,3.0,Y,4.5,,2.0,Y,https://x.com/TheFormAnalystX/status/2090946475882881146
+2026-08-22,Horse (bet alert),Le Troisir,RANDWICK,3,4.51,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2090946475882881146
+2026-08-22,Horse (bet alert),Nearco Frod,SANDOWN-HILLSIDE,3,2.79,Y,,,1.79,Y,https://x.com/TheFormAnalystX/status/2090946513224818994
+2026-08-22,Horse (bet alert),First Chorus,SANDOWN-HILLSIDE,4,1.84,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2090946513224818994
+2026-08-22,Horse (bet alert),Shooting Brake,SANDOWN-HILLSIDE,5,2.62,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2090946513224818994
+2026-08-22,Horse,"Sheza Alibi (2nd, promo)",,,3.4,Y,,,2.4,Y,
+2026-08-22,Horse,Apocalyptic,,,2.3,N,,,-1,Y,
+2026-08-29,Horse (bet alert),Grinzinger Champ,EAGLE FARM,7,2.08,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2093556130547138911
+2026-08-29,Horse (bet alert),Polyglot,EAGLE FARM,8,2.62,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2093556130547138911
+2026-08-29,Horse (bet alert),Braveheart,EAGLE FARM,10,2.32,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2093556130547138911
+2026-08-29,Horse (bet alert),Extremely Rowdy,MORPHETTVILLE,4,3.16,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2093556170510467485
+2026-08-29,Horse,Beiwacht (price from reply),,,6.5,Y,,,5.5,Y,
+2026-09-02,Horse,My Gladiola,,,10,Y,,,9,Y,
+2026-09-05,Horse,Tempted,,,2.0,Y,,,1.0,Y,
+2026-09-05,Horse,Ceolwulf,,,3.6,N,,,-1,Y,
+2026-09-12,Horse (bet alert),Haida Gwaii,BELMONT PARK,7,3.48,Y,5.5,,2.48,Y,https://x.com/TheFormAnalystX/status/2098583447761834410
+2026-09-12,Horse (bet alert),Eviction Notice,KEMBLA GRANGE,6,1.84,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2098583488899473505
+2026-09-12,Horse (bet alert),Eagle Express,ROSEHILL,10,1.7,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2098583541030567975
+2026-09-12,Horse (bet alert),St Gotthard,ROSEHILL,8,2.3,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2098584364884148733
+2026-09-12,Horse (bet alert),Butternut Princess,FLEMINGTON,9,5.0,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2098585341657837937
+2026-09-12,Horse (bet alert),Heroic Deed,ROSEHILL,2,3.2,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2098598643234418969
+2026-09-19,Horse,Birdman (price from reply),,,6.15,Y,,,5.15,Y,
+2026-09-21,AFL,Walsh Brownlow top 10,,,51,N,,,-1,Y,
+2026-09-21,AFL,Walsh Brownlow top 20,,,3.75,N,,,-1,Y,
+2026-09-25,AFL,Ashcroft Norm Smith,,,5.5,N,,,-1,Y,
+2026-09-25,AFL,Brayshaw Norm Smith,,,17,N,,,-1,Y,
+2026-09-25,AFL,Cameron first goal,,,10.5,Y,,,9.5,Y,
+2026-09-25,AFL,Treacy first goal,,,11,N,,,-1,Y,
+2026-09-25,Horse,Shameful Impulse top 2,,,4,N,,,-1,Y,
+2026-09-26,Horse,Starzintheireyes,,,2.05,N,,,-1,Y,
+2026-09-26,Horse,Lazzura,,,2.1,Y,,,1.1,Y,
+2026-09-26,Horse,St Gotthard,,,4.2,N,,,-1,Y,
+2026-09-26,Horse,Ferivia,,,14,N,,,-1,Y,
+2026-09-27,Horse,Lara Antipova,,,3,N,,,-1,Y,
+2026-09-27,Horse,Another Wil,,,7,N,,,-1,Y,
+2026-09-27,Horse,Beiwacht,,,3.1,N,,,-1,Y,
+2026-10-03,Horse,Unleeshing,,,2.2,Y,,,1.2,Y,
+2026-10-03,Horse,Sir Delius,,,3,N,,,-1,Y,
+2026-10-03,Horse,Ruska Roma,,,13,N,,,-1,Y,
+2026-10-03,Horse,Vallice,,,5,N,,,-1,Y,
+2026-10-03,Horse,Gold Coast Belle,,,2.35,N,,,-1,Y,
+2026-10-03,Horse,The Next Episode,,,3,N,,,-1,Y,
+2026-10-03,Horse,Autumn Boy,,,4,N,,,-1,Y,
+2026-10-09,Horse (bet alert),Kurithea,CANBERRA,4,2.33,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108404925709586640
+2026-10-09,Horse (bet alert),Behaviour,CRANBOURNE,7,2.9,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108404978738213146
+2026-10-09,Horse (bet alert),Novalargo,LAUNCESTON,4,2.65,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108405018533740656
+2026-10-09,Horse (bet alert),Simply Deep,LAUNCESTON,6,1.43,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108405018533740656
+2026-10-10,Horse (bet alert),So Si God,ASCOT,4,3.27,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108730114972484065
+2026-10-10,Horse (bet alert),Holler Nuff,ASCOT,8,2.32,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108730114972484065
+2026-10-10,Horse (bet alert),Bargain Boy,MORPHETTVILLE,5,2.61,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108730166558232773
+2026-10-10,Horse (bet alert),Omolong,ROSEHILL,5,1.83,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108730227006587281
+2026-10-10,Horse (bet alert),Headley Grange,ROSEHILL,8,3.93,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108730227006587281
+2026-10-10,Horse (bet alert),Point Barrow,CAULFIELD,5,1.96,Y,,,0.96,Y,https://x.com/TheFormAnalystX/status/2108730288461496713
+2026-10-10,Horse (bet alert),Steparty,CAULFIELD,10,2.53,N,,,-1,Y,https://x.com/TheFormAnalystX/status/2108730288461496713
+2026-10-10,Horse,Barrengarry,,,3,N,,,-1,Y,
+2026-10-17,Horse,Ferivia,,,76,N,,,-1,Y,
+2026-10-17,Horse,Ohope Wins,,,18,N,,,-1,Y,
+2026-10-17,Horse,She's A Hustler,,,15,N,,,-1,Y,
+2026-10-17,Horse,Wine Dark Sea,,,9,N,,,-1,Y,
+2026-10-17,Horse,Ektifire,,,35,N,,,-1,Y,
+2026-10-17,Horse,Russian Rock,,,3.5,N,,,-1,Y,
+2026-10-17,Horse,Unleeshing,,,3.5,Y,,,2.5,Y,
+2026-10-17,Horse,Cavalry Girl,,,3,Y,,,2,Y,
+2026-10-17,Horse,Beiwacht,,,3,N,,,-1,Y,
+2026-10-23,Horse,Esmahli,,,3,Y,,,2,Y,
+2026-10-24,Horse,Stokke,,,35,Y,,,34,Y,
+2026-10-24,Horse,Mcgaw,,,27,N,,,-1,Y,
+2026-10-24,Horse,Perilous Fighter,,,41,N,,,-1,Y,
+2026-10-24,Horse,Unflinching,,,41,N,,,-1,Y,
+2026-10-24,Horse,Rey Magnerio,,,10,N,,,-1,Y,
+2026-10-24,Horse,Another Wil,,,9,N,,,-1,Y,
+2026-10-24,Horse,On Display,,,14,N,,,-1,Y,
+2026-10-24,Horse,Birdman,,,14,N,,,-1,Y,
+2026-10-24,Horse,Land Legend,,,50,N,,,-1,Y,
+2026-10-24,Horse,Central Europe,,,3.9,Y,,,2.9,Y,
+2026-10-24,Horse,Tom Kitten,,,3.3,N,,,-1,Y,
+2026-10-24,Horse,Verona Rose,,,7.5,N,,,-1,Y,
+2026-10-24,Horse,Brave One,,,19,N,,,-1,Y,
+2026-10-24,Horse,Athanatos,,,31,N,,,-1,Y,
+2026-10-24,Horse,Crescent King,,,3.2,N,,,-1,Y,
+2026-10-25,Horse,El Rocko,,,4,N,,,-1,Y,
+2026-10-31,Horse,Ruination,,,3.1,Y,,,2.1,Y,
+2026-10-31,Horse,Perisher,,,2.2,N,,,-1,Y,
+2026-10-31,Horse,Ninja,,,4.5,N,,,-1,Y,
+2026-10-31,Horse,Barrengarry,,,3.8,N,,,-1,Y,
+2026-10-31,Horse,The Roaring Sun,,,5,Y,,,4,Y,
+2026-10-31,Horse,Strong Tempo,,,23,N,,,-1,Y,
+2026-10-31,Horse,Regal Ambition,,,2.25,Y,,,1.25,Y,
+2026-10-31,Horse,Santono Glow,,,5,N,,,-1,Y,
+2026-10-31,Horse,Steel Will,,,51,N,,,-1,Y,
+2026-10-31,Horse,Stormy Marco,,,5,Y,,,4,Y,
+2026-10-31,Horse,True Tone,,,21,N,,,-1,Y,
+2026-10-31,Horse,Unleeshing,,,10,N,,,-1,Y,
+2026-11-03,Horse,Seaticflash,,,2.7,N,,,-1,Y,
+2026-11-05,Horse,Proxima Dea,,,2.5,Y,,,1.5,Y,
+2026-11-07,Horse,Defiantly,,,4.6,N,,,-1,Y,
+2026-11-07,Horse,Pinhole,,,3.1,Y,,,2.1,Y,
+2026-11-07,Horse,Piastri,,,26,N,,,-1,Y,
+2026-11-07,Horse,Vivy Air,,,3.7,N,,,-1,Y,
+2026-11-07,Horse,Caballus,,,11,N,,,-1,Y,
+2026-11-07,Horse,Omni Man,,,12,N,,,-1,Y,
+2026-11-07,Horse,Educated,,,4.6,N,,,-1,Y,
+2026-11-07,Horse,Brave Design,,,11,N,,,-1,Y,
+2026-11-07,Horse,Verdoux,,,12,N,,,-1,Y,
+2026-11-07,Horse,Athanatos,,,71,N,,,-1,Y,
+2026-11-07,Horse,Welcometotheshow,,,10.5,N,,,-1,Y,
+2026-11-07,Horse,Plymouth,,,10,N,,,-1,Y,
+2026-11-07,Horse,Show Business,,,5,N,,,-1,Y,
+2026-11-07,Horse,Beatty,,,1.9,Y,,,0.9,Y,
+2026-11-07,Horse,Roulette King,,,11,N,,,-1,Y,
+2026-11-14,Horse,Affluential,,,91,N,,,-1,Y,
+2026-11-14,Horse,Ferivia,,,12,N,,,-1,Y,
+2026-11-14,Horse,Strong Tempo,,,8.5,N,,,-1,Y,
+2026-11-14,Horse,Ciaron's Star,,,9,N,,,-1,Y,
+2026-11-14,Horse,Aroused,,,6.5,N,,,-1,Y,
+2026-11-14,Horse,Caddington,,,11,N,,,-1,Y,
+2026-11-14,Horse,Splash Back,,,20,N,,,-1,Y,
+2026-11-14,Horse,Pericles,,,5,N,,,-1,Y,
+2026-11-14,Horse,She's A Hustler,,,13,N,,,-1,Y,
+2026-11-14,Horse,Olympian,,,6,N,,,-1,Y,
+2026-11-14,Horse,Brave One,,,14,N,,,-1,Y,
+2026-11-14,Horse,Infancy,,,7,N,,,-1,Y,
+2026-11-14,Horse,Navy Pilot,,,19,N,,,-1,Y,
+2026-11-21,Horse,Athena's Treasure,,,9,Y,10,,8,Y,
+2026-11-21,Horse,Gringotts,,,2.35,Y,,,1.35,Y,
+2026-11-21,Horse,Estremo,,,12,N,,,-1,Y,
+2026-11-21,Horse,Kovalica,,,35,N,,,-1,Y,
+2026-11-21,Horse,Naifah,,,7,N,,,-1,Y,
+2026-11-21,Horse,Charm Stone,,,13,N,,,-1,Y,
+2026-11-21,Horse,The Autumn Affair,,,10,N,,,-1,Y,
+2026-11-21,Horse,Warnie,,,3.6,N,,,-1,Y,
+2026-11-28,Horse,Esmahli,,,5,N,,,-1,Y,
+2026-11-28,Horse,Tavros,,,9,N,,,-1,Y,
+2026-11-28,Horse,Ruination,,,5.5,N,,,-1,Y,
+2026-11-28,Horse,Rey Magnerio,,,4,Y,,,3,Y,
+2026-12-04,Horse,Chandler,,,2,Y,,,1,Y,
+2026-12-12,Horse,River Mersey,,,2.5,N,,,-1,Y,
+2026-12-12,Horse,Roscomain Bill,,,2.85,N,,,-1,Y,
+2026-12-12,Horse,Adenauer,,,4.4,N,,,-1,Y,
+2026-12-12,Horse,Tikiroo,,,101,N,,,-1,Y,
+2026-12-12,Horse,Decorum,,,4,Y,2.8,,3,Y,
+2026-12-12,Horse,Rey Magnerio,,,4.6,N,,,-1,Y,
+2026-12-19,Horse,Estremo,,,5.5,Y,,,4.5,Y,
+2026-12-19,Horse,Esmahli,,,3.5,Y,,,2.5,Y,
+2026-12-19,Horse,Which Floor,,,5,N,,,-1,Y,
+2026-12-19,Horse,Give It A Year,,,3.3,N,,,-1,Y,
+2026-12-19,Horse,Bel Mezyaan,,,6,N,,,-1,Y,
+2026-12-19,Horse,American Eagle,,,2.5,Y,,,1.5,Y,
+2026-08-01,Horse (bet alert),Grande Terre,MORPHETTVILLE PARKS,9,,N,,,,N - no price,
+,No price,"Doomben Cup: She's A Hustler, Vauban",,,,,,,,N - no price,
+,No price,"19 Sep Randwick/Caulfield 6 horses: Bangkok Hottie, Bangkok Hottie won",,,,1 won,,,,N - no price,
+,No price,"19 Sep bias picks: Bridal Waltz, Linderman, Evaporate",,,,,,,,N - no price,
+,No price,25 Sep Valley R2-R4: 3 horses,,,,,,,,N - no price,
+,No price,3 Nov Melbourne Cup day + Randwick: 13 horses,,,,,,,,N - no price,
+,No price,7 Nov She's Supreme each way (ran 3rd),,,,,,,,N - no price,
+,No price,"19 Dec US sports: BYU, Rockets, Bears, Eagles, Texas over, Iowa",,,,5 won,,,,N - no price,
+,No price,13 Jun Morocco small play,,,,,,,,N - no price,
+,No price,7 May AFL SGM and 6 Jun World Cup multi (image only),,,,,,,,N - no price,
