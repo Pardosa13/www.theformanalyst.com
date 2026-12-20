@@ -12,6 +12,8 @@ deploys the live site.
 `docs/backend/README.md` and `docs/frontend/README.md` say what each Python
 file and each page does. Read those rather than guessing from file names.
 `docs/strategy-rethink-todo.md` holds the decisions log and parked work.
+For help writing posts for the X account (@TheFormAnalystX), read
+`docs/x-posting-guide.md` first.
 
 ## Commands
 
