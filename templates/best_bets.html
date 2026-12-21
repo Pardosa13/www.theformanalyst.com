@@ -569,6 +569,8 @@
 <style>
   .super-bet-badge { display:inline-block; margin:4px 0 2px; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:800;
     color:#facc15; background:rgba(250,204,21,0.12); border:1px solid rgba(250,204,21,0.55); }
+  .colt-badge { display:inline-block; margin:4px 0 2px; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:800;
+    color:var(--text-primary); background:var(--accent-glow); border:1px solid var(--accent); }
   .rule-chip {
     display: inline-block; margin: 2px 0; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
     background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7;
@@ -594,6 +596,13 @@
   <p>A short-list to <strong>check against the replays</strong>, not sure things. Three trials from 9 Dec 2026 take the <strong>ML model's top pick</strong>, favourite or not: at <strong>$2&ndash;$3</strong>; when the favourite, the analyzer and PFAI all have it on top too; and when the ML has it <strong>10&ndash;20 points clear</strong> of its second pick. A pick marked <strong>&#11088; Super Bet</strong> is the $2&ndash;$3 ML pick that also fits at least one other rule (a trial from 9 Dec 2026). Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
      Three older rules were taken off on 17 Dec 2026 because they were losing: the favourite the ML also picks with at most one other rating agreeing (569 bets, down 13% at the starting price), the $2&ndash;$3 favourite the ML and PFAI both pick (35 bets, down 33%), and the ML pick that is not the favourite (50 bets, down 58%).
      The old place rules were taken off this page on 15 Nov 2026.</p>
+  <p><strong>&#128014; 3yo colt bets</strong> (trials from 21 Dec 2026). A <strong>colt</strong> is a male horse that has not been gelded. Backing every 3yo colt loses (786 bets, down 26% at the starting price). But a 3yo colt that the market or the ML rates best has won more often than its price says:</p>
+  <ul style="margin:0 0 6px 18px;padding:0">
+    <li><strong>3yo colt that is the favourite</strong>: 127 bets, won 47%, up $10 per $100 (Feb&ndash;Dec 2026). Other favourites lost $9&ndash;$15 per $100.</li>
+    <li><strong>ML top pick that is a 3yo colt</strong>: 38 bets, won 50%, up $25 per $100 (16 Oct&ndash;20 Dec 2026).</li>
+    <li><strong>3yo colt that is both</strong>: 30 bets, won 57%, up about $30 per $100 (16 Oct&ndash;20 Dec 2026). It also fits the two above.</li>
+  </ul>
+  <p>All at the starting price, picked after seeing the results, and on few bets: a trial to watch, not a proven winner. They are sent to Telegram like the Super Bets.</p>
 </div>
 
 <!-- Stat tiles -->
@@ -608,7 +617,7 @@
 <div class="filter-card" style="margin-bottom:24px">
   <h5 style="margin:0 0 6px;font-weight:700">📒 The Rules &amp; How They Tested</h5>
   <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px">
-    &ldquo;Tested&rdquo; is every runner that fit the rule in past races. The three 9 Dec trials were tested on 4&ndash;9 Dec 2026 only, at the starting price. Every rule was picked after seeing the results, which flatters it.
+    &ldquo;Tested&rdquo; is every runner that fit the rule in past races. The three 9 Dec trials were tested on 4&ndash;9 Dec 2026 only, at the starting price. The three 3yo colt trials were tested at the starting price: the favourite one on Feb&ndash;Dec 2026, the two ML ones on 16 Oct&ndash;20 Dec 2026. Every rule was picked after seeing the results, which flatters it.
     &ldquo;Live&rdquo; counts only picks shown on this page before the jump{% if record_since %}, from {{ record_since.strftime('%d %b %Y') }} when the current ML model took over{% endif %}, as win bets &mdash; that is the real test. Bets made under older models are left out.
     The favourite comes from live Ladbrokes odds, so a pick can come and go as the market moves.
     Ratings are the analyzer, PFAI, the time rating and the class rating.
@@ -669,6 +678,7 @@
     <strong style="color:var(--text-primary)">Dashed lines</strong> are the three trials added 9 Dec 2026. They count every race since the current ML model took over,
     not only picks shown here, so they start from that day. &ldquo;Favourite&rdquo; and the $2&ndash;$3 price use the last Ladbrokes price before the jump.
     The thick gold line is the <strong>&#11088; Super Bet</strong>, counted the same way.
+    The three <strong>&#128014; 3yo colt</strong> lines are solid: they count only picks shown here before the jump, so they start on 21 Dec 2026.
   </p>
   {% if chart_series %}
   <div class="rule-toggles" id="bbChartPeriods" style="margin-bottom:8px" role="group" aria-label="Time period">
@@ -874,6 +884,7 @@
                     {{ bet.horse_name }}
                     {% if bet.race_started %}<span class="edge-badge" title="This race has started. The pick shown was made before the jump.">Started</span>{% endif %}
                   </div>
+                  {% if bet.colt %}<div><span class="colt-badge" title="A 3yo colt (a male horse not gelded) that is the favourite or the ML top pick. A trial from 21 Dec 2026, not a sure thing.">&#128014; 3yo Colt</span></div>{% endif %}
                   {% if bet.super %}<div><span class="super-bet-badge" title="The ML pick at $2-$3 that fits at least one other rule. A trial from 9 Dec 2026, not a sure thing.">&#11088; Super Bet</span></div>{% endif %}
                   <div class="horse-form" title="Form, oldest to newest (x = spell)">Form {{ bet.last10 or '—' }}</div>
                   <div class="muted-note">{% if bet.bet_type == 'win' %}🏆 Suggested: WIN bet{% else %}🥉 Suggested: PLACE bet{% endif %} (Betfair price tested best)</div>

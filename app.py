@@ -12489,6 +12489,7 @@ def best_bets():
             'bet_type': best_bet_rules.bet_type(rules) if rules else None,
             'best_bet_routes': [rule.key for rule in rules],
             'super': best_bet_rules.is_super_bet([rule.key for rule in rules]),
+            'colt': best_bet_rules.is_colt_pick([rule.key for rule in rules]),
             'on_top': [label for key, label in (('ml', 'ML'), ('a', 'Analyzer'), ('pf', 'PFAI'),
                                                 ('t', 'Time rating'), ('w', 'Class rating'))
                        if signals and signals.get(key)],

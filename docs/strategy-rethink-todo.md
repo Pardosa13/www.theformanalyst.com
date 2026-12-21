@@ -80,6 +80,23 @@ Things decided but parked for a later phase. Tick them off as they land.
   -11%. Dropped. Analyzer note components (class drop, fast last race and 211
   others) gave no clean filter on either rule.
 
+## Decisions log (21 Dec 2026): 3yo colts
+- Read-only check of every settled race, Feb-Dec 2026 (about 82,000 runners).
+- Every 3yo colt backed blind: 786 bets, -25.7% SP, -12.7% Betfair. No edge;
+  the old "+50% ROI" figures in the analyzer notes and the Components table
+  are typed-in text, not a live count.
+- **Added** to Best Bets and Telegram as trials (`COLT_RULE_KEYS`):
+  - `colt3_fav` (3yo colt favourite): 127 bets, 47% won, +9.9% SP, +10.7%
+    Betfair (117 priced). Other favourites -9% to -15%.
+  - `colt3_mltop` (ML top pick is a 3yo colt, 16 Oct-20 Dec): 38 bets, 50%
+    won, +25.3% SP.
+  - `colt3_both` (favourite and ML top pick): 30 bets, 57% won, about +30% SP.
+  Tested on the starting-price favourite; live uses the Ladbrokes favourite.
+  Not Super Bet banners. A favourite that fits the LAY rule is not a colt pick.
+- 2yo colts left out: favourite 25 bets, -41% SP; the blind +15.8% is one
+  $31 winner.
+- Judge the colt rules at about 300 recorded bets.
+
 ## Decisions log (17 Dec 2026)
 - Read-only check of every Best Bets rule: picks recorded before the jump, and
   the ML's top pick in every race it scored before the jump since 16 Oct 2026

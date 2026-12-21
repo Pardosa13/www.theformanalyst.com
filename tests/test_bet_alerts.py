@@ -270,3 +270,28 @@ def test_send_telegram_without_premium_channel_sends_to_admin_only(monkeypatch):
                         lambda url, json, timeout: sent.append(json['chat_id']) or Ok())
     assert bet_alerts.send_telegram('hi') is True
     assert sent == ['111']
+
+
+def test_colt_picks_get_their_own_reminder_in_plain_words():
+    from types import SimpleNamespace
+    rules = [RULE['agree_ml_2to3'], RULE['colt3_mltop'], RULE['colt3_both']]
+    pick = {'horse': SimpleNamespace(horse_name='Young Stud', barrier=4), 'rules': rules, 'signals': {},
+            'lb': {'ladbrokes_fixed_win_price': 2.5}, 'runners': 9, 'lay': False}
+    assert bet_alerts.alert_kinds(pick) == ['colt']          # the colt rules are not Super Bet banners
+    pick_super = dict(pick, rules=[RULE['agree_ml_2to3'], RULE['agree_ml_gap'], RULE['colt3_mltop']])
+    assert bet_alerts.alert_kinds(pick_super) == ['super', 'colt']
+    assert bet_alerts.alert_kinds(dict(pick, rules=[LAY], lay=True)) == ['lay']
+    now = datetime(2026, 12, 21, 7, 0, tzinfo=timezone.utc)
+    meeting = SimpleNamespace(track='Doomben', meeting_name='261221_Doomben')
+    race = SimpleNamespace(race_number=5, distance='1400')
+    text = bet_alerts.message('colt', meeting, race, pick, now, now + timedelta(minutes=6))
+    assert text.startswith('\U0001f40e 3YO COLT BET: jumps in 6 min')
+    assert 'not been gelded' in text
+    assert 'favourite AND the ML top pick' in text
+    assert 'It is the ML top pick.' not in text                # 'both' already says it
+    only_ml = bet_alerts.message('colt', meeting, race, dict(pick, rules=[RULE['colt3_mltop']]), now,
+                                 now + timedelta(minutes=6))
+    assert 'It is the ML top pick.' in only_ml
+    assert 'not a proven winner' in text
+    off = bet_alerts.off_message('colt', meeting, race, pick['horse'], now, now + timedelta(minutes=4))
+    assert 'no longer a 3yo colt bet' in off

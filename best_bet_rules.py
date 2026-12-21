@@ -1,4 +1,18 @@
-"""Best Bets rules: trials on the ML model's top pick, plus one LAY rule.
+"""Best Bets rules: trials on the ML model's top pick, three 3yo colt trials, plus one LAY rule.
+
+21 Dec 2026: three 3yo colt trials added (COLT_RULE_KEYS). A colt is a male
+horse that has not been gelded. A read-only check of every settled race
+(about 82,000 runners, Feb-Dec 2026, starting price) found:
+- every 3yo colt, backed blind: 786 bets, -25.7% (no edge on its own);
+- a 3yo colt that is the favourite: 127 bets, 47% won, +9.9% (+10.7% at
+  Betfair after 8% on 117 of them), where other favourites lost 9-15%;
+- a 3yo colt that is the ML top pick (16 Oct - 20 Dec 2026): 38 bets, 50%
+  won, +25.3%;
+- both the favourite and the ML top pick: 30 bets, 57% won, about +30%.
+The favourite there was the starting-price favourite; live, it is the
+Ladbrokes favourite before the jump. Picked after seeing the results and
+on few bets, so not proven. 2yo colts were checked too and left out: as
+favourite they lost 41% (25 bets).
 
 17 Dec 2026: the three rules below that this history describes (favourite +
 ML "quiet", the $2-$3 favourite + ML + PFAI, and the ML pick that is not the
@@ -30,7 +44,7 @@ commission. What it found:
 
 The rule needs the live market (who is favourite), so picks are made and
 recorded when the Best Bets page is opened before the jump. Route keys
-start with "agree_": betfair_check.py counts every route that does not
+start with "agree_" or "colt3_": betfair_check.py counts every route that does not
 start with "place" or "lay" in the win record.
 
 The page also lists one LAY bet (LAY_RULES): a favourite to bet AGAINST.
@@ -56,6 +70,9 @@ class Rule:
     # over, worked out from stored prices (track_chart), not just the picks
     # recorded on the page.
     backfilled: bool = False
+    # False for a rule that does not need the runner to be the ML's top pick
+    # (the 3yo colt favourite), so a newer ML score never takes it off.
+    needs_ml_top: bool = True
 
 
 RULES = (
@@ -78,7 +95,27 @@ RULES = (
          'ML 10-20 pts clear', 'win', 56, 41.1, None, 2.0, None,
          'Added 9 Dec 2026 as a trial. 56 bets 4-9 Dec 2026: 23 won, +2.0% at the starting price. '
          'Under 2 points clear lost 39%; 20+ points clear lost 24% (prices too short).', backfilled=True),
+    # 3yo colt trials, added 21 Dec 2026 (see the module notes). Tested
+    # figures are at the starting price. A horse can fit more than one.
+    Rule('colt3_fav',
+         '3yo colt that is the favourite',
+         '3yo colt favourite', 'win', 127, 47.2, None, 9.9, None,
+         'Added 21 Dec 2026 as a trial. A colt is a male horse that has not been gelded. '
+         '127 bets Feb-Dec 2026: 60 won, +9.9% at the starting price (+10.7% at Betfair after 8%). '
+         'Other favourites lost 9-15% over the same races. Too few bets to trust.',
+         needs_ml_top=False),
+    Rule('colt3_mltop',
+         'ML top pick that is a 3yo colt',
+         '3yo colt ML pick', 'win', 38, 50.0, None, 25.3, None,
+         'Added 21 Dec 2026 as a trial. 38 bets 16 Oct-20 Dec 2026: 19 won, +25.3% at the starting price. '
+         "The ML's other top picks lost 9-24% over the same weeks. Nine weeks of races: too few to trust."),
+    Rule('colt3_both',
+         '3yo colt that is both the favourite and the ML top pick',
+         '3yo colt fav + ML pick', 'win', 30, 56.7, None, 30.0, None,
+         'Added 21 Dec 2026 as a trial. 30 bets 16 Oct-20 Dec 2026: 17 won, about +30% at the starting price. '
+         'The strongest of the three colt rules but the fewest bets. A horse here also fits the other two.'),
 )
+COLT_RULE_KEYS = ('colt3_fav', 'colt3_mltop', 'colt3_both')
 RULES_BY_KEY = {rule.key: rule for rule in RULES}
 ROUTE_KEYS = tuple(rule.key for rule in RULES)
 
@@ -156,6 +193,15 @@ def ratings_ranks(race):
     return out
 
 
+def is_three_year_old_colt(horse):
+    """True when the horse's form data says it is a 3yo colt (male, not gelded)."""
+    csv_data = _load(getattr(horse, 'csv_data', None))
+    if not isinstance(csv_data, dict):
+        return False
+    sex = str(csv_data.get('horse sex') or '').strip().lower()
+    return sex == 'colt' and _whole(csv_data.get('horse age')) == 3
+
+
 def _tab(horse):
     csv_data = _load(getattr(horse, 'csv_data', None))
     return _whole(csv_data.get('horse number')) if isinstance(csv_data, dict) else None
@@ -165,8 +211,8 @@ def race_signals(race):
     """Which top picks each runner holds: {horse_id: signals}, has_ratings.
 
     signals: a (analyzer top), ml (ML top), pf / t / w (PFAI, time and
-    weight-class rank 1), n4 (how many of a, pf, t, w) and ml_other (the ML's
-    top pick is a different runner). Scratched runners are left out.
+    weight-class rank 1), n4 (how many of a, pf, t, w), ml_other (the ML's
+    top pick is a different runner) and colt3 (the runner is a 3yo colt). Scratched runners are left out.
     has_ratings is False when the race has no saved PFAI ranks: the rules
     count ratings, so they make no picks there.
     """
@@ -195,6 +241,7 @@ def race_signals(race):
         s['n4'] = sum(1 for key in ('a', 'pf', 't', 'w') if s[key])
         s['ml_other'] = ml_top is not None and h.id != ml_top
         s['ml_gap'] = ml_gap if s['ml'] else None
+        s['colt3'] = is_three_year_old_colt(h)
         signals[h.id] = s
     return signals, has_ratings
 
@@ -207,10 +254,16 @@ def rules_for(signals, is_favourite, price, starters, has_ratings=True):
     the callers.
 
     The two favourite rules were dropped on 17 Dec 2026 (see the retired
-    keys above), so none is left; the favourite can still fit the ML pick
-    rules (ml_pick_rules_for).
+    keys above). The one left is the 3yo colt favourite (21 Dec 2026). A
+    favourite that fits the LAY rule is never also a colt pick: a horse is
+    never listed both to back and to bet against. The favourite can also fit
+    the ML pick rules (ml_pick_rules_for).
     """
-    return []
+    if not signals or not is_favourite or not signals.get('colt3'):
+        return []
+    if lay_rules_for(signals, True, has_ratings):
+        return []
+    return [RULES_BY_KEY['colt3_fav']]
 
 
 def not_favourite_rules_for(signals, is_favourite):
@@ -225,7 +278,8 @@ def ml_pick_rules_for(signals, is_favourite, price):
 
     price is its live Ladbrokes win price. ML pick at $2-$3; ML pick that is
     also the favourite and the analyzer and PFAI top pick; ML pick 10-20
-    points clear of the ML's second pick.
+    points clear of the ML's second pick. Then the 3yo colt trials (21 Dec
+    2026): the ML pick that is a 3yo colt, and one that is also the favourite.
     """
     if not signals or not signals.get('ml'):
         return []
@@ -237,6 +291,10 @@ def ml_pick_rules_for(signals, is_favourite, price):
     gap = signals.get('ml_gap')
     if gap is not None and 0.10 <= gap < 0.20:
         keys.append('agree_ml_gap')
+    if signals.get('colt3'):
+        keys.append('colt3_mltop')
+        if is_favourite:
+            keys.append('colt3_both')
     return [RULES_BY_KEY[key] for key in keys]
 
 
@@ -263,8 +321,8 @@ def stale_rule_keys(routes, signals):
 
     A pick is saved the first time it fits, often hours before the jump. The
     ML scores each race again close to the start and its top pick can change.
-    Every back rule needs the runner to be the ML's top pick; the lay rule
-    needs the ML to pick another runner. signals is None for a scratched
+    Every back rule but the 3yo colt favourite needs the runner to be the
+    ML's top pick; the lay rule needs the ML to pick another runner. signals is None for a scratched
     runner, which keeps no pick. The market is not checked here: who is
     favourite can only be read from live prices.
     """
@@ -277,7 +335,7 @@ def stale_rule_keys(routes, signals):
             stale.append(rule.key)
         elif rule.bet == 'lay' and not signals['ml_other']:
             stale.append(rule.key)
-        elif rule.bet != 'lay' and not signals['ml']:
+        elif rule.bet != 'lay' and rule.needs_ml_top and not signals['ml']:
             stale.append(rule.key)
     return stale
 
@@ -447,14 +505,22 @@ BACKFILLED_RULES = tuple(rule for rule in RULES if rule.backfilled)
 # on the pick and a line on the graph. On the champion's first 238 races
 # (4-9 Dec 2026, starting price): 79 bets, 38 won, +17.3%. Two or more
 # banners WITHOUT the $2-$3 one lost (15 bets, 4 won, -30.3%).
+# Only the three 9 Dec ML rules count toward it: the 3yo colt rules (21 Dec
+# 2026) are not banners for the Super Bet, so its record keeps meaning the same.
 SUPER_BET_KEY = 'super_bet'
 SUPER_BET_NAME = 'Super Bet: ML top pick at $2-$3 that fits at least one other rule'
 SUPER_BET_SHORT = '\u2b50 Super Bet'
+SUPER_BET_RULE_KEYS = ('agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap')
+
+
+def is_colt_pick(keys):
+    """True when the saved keys hold any 3yo colt rule."""
+    return any(key in COLT_RULE_KEYS for key in keys or ())
 
 
 def is_super_bet(keys):
     """True when the saved back-rule keys hold the $2-$3 ML pick and at least one more."""
-    back = {key for key in keys or () if key in RULES_BY_KEY}
+    back = {key for key in keys or () if key in SUPER_BET_RULE_KEYS}
     return 'agree_ml_2to3' in back and len(back) >= 2
 
 

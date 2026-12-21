@@ -553,5 +553,5 @@ class BetAlertSent(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     horse_id = db.Column(db.Integer, db.ForeignKey('horses.id', ondelete='CASCADE'), nullable=False, index=True)
-    kind = db.Column(db.String(20), nullable=False)   # 'super' or 'lay'
+    kind = db.Column(db.String(20), nullable=False)   # 'super', 'colt' or 'lay', plus '_off'
     sent_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)

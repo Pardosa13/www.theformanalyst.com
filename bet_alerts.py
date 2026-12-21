@@ -8,7 +8,7 @@ gets the live Ladbrokes prices and runs the Best Bets rules
 fits now, so a horse that drifts out is taken off and the last pass before
 the jump decides what is stored.
 
-Telegram (private chat, plus the premium channel when set), Super Bets and LAY bets only:
+Telegram (private chat, plus the premium channel when set), Super Bets, 3yo colt picks and LAY bets only:
 - a reminder when the jump is 3-10 minutes away, sent once;
 - an "OFF" message, once, when a horse already sent drops out before the jump.
 
@@ -76,14 +76,28 @@ def send_telegram(text):
     return any(results)
 
 
+ALERT_KINDS = ('super', 'colt', 'lay')
+
+# What each 3yo colt rule means, in plain words, for the Telegram message.
+COLT_MEANING = {
+    'colt3_fav': 'It is the favourite. Tested: 127 bets, won 47%, +$10 per $100 (Feb-Dec 2026).',
+    'colt3_mltop': 'It is the ML top pick. Tested: 38 bets, won 50%, +$25 per $100 (16 Oct-20 Dec 2026).',
+    'colt3_both': 'It is the favourite AND the ML top pick. Tested: 30 bets, won 57%, +$30 per $100 (16 Oct-20 Dec 2026).',
+}
+
+
 def alert_kinds(pick):
-    """Which reminders a pick gets: 'lay', 'super', or none."""
+    """Which reminders a pick gets: 'lay', or any of 'super' and 'colt', or none."""
     import best_bet_rules
     if pick['lay']:
         return ['lay']
-    if best_bet_rules.is_super_bet([rule.key for rule in pick['rules']]):
-        return ['super']
-    return []
+    keys = [rule.key for rule in pick['rules']]
+    kinds = []
+    if best_bet_rules.is_super_bet(keys):
+        kinds.append('super')
+    if best_bet_rules.is_colt_pick(keys):
+        kinds.append('colt')
+    return kinds
 
 
 def message(kind, meeting, race, pick, now_utc, start):
@@ -94,7 +108,7 @@ def message(kind, meeting, race, pick, now_utc, start):
     minutes = max(0, round((start - now_utc).total_seconds() / 60))
     jumps = start.astimezone(MELBOURNE_TZ).strftime('%-I:%M%p').lower()
     price = lb.get('ladbrokes_fixed_win_price')
-    head = '⭐ SUPER BET' if kind == 'super' else '\U0001f53b LAY BET (bet against it)'
+    head = {'super': '⭐ SUPER BET', 'colt': '\U0001f40e 3YO COLT BET'}.get(kind, '\U0001f53b LAY BET (bet against it)')
     distance = str(race.distance or '').strip()
     if distance.isdigit():
         distance += 'm'
@@ -103,8 +117,15 @@ def message(kind, meeting, race, pick, now_utc, start):
         f'{track} R{race.race_number}' + (f' ({distance})' if distance else '') + f', {jumps} Melb time',
         f'{horse.horse_name}' + (f' (barrier {horse.barrier})' if horse.barrier else '')
         + (f' at ${price:.2f}' if price else ''),
-        'Rules: ' + '; '.join(rule.short for rule in pick['rules']),
     ]
+    if kind == 'colt':
+        lines.append('A 3yo colt: a 3-year-old male horse that has not been gelded.')
+        colt_keys = [rule.key for rule in pick['rules'] if rule.key in COLT_MEANING]
+        # 'Both' says it all: the horse also fits the other two.
+        lines += [COLT_MEANING[key] for key in (['colt3_both'] if 'colt3_both' in colt_keys else colt_keys)]
+        lines.append('A trial on few bets, not a proven winner. Win bet.')
+    else:
+        lines.append('Rules: ' + '; '.join(rule.short for rule in pick['rules']))
     return '\n'.join(lines)
 
 
@@ -112,7 +133,7 @@ def off_message(kind, meeting, race, horse, now_utc, start):
     from scoring_integrity import MELBOURNE_TZ
     track = meeting.track or (meeting.meeting_name or '').split('_', 1)[-1]
     minutes = max(0, round((start - now_utc).total_seconds() / 60))
-    what = 'Super Bet' if kind == 'super' else 'LAY bet'
+    what = {'super': 'Super Bet', 'colt': '3yo colt bet'}.get(kind, 'LAY bet')
     return (f'\u274c OFF: {horse.horse_name} is no longer a {what}\n'
             f'{track} R{race.race_number}, jumps in {minutes} min '
             f'({start.astimezone(MELBOURNE_TZ).strftime("%-I:%M%p").lower()} Melb time)')
@@ -208,7 +229,7 @@ def run_pass(now_utc=None, dry_run=False, from_minutes=FROM_MINUTES, to_minutes=
         # A horse already sent that is no longer a pick: say so once.
         horses = {h.id: h for h in race.horses}
         for row in BetAlertSent.query.filter(BetAlertSent.horse_id.in_(list(horses)),
-                                             BetAlertSent.kind.in_(['super', 'lay'])).all() if horses else []:
+                                             BetAlertSent.kind.in_(list(ALERT_KINDS))).all() if horses else []:
             if (row.horse_id, row.kind) in on_now:
                 continue
             if BetAlertSent.query.filter_by(horse_id=row.horse_id, kind=row.kind + '_off').first():

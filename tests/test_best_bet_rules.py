@@ -37,7 +37,7 @@ def test_rule_keys_are_unique_never_inside_each_other_and_not_place_routes():
     assert len(keys) == len(set(keys))
     for key in keys:
         # betfair_check counts every route that does not start with "place" as a win bet.
-        assert key.startswith('agree_')
+        assert key.startswith(('agree_', 'colt3_'))
         assert len(key) <= 30                      # several must fit Prediction.best_bet_routes (100 chars)
         assert not any(key != other and key in other for other in keys)
     assert len(','.join(keys)) <= 100
@@ -48,7 +48,8 @@ def test_rule_keys_are_unique_never_inside_each_other_and_not_place_routes():
 def test_rules_dropped_on_17_dec_2026_no_longer_pick():
     """Favourite + ML "quiet", the $2-$3 favourite + ML + PFAI and the ML pick
     that is not the favourite were all losing, so they were taken off."""
-    assert _keys(bbr.RULES) == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap']
+    assert _keys(bbr.RULES) == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap',
+                                'colt3_fav', 'colt3_mltop', 'colt3_both']
     assert set(bbr.DROPPED_RULE_KEYS) == {'agree_ml_fav_quiet', 'agree_fav_ml_pf_2to3', 'agree_ml_not_fav'}
     assert not set(bbr.DROPPED_RULE_KEYS) & set(_keys(bbr.ALL_RULES))
     for sig in (_sig(ml=True), _sig(ml=True, pf=True), _sig(ml=True, a=True)):
@@ -71,9 +72,9 @@ def test_race_signals_read_the_top_picks_and_the_saved_ratings():
     assert has_ratings
     assert set(signals) == {1, 2, 3}                       # the scratched runner is left out
     assert signals[1] == {'a': True, 'ml': False, 'pf': False, 't': True, 'w': True, 'n4': 3, 'ml_other': True,
-                          'ml_gap': None}
+                          'ml_gap': None, 'colt3': False}
     assert signals[2] == {'a': False, 'ml': True, 'pf': True, 't': False, 'w': False, 'n4': 1, 'ml_other': False,
-                          'ml_gap': None}
+                          'ml_gap': None, 'colt3': False}
     assert signals[3]['n4'] == 0 and signals[3]['ml_other']
 
 
@@ -176,9 +177,12 @@ def test_chart_runs_a_line_per_rule_with_one_point_per_bet():
           (1,1,3.0,3.4),(2,5,3.0,3.0),(3,5,2.5,null),(4,1,2.0,null),(5,1,9.0,9.0);
     """)
     out = bbr.chart(s)
-    pick_2to3, all3, gap, super_bet, lay = out['series']
-    assert [x['key'] for x in out['series']] == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap', 'super_bet',
+    pick_2to3, all3, gap, colt_fav, colt_ml, colt_both, super_bet, lay = out['series']
+    assert [x['key'] for x in out['series']] == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap',
+                                                 'colt3_fav', 'colt3_mltop', 'colt3_both', 'super_bet',
                                                  'lay_fav_ml_other_3of4']
+    # The 3yo colt trials draw their line from picks recorded before the jump only.
+    assert all(not x.get('backfilled') and x['bets'] == 0 for x in (colt_fav, colt_ml, colt_both))
     # The 9 Dec trials take their line from every race the champion scored (track_chart):
     # with no champion there is none. Picks saved by dropped rules draw no line.
     assert all(x['backfilled'] and x['bets'] == 0 for x in (pick_2to3, all3, gap, super_bet))
@@ -323,3 +327,46 @@ def test_race_signals_give_the_ml_gap_to_the_top_pick_only():
                               prediction=SimpleNamespace(score=60, ml_score=0.5, ml_win_probability=0.28))]
     signals, _ = bbr.race_signals(SimpleNamespace(race_number=3, horses=horses, ratings_json=None))
     assert round(signals[1]['ml_gap'], 2) == 0.12 and signals[2]['ml_gap'] is None
+
+
+def test_three_year_old_colt_rules():
+    """21 Dec 2026: the 3yo colt that is the favourite, the ML top pick, or both."""
+    colt = _sig(colt3=True)
+    assert _keys(bbr.rules_for(colt, True, 2.5, 9)) == ['colt3_fav']           # favourite
+    assert bbr.rules_for(colt, False, 2.5, 9) == []                             # not the favourite
+    assert bbr.rules_for(_sig(), True, 2.5, 9) == []                            # not a colt
+    ml_colt = _sig(ml=True, colt3=True)
+    assert _keys(bbr.ml_pick_rules_for(ml_colt, False, 5.0)) == ['colt3_mltop']
+    assert _keys(bbr.ml_pick_rules_for(ml_colt, True, 5.0)) == ['colt3_mltop', 'colt3_both']
+    assert _keys(bbr.ml_pick_rules_for(ml_colt, True, 2.5)) == ['agree_ml_2to3', 'colt3_mltop', 'colt3_both']
+    assert bbr.ml_pick_rules_for(_sig(colt3=True), True, 2.5) == []             # not the ML pick
+    # The favourite that fits the LAY rule is never also a colt pick to back.
+    wary = _sig(a=True, pf=True, t=True, ml_other=True, colt3=True)
+    assert bbr.rules_for(wary, True, 2.5, 9) == []
+    assert _keys(bbr.lay_rules_for(wary, True)) == ['lay_fav_ml_other_3of4']
+
+
+def test_colt_rules_do_not_make_a_super_bet():
+    assert not bbr.is_super_bet(['agree_ml_2to3', 'colt3_mltop'])
+    assert not bbr.is_super_bet(['agree_ml_2to3', 'colt3_mltop', 'colt3_both'])
+    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_gap', 'colt3_mltop'])
+    assert bbr.is_colt_pick(['colt3_fav']) and not bbr.is_colt_pick(['agree_ml_2to3']) and not bbr.is_colt_pick(None)
+
+
+def test_race_signals_mark_three_year_old_colts():
+    def horse(hid, age, sex, ml):
+        return SimpleNamespace(id=hid, csv_data={'horse number': hid, 'horse age': age, 'horse sex': sex},
+                               is_scratched=False, prediction=SimpleNamespace(score=50, ml_score=ml))
+    race = SimpleNamespace(race_number=3, ratings_json=None, horses=[
+        horse(1, '3', 'Colt', 0.9), horse(2, '2', 'Colt', 0.5), horse(3, '3', 'Gelding', 0.4),
+        horse(4, 3, ' colt ', 0.3)])
+    signals, _ = bbr.race_signals(race)
+    assert [signals[i]['colt3'] for i in (1, 2, 3, 4)] == [True, False, False, True]
+
+
+def test_a_newer_ml_score_does_not_drop_the_colt_favourite():
+    """The colt favourite does not need the ML; the ML colt rules do."""
+    not_ml = _sig(ml_other=True, colt3=True)
+    assert bbr.stale_rule_keys('colt3_fav', not_ml) == []
+    assert sorted(bbr.stale_rule_keys('colt3_fav,colt3_mltop,colt3_both', not_ml)) == ['colt3_both', 'colt3_mltop']
+    assert bbr.stale_rule_keys('colt3_fav', None) == ['colt3_fav']             # scratched

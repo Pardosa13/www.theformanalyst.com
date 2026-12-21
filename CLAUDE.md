@@ -108,7 +108,7 @@ These exist because each one was broken before. Keep them intact.
 ### Best Bets
 
 `best_bet_rules.py` holds the current rules (three trials on the ML's top
-pick, plus one LAY rule; three losing rules were dropped on 17 Dec 2026 and
+pick, three 3yo colt trials added 21 Dec 2026, plus one LAY rule; three losing rules were dropped on 17 Dec 2026 and
 their keys kept in `DROPPED_RULE_KEYS`). They need live Ladbrokes prices. `bet_alerts.py` (a Railway cron, every 5
 minutes, about one pass a minute) works out and stores the picks of every race
 1-30 minutes from its real Ladbrokes jump, whether or not anyone is logged on.
@@ -128,7 +128,7 @@ shown on the ML Data page.
 
 Each is a root script with a `__main__` block, run as its own Railway cron
 service: `daily_run.py` (every 30 minutes: import, score, rescore, re-price),
-`odds_ingest.py` (live odds every 5 minutes), `bet_alerts.py` (stores Best Bets picks before each jump and sends Telegram reminders for Super Bets and LAY bets, every 5 minutes), `backtest.py` (weekly training, daily refit on other days),
+`odds_ingest.py` (live odds every 5 minutes), `bet_alerts.py` (stores Best Bets picks before each jump and sends Telegram reminders for Super Bets, 3yo colt picks and LAY bets, every 5 minutes), `backtest.py` (weekly training, daily refit on other days),
 `pattern_finder.py`, `calibrate.py`, `results_settle.py`, `afl_sync.py`,
 `mma_sync.py`. GitHub Actions run the tests, fetch AFL stats with R twice a day
 (committing `data/afl_2026_stats.csv` back to the repository), and run a weekly
