@@ -596,13 +596,6 @@
   <p>This page lists exactly what goes to Telegram: the <strong>&#11088; Super Bets</strong>, the <strong>&#128014; 3yo colt bets</strong> and the red <strong>LAY</strong> box. A short-list to <strong>check against the replays</strong>, not sure things.
      A Super Bet is the <strong>ML model's top pick at $2&ndash;$3</strong> that is also the favourite and the analyzer's and PFAI's top pick. When it is also <strong>10&ndash;20 points clear</strong> of the ML's second pick it is the strongest kind; without that, those picks have been close to break even, so check the form yourself.
      Other ML picks are still worked out and saved for the records, but no longer listed (19 Dec 2026). The $2&ndash;$3 pick 10&ndash;20 points clear without the other ratings agreeing was dropped then: 73 bets, 25 won, down $147 on $10 bets at the starting price.</p>
-  <p><strong>&#128014; 3yo colt bets</strong> (trials from 21 Dec 2026). A <strong>colt</strong> is a male horse that has not been gelded. Backing every 3yo colt loses (786 bets, down $26 per $100 at the starting price). But a 3yo colt that the market or the ML rates best has won more often than its price says:</p>
-  <ul style="margin:0 0 6px 18px;padding:0">
-    <li><strong>3yo colt that is the favourite</strong>: 127 bets, won 47%, up $10 per $100 (Feb&ndash;Dec 2026). Other favourites lost $9&ndash;$15 per $100.</li>
-    <li><strong>ML top pick that is a 3yo colt</strong>: 38 bets, won 50%, up $25 per $100 (16 Oct&ndash;20 Dec 2026).</li>
-    <li><strong>3yo colt that is both</strong>: 30 bets, won 57%, up about $30 per $100 (16 Oct&ndash;20 Dec 2026). It also fits the two above.</li>
-  </ul>
-  <p>All at the starting price, picked after seeing the results, and on few bets: a trial to watch, not a proven winner. &ldquo;Favourite&rdquo; here is the Ladbrokes favourite just before the jump.</p>
 </div>
 
 <!-- Stat tiles -->
@@ -616,7 +609,8 @@
 {% if races_without_prices %}<p style="font-size:12px;color:#fbbf24;margin:0 0 16px">⚠️ {{ races_without_prices }} race(s) still to run have no Ladbrokes prices yet, so they could not be checked. Refresh closer to race time.</p>{% endif %}
 
 <!-- Graph: running profit of each rule, one dot per bet (best_bet_rules.chart). -->
-{% set chart_series = record_chart.series|selectattr('bets')|list %}
+{# Every line gets a button, even with no settled bets yet, so a new rule can be seen. #}
+{% set chart_series = record_chart.series %}
 <div class="filter-card" style="margin-bottom:24px">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
     <div>
@@ -640,6 +634,7 @@
     The thick gold line is both together. They count every race since the current ML model took over, not only picks shown here, so they start from that day.
     &ldquo;Favourite&rdquo; and the $2&ndash;$3 price use the last Ladbrokes price before the jump.
     The three <strong>&#128014; 3yo colt</strong> lines are solid: they count only picks made before the jump from 21 Dec 2026, so they start then.
+    A button showing (0) has no finished bets yet. Its line starts with its first result.
   </p>
   {% if chart_series %}
   <div class="rule-toggles" id="bbChartPeriods" style="margin-bottom:8px" role="group" aria-label="Time period">
@@ -901,7 +896,7 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
   const holder = document.getElementById('bestBetsChartData');
   const canvas = document.getElementById('bestBetsChart');
   if (!holder || !canvas || typeof Chart === 'undefined') return;
-  const allSeries = JSON.parse(holder.textContent).filter((s) => s && s.history && s.history.length);
+  const allSeries = JSON.parse(holder.textContent).filter((s) => s && s.history);
   // The time buttons keep only bets whose race started inside the period and
   // restart each running total from $0 at the period's first bet.
   let days = 'all';
@@ -920,7 +915,7 @@ document.getElementById('post-btn').addEventListener('click', function (e) {
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = (v) => (v < 0 ? '-$' : '+$') + Math.abs(v).toFixed(2);
   // Lines avoid green and red: the dots use them for a bet that went your way or did not.
-  const pickColours = ['#60a5fa', '#facc15', '#c084fc', '#f472b6', '#94a3b8'];
+  const pickColours = ['#60a5fa', '#c084fc', '#f472b6', '#94a3b8'];
   const trackColours = ['#2dd4bf', '#e2e8f0', '#818cf8'];
   let pickIndex = 0;
   let trackIndex = 0;

@@ -110,6 +110,10 @@ def test_best_bets_records_routes_not_favourite_badges():
     template = Path('templates/best_bets.html').read_text()
     assert 'bet.super' in template and 'bet.colt' in template and 'bet.reason' in template
     assert 'id="superOnly"' not in template and 'id="ruleToggles"' not in template
+    # Every graph line has a button, even before its first settled bet, so the
+    # 3yo colt lines are on the graph from day one.
+    assert '{% set chart_series = record_chart.series %}' in template
+    assert 's.history.length);' not in template
 
 
 
