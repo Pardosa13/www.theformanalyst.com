@@ -593,65 +593,27 @@
 <!-- Page header -->
 <div class="bets-header">
   <h2>🎯 Best Bets &mdash; What The ML Picks</h2>
-  <p>A short-list to <strong>check against the replays</strong>, not sure things. Three trials from 9 Dec 2026 take the <strong>ML model's top pick</strong>, favourite or not: at <strong>$2&ndash;$3</strong>; when the favourite, the analyzer and PFAI all have it on top too; and when the ML has it <strong>10&ndash;20 points clear</strong> of its second pick. A pick marked <strong>&#11088; Super Bet</strong> is the $2&ndash;$3 ML pick that also fits at least one other rule (a trial from 9 Dec 2026). Horses to bet <strong>against</strong> are in the red LAY box, kept apart.
-     Three older rules were taken off on 17 Dec 2026 because they were losing: the favourite the ML also picks with at most one other rating agreeing (569 bets, down 13% at the starting price), the $2&ndash;$3 favourite the ML and PFAI both pick (35 bets, down 33%), and the ML pick that is not the favourite (50 bets, down 58%).
-     The old place rules were taken off this page on 15 Nov 2026.</p>
-  <p><strong>&#128014; 3yo colt bets</strong> (trials from 21 Dec 2026). A <strong>colt</strong> is a male horse that has not been gelded. Backing every 3yo colt loses (786 bets, down 26% at the starting price). But a 3yo colt that the market or the ML rates best has won more often than its price says:</p>
+  <p>This page lists exactly what goes to Telegram: the <strong>&#11088; Super Bets</strong>, the <strong>&#128014; 3yo colt bets</strong> and the red <strong>LAY</strong> box. A short-list to <strong>check against the replays</strong>, not sure things.
+     A Super Bet is the <strong>ML model's top pick at $2&ndash;$3</strong> that is also the favourite and the analyzer's and PFAI's top pick. When it is also <strong>10&ndash;20 points clear</strong> of the ML's second pick it is the strongest kind; without that, those picks have been close to break even, so check the form yourself.
+     Other ML picks are still worked out and saved for the records, but no longer listed (19 Dec 2026). The $2&ndash;$3 pick 10&ndash;20 points clear without the other ratings agreeing was dropped then: 73 bets, 25 won, down $147 on $10 bets at the starting price.</p>
+  <p><strong>&#128014; 3yo colt bets</strong> (trials from 21 Dec 2026). A <strong>colt</strong> is a male horse that has not been gelded. Backing every 3yo colt loses (786 bets, down $26 per $100 at the starting price). But a 3yo colt that the market or the ML rates best has won more often than its price says:</p>
   <ul style="margin:0 0 6px 18px;padding:0">
     <li><strong>3yo colt that is the favourite</strong>: 127 bets, won 47%, up $10 per $100 (Feb&ndash;Dec 2026). Other favourites lost $9&ndash;$15 per $100.</li>
     <li><strong>ML top pick that is a 3yo colt</strong>: 38 bets, won 50%, up $25 per $100 (16 Oct&ndash;20 Dec 2026).</li>
     <li><strong>3yo colt that is both</strong>: 30 bets, won 57%, up about $30 per $100 (16 Oct&ndash;20 Dec 2026). It also fits the two above.</li>
   </ul>
-  <p>All at the starting price, picked after seeing the results, and on few bets: a trial to watch, not a proven winner. They are sent to Telegram like the Super Bets.</p>
+  <p>All at the starting price, picked after seeing the results, and on few bets: a trial to watch, not a proven winner. &ldquo;Favourite&rdquo; here is the Ladbrokes favourite just before the jump.</p>
 </div>
 
 <!-- Stat tiles -->
 <div class="stat-row">
-  <div class="stat-tile s-primary"><h5>Picks</h5><h2>{{ total_bets }}</h2></div>
+  <div class="stat-tile s-primary"><h5>Super &amp; Colt Bets</h5><h2>{{ total_bets }}</h2></div>
   <div class="stat-tile s-info"><h5>Lay Bets</h5><h2>{{ lay_bets|length }}</h2></div>
   <div class="stat-tile s-success"><h5>Horses Scanned</h5><h2>{{ total_horses_scanned }}</h2></div>
   <div class="stat-tile s-warning"><h5>Time Window</h5><h2>{{ hours_back }}h</h2></div>
 </div>
 
-<!-- The rule: what the 15 Nov 2026 sweep found, and its live record (best_bet_rules.py). -->
-<div class="filter-card" style="margin-bottom:24px">
-  <h5 style="margin:0 0 6px;font-weight:700">📒 The Rules &amp; How They Tested</h5>
-  <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px">
-    &ldquo;Tested&rdquo; is every runner that fit the rule in past races. The three 9 Dec trials were tested on 4&ndash;9 Dec 2026 only, at the starting price. The three 3yo colt trials were tested at the starting price: the favourite one on Feb&ndash;Dec 2026, the two ML ones on 16 Oct&ndash;20 Dec 2026. Every rule was picked after seeing the results, which flatters it.
-    &ldquo;Live&rdquo; counts only picks shown on this page before the jump{% if record_since %}, from {{ record_since.strftime('%d %b %Y') }} when the current ML model took over{% endif %}, as win bets &mdash; that is the real test. Bets made under older models are left out.
-    The favourite comes from live Ladbrokes odds, so a pick can come and go as the market moves.
-    Ratings are the analyzer, PFAI, the time rating and the class rating.
-  </p>
-  <div class="record-wrap">
-    <table class="record-table">
-      <thead><tr><th>Rule</th><th>Suggested bet</th><th>Tested bets</th><th>Won</th><th>Placed</th><th>Win return</th><th>Place return</th><th>Live bets</th><th>Live won</th><th>Live win return (SP)</th><th>Live win return (Betfair)</th></tr></thead>
-      <tbody>
-      {% for rule in rules %}
-        {% set r = live_record.get(rule.key) %}
-        <tr data-rules="{{ rule.key }}">
-          <td class="rule-name">{{ rule.name }}{% if rule.note %}<div class="muted" style="font-size:11px;white-space:normal;max-width:320px">{{ rule.note }}</div>{% endif %}</td>
-          <td>{{ 'Win' if rule.bet == 'win' else 'Place' }}</td>
-          <td>{{ '{:,}'.format(rule.bets) }}</td>
-          <td>{{ "%.0f"|format(rule.win_pct) }}%</td>
-          <td>{% if rule.place_pct is not none %}{{ "%.0f"|format(rule.place_pct) }}%{% else %}<span class="muted">&ndash;</span>{% endif %}</td>
-          <td class="{{ 'pos' if rule.win_roi >= 0 else 'neg' }}">{{ "%+.1f"|format(rule.win_roi) }}%</td>
-          {% if rule.place_roi is not none %}<td class="{{ 'pos' if rule.place_roi >= 0 else 'neg' }}">{{ "%+.1f"|format(rule.place_roi) }}%</td>{% else %}<td class="muted">&ndash;</td>{% endif %}
-          {% if r %}
-          <td>{{ r.bets }}</td>
-          <td>{{ "%.0f"|format(r.strike_rate) }}%</td>
-          <td class="{{ 'pos' if r.roi_sp >= 0 else 'neg' }}">{{ "%+.1f"|format(r.roi_sp) }}%</td>
-          <td class="{% if r.roi_bsp is not none and r.roi_bsp >= 0 %}pos{% elif r.roi_bsp is not none %}neg{% else %}muted{% endif %}">{% if r.roi_bsp is not none %}{{ "%+.1f"|format(r.roi_bsp) }}%{% else %}&ndash;{% endif %}</td>
-          {% else %}
-          <td>0</td><td class="muted">&ndash;</td><td class="muted">&ndash;</td><td class="muted">&ndash;</td>
-          {% endif %}
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">Return = profit or loss per $100 bet. Betfair prices load once a month, so the live Betfair column fills in later.</p>
-  {% if races_without_prices %}<p style="font-size:12px;color:#fbbf24;margin:6px 0 0">⚠️ {{ races_without_prices }} race(s) still to run have no Ladbrokes prices yet, so they could not be checked. Refresh closer to race time.</p>{% endif %}
-</div>
+{% if races_without_prices %}<p style="font-size:12px;color:#fbbf24;margin:0 0 16px">⚠️ {{ races_without_prices }} race(s) still to run have no Ladbrokes prices yet, so they could not be checked. Refresh closer to race time.</p>{% endif %}
 
 <!-- Graph: running profit of each rule, one dot per bet (best_bet_rules.chart). -->
 {% set chart_series = record_chart.series|selectattr('bets')|list %}
@@ -660,7 +622,7 @@
     <div>
       <h5 style="margin:0 0 6px;font-weight:700">📈 How They Have Been Going</h5>
       <p style="font-size:13px;color:var(--text-muted);margin:0" id="bbChartSubtitle">
-        Running profit, one dot per bet, in race order. Tap a rule to show or hide it.
+        Running profit, one dot per bet, in race order. Tap a line to show or hide it.
       </p>
     </div>
     {% if chart_series %}
@@ -674,11 +636,10 @@
     <strong style="color:var(--text-primary)">Picks</strong>: a $10 win bet at the starting price.
     <strong style="color:#fb923c">Lay bets</strong>: risking $10 at the Betfair price.
     <span style="color:#22c55e">Green dot</span>: the bet went your way. <span style="color:#ef4444">Red dot</span>: it did not.
-    A horse that fits two rules counts once on each rule's line.
-    <strong style="color:var(--text-primary)">Dashed lines</strong> are the three trials added 9 Dec 2026. They count every race since the current ML model took over,
-    not only picks shown here, so they start from that day. &ldquo;Favourite&rdquo; and the $2&ndash;$3 price use the last Ladbrokes price before the jump.
-    The thick gold line is the <strong>&#11088; Super Bet</strong>, counted the same way.
-    The three <strong>&#128014; 3yo colt</strong> lines are solid: they count only picks shown here before the jump, so they start on 21 Dec 2026.
+    The lines match what goes to Telegram. <strong style="color:var(--text-primary)">Dashed lines</strong> are Super Bet A ($2&ndash;$3, all 3 agree, 10&ndash;20 points clear) and Super Bet B ($2&ndash;$3, all 3 agree, not 10&ndash;20 clear).
+    The thick gold line is both together. They count every race since the current ML model took over, not only picks shown here, so they start from that day.
+    &ldquo;Favourite&rdquo; and the $2&ndash;$3 price use the last Ladbrokes price before the jump.
+    The three <strong>&#128014; 3yo colt</strong> lines are solid: they count only picks made before the jump from 21 Dec 2026, so they start then.
   </p>
   {% if chart_series %}
   <div class="rule-toggles" id="bbChartPeriods" style="margin-bottom:8px" role="group" aria-label="Time period">
@@ -731,26 +692,6 @@
   </form>
 </div>
 
-<!-- Rule toggles: show or hide picks by rule. -->
-{% if total_bets > 0 %}
-{% set rule_colours = ['#facc15', '#00e5b0', '#60a5fa', '#c084fc', '#fb923c', '#f472b6', '#818cf8'] %}
-<div class="filter-card">
-  <span class="filter-label" id="ruleToggleNote">All rules on.</span>
-  <div class="rule-toggles" id="ruleToggles" style="margin-top:8px">
-    {% for rule in rules %}
-    <button type="button" class="rule-toggle on" data-rule="{{ rule.key }}" aria-pressed="true"><span class="rule-dot" style="background:{{ rule_colours[loop.index0 % rule_colours|length] }}"></span>{{ rule.short }}</button>
-    {% endfor %}
-    <button type="button" class="rule-toggle on" data-rule="all" aria-pressed="true">All</button>
-    {% set super_count = best_bets|selectattr('super')|list|length %}
-    <button type="button" class="rule-toggle super-only" id="superOnly" aria-pressed="false" title="Show only Super Bets: the ML pick at $2-$3 that fits at least one other rule.">&#11088; Super Bets only <span style="opacity:.7">({{ super_count }})</span></button>
-  </div>
-</div>
-<div class="no-bets-alert" id="noRulePicks" style="display:none">
-  <h4>No Picks For These Rules</h4>
-  <p>Tap a rule above to show its picks.</p>
-</div>
-{% endif %}
-
 <!-- LAY bets: favourites to bet AGAINST. Own box, own form, own button: never mixed with the picks. -->
 <div class="filter-card" style="margin-bottom:24px;border:2px solid #ef4444">
   <h5 style="margin:0 0 6px;font-weight:700;color:#ef4444">⛔ LAY BETS &mdash; Bet AGAINST These Horses ({{ lay_bets|length }})</h5>
@@ -797,6 +738,7 @@
                 {% if bet.race_started %}<span class="edge-badge" title="This race has started. It was listed before the jump.">Started</span>{% endif %}
               </div>
               <div class="muted-note" style="color:#ef4444;font-weight:700">⛔ LAY: bet AGAINST it. Do not back.</div>
+              <div class="muted-note" style="white-space:pre-line;max-width:360px">{{ bet.reason }}</div>
             </td>
             <td>{{ bet.meeting_name|replace('_', ' ') }}</td>
             <td>R{{ bet.race_number }} <span class="muted-note">{{ bet.distance }}</span></td>
@@ -830,8 +772,8 @@
 <!-- Picks / empty state -->
 {% if total_bets == 0 %}
 <div class="no-bets-alert">
-  <h4>No Picks</h4>
-  <p>No horse in today's meetings, or meetings uploaded in the last {{ hours_back }} hours, fits a rule right now.</p>
+  <h4>No Super Bets Or Colt Bets</h4>
+  <p>No horse in today's meetings, or meetings uploaded in the last {{ hours_back }} hours, is a Super Bet or a 3yo colt bet right now.</p>
   <p style="margin-bottom:4px;">Check:</p>
   <ul>
     <li>The meeting has been uploaded and run through the analyzer and the ML</li>
@@ -867,7 +809,7 @@
                 <th><input type="checkbox" class="select-all" aria-label="Select all in this race"></th>
                 <th>Horse</th>
                 <th>Last Start</th>
-                <th>Rule(s)</th>
+                <th>Why</th>
                 <th>Barrier</th>
                 <th>Weight</th>
                 <th>Jockey</th>
@@ -885,7 +827,7 @@
                     {% if bet.race_started %}<span class="edge-badge" title="This race has started. The pick shown was made before the jump.">Started</span>{% endif %}
                   </div>
                   {% if bet.colt %}<div><span class="colt-badge" title="A 3yo colt (a male horse not gelded) that is the favourite or the ML top pick. A trial from 21 Dec 2026, not a sure thing.">&#128014; 3yo Colt</span></div>{% endif %}
-                  {% if bet.super %}<div><span class="super-bet-badge" title="The ML pick at $2-$3 that fits at least one other rule. A trial from 9 Dec 2026, not a sure thing.">&#11088; Super Bet</span></div>{% endif %}
+                  {% if bet.super %}<div><span class="super-bet-badge" title="The ML pick at $2-$3 that the favourite, analyzer and PFAI also have on top. A trial from 9 Dec 2026, not a sure thing.">&#11088; Super Bet</span></div>{% endif %}
                   <div class="horse-form" title="Form, oldest to newest (x = spell)">Form {{ bet.last10 or '—' }}</div>
                   <div class="muted-note">{% if bet.bet_type == 'win' %}🏆 Suggested: WIN bet{% else %}🥉 Suggested: PLACE bet{% endif %} (Betfair price tested best)</div>
                 </td>
@@ -897,9 +839,7 @@
                   {% if bet.last_date %}<div class="evidence"><span class="muted">{{ bet.last_date }}</span></div>{% endif %}
                 </td>
                 <td>
-                  {% for rule in bet.rules %}
-                  <div><span class="rule-chip" title="Suggested bet: {{ rule.bet }}">{{ rule.name }}</span></div>
-                  {% endfor %}
+                  <div class="rule-checks" style="white-space:pre-line;max-width:380px">{{ bet.reason }}</div>
                   {% if bet.on_top %}<div class="rule-checks">On top of: {{ bet.on_top|join(' · ') }}</div>{% endif %}
                 </td>
                 <td>{{ bet.barrier }}</td>
@@ -939,77 +879,6 @@ document.querySelectorAll('.select-all').forEach(function (box) {
     this.closest('table').querySelectorAll('.bet-checkbox').forEach(cb => cb.checked = this.checked);
   });
 });
-// Rule toggles: tap a rule to show or hide its picks. A pick shows while any
-// of its rules is on. Hidden picks are unticked so they are never posted.
-(function () {
-  const bar = document.getElementById('ruleToggles');
-  if (!bar) return;
-  const buttons = Array.from(bar.querySelectorAll('button[data-rule]'));
-  const keys = buttons.map(b => b.dataset.rule).filter(k => k !== 'all');
-  // Super Bets only: show every Super Bet and nothing else, whatever the rule
-  // buttons say. Tapping a rule button turns it off again.
-  const superBtn = document.getElementById('superOnly');
-  let superOnly = false;
-  let on = new Set(keys);
-  try {
-    const saved = JSON.parse(localStorage.getItem('bestBetsRulesOn') || 'null');
-    if (Array.isArray(saved)) on = new Set(saved.filter(k => keys.includes(k)));
-    superOnly = localStorage.getItem('bestBetsSuperOnly') === '1';
-  } catch (e) { /* storage blocked: start with all on */ }
-
-  function apply() {
-    buttons.forEach(b => {
-      const active = !superOnly && (b.dataset.rule === 'all' ? on.size === keys.length : on.has(b.dataset.rule));
-      b.classList.toggle('on', active);
-      b.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-    if (superBtn) {
-      superBtn.classList.toggle('on', superOnly);
-      superBtn.setAttribute('aria-pressed', superOnly ? 'true' : 'false');
-    }
-    document.querySelectorAll('tr[data-rules]').forEach(tr => {
-      const show = superOnly ? tr.dataset.super === '1' : tr.dataset.rules.split(' ').some(k => on.has(k));
-      tr.style.display = show ? '' : 'none';
-      const cb = tr.querySelector('.bet-checkbox');
-      if (cb && !show) cb.checked = false;
-    });
-    let shown = 0;
-    document.querySelectorAll('.race-section[data-pick-group]').forEach(sec => {
-      const n = Array.from(sec.querySelectorAll('tr[data-rules]')).filter(tr => tr.style.display !== 'none').length;
-      sec.style.display = n ? '' : 'none';
-      shown += n;
-    });
-    document.querySelectorAll('.meeting-block[data-pick-group]').forEach(block => {
-      const any = Array.from(block.querySelectorAll('.race-section')).some(sec => sec.style.display !== 'none');
-      block.style.display = any ? '' : 'none';
-    });
-    const empty = document.getElementById('noRulePicks');
-    if (empty) empty.style.display = shown ? 'none' : '';
-    const note = document.getElementById('ruleToggleNote');
-    if (note) note.textContent = superOnly ? `Super Bets only. ${shown} picks.`
-      : !on.size ? 'No rules on.' : on.size === keys.length ? `All rules on. ${shown} picks.` : `${on.size} of ${keys.length} rules on. ${shown} picks.`;
-    try {
-      localStorage.setItem('bestBetsRulesOn', JSON.stringify(Array.from(on)));
-      localStorage.setItem('bestBetsSuperOnly', superOnly ? '1' : '0');
-    } catch (e) { /* ignore */ }
-  }
-  buttons.forEach(b => b.addEventListener('click', () => {
-    const k = b.dataset.rule;
-    if (superOnly) {                    // back to the rule buttons, with the tapped rule on
-      superOnly = false;
-      if (k === 'all') on = new Set(keys);
-      else on.add(k);
-      apply();
-      return;
-    }
-    if (k === 'all') on = new Set(keys);
-    else if (on.has(k)) on.delete(k);
-    else on.add(k);
-    apply();
-  }));
-  if (superBtn) superBtn.addEventListener('click', () => { superOnly = !superOnly; apply(); });
-  apply();
-})();
 document.getElementById('post-btn').addEventListener('click', function (e) {
   const selected = document.querySelectorAll('.bet-checkbox:checked').length;
   if (selected === 0) {

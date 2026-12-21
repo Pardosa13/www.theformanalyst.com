@@ -135,6 +135,7 @@ LAY_RULES = (
 )
 LAY_RULES_BY_KEY = {rule.key: rule for rule in LAY_RULES}
 ALL_RULES = RULES + LAY_RULES
+ALL_RULES_BY_KEY = {rule.key: rule for rule in ALL_RULES}
 
 # Rules that made picks for a short time and were taken off the page. Their
 # keys stay reserved so an old saved route is never mistaken for a new rule.
@@ -446,7 +447,8 @@ def chart(session, since=None):
             session.rollback()
     for rule in ALL_RULES:
         if rule.bet == 'lay' and SUPER_BET_KEY not in [x['key'] for x in series]:
-            series.append(backfilled.get(SUPER_BET_KEY) or _empty_series())
+            for k in SUPER_LINE_KEYS:
+                series.append(backfilled.get(k) or _empty_series(key=k))
         if rule.backfilled:
             series.append(backfilled.get(rule.key) or _empty_series(rule))
             continue
@@ -500,17 +502,60 @@ def chart(session, since=None):
 BACKFILLED_RULES = tuple(rule for rule in RULES if rule.backfilled)
 
 
-# Super Bet (9 Dec 2026): the ML pick at $2-$3 that fits at least one other
-# back rule, so it shows two or more banners. Not a rule of its own: a badge
+# Super Bet (9 Dec 2026): the ML pick at $2-$3 that also fits the "all 3
+# agree" rule (with or without 10-20 points clear). Narrowed 19 Dec 2026: the
+# $2-$3 + 10-20 clear pairing without all 3 agree was taken off after this
+# champion's recorded picks 10-19 Dec lost: 73 bets, 25 won, -$147 on $10 at
+# the starting price. Same run: $2-$3 + all 3 + 10-20 clear 22 bets, +$103;
+# $2-$3 + all 3 agree alone 32 bets, -$13. Too few bets to trust.
+# First version's notes: Not a rule of its own: a badge
 # on the pick and a line on the graph. On the champion's first 238 races
 # (4-9 Dec 2026, starting price): 79 bets, 38 won, +17.3%. Two or more
 # banners WITHOUT the $2-$3 one lost (15 bets, 4 won, -30.3%).
-# Only the three 9 Dec ML rules count toward it: the 3yo colt rules (21 Dec
-# 2026) are not banners for the Super Bet, so its record keeps meaning the same.
+# The 3yo colt rules (21 Dec 2026) play no part in it.
 SUPER_BET_KEY = 'super_bet'
-SUPER_BET_NAME = 'Super Bet: ML top pick at $2-$3 that fits at least one other rule'
-SUPER_BET_SHORT = '\u2b50 Super Bet'
-SUPER_BET_RULE_KEYS = ('agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap')
+SUPER_BET_NAME = 'Super Bets A and B together: ML top pick at $2-$3 that the favourite, analyzer and PFAI agree on'
+SUPER_BET_SHORT = '\u2b50 Super Bets A + B'
+# Each kind of Super Bet also gets its own graph line (19 Dec 2026), named as
+# on Telegram. Graph keys only, never saved as routes.
+SUPER_TOP_KEY = 'super_top'
+SUPER_TOP_NAME = 'Super Bet A: $2-$3 + all 3 agree + 10-20 points clear'
+SUPER_TOP_SHORT = '\u2b50 Super Bet A: all 3 + 10-20 clear'
+SUPER_ALL3_KEY = 'super_all3'
+SUPER_ALL3_NAME = 'Super Bet B: $2-$3 + all 3 agree, not 10-20 points clear'
+SUPER_ALL3_SHORT = '\u2b50 Super Bet B: all 3 only'
+SUPER_LINE_KEYS = (SUPER_TOP_KEY, SUPER_ALL3_KEY, SUPER_BET_KEY)
+
+
+def is_super_bet(keys):
+    """True when the saved back-rule keys hold both the $2-$3 ML pick and the all 3 agree rule."""
+    back = set(keys or ())
+    return 'agree_ml_2to3' in back and 'agree_ml_all3' in back
+
+
+def super_kind_key(keys):
+    """SUPER_TOP_KEY (A) or SUPER_ALL3_KEY (B) for a Super Bet's rule keys, else None."""
+    if not is_super_bet(keys):
+        return None
+    return SUPER_TOP_KEY if 'agree_ml_gap' in set(keys) else SUPER_ALL3_KEY
+
+
+# What the Telegram reminder says under the horse (bet_alerts.message), and
+# what the Best Bets page shows beside each pick, so the two always match.
+# Set 19 Dec 2026 by the owner.
+TOP_SUPER_KEYS = frozenset({'agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap'})
+TOP_SUPER_RULES_TEXT = ('Rules: \n\n'
+                        'Proven Sweet Spot $2-$3 and Machine Learning Model agrees with PFAI and Analyzer Code. '
+                        'And horse is 10-20 ML ranking points rated in 1st.')
+ALL3_SUPER_KEYS = frozenset({'agree_ml_2to3', 'agree_ml_all3'})
+ALL3_SUPER_RULES_TEXT = ('Rules: \n\n'
+                         'Sweet Spot $2-$3 and Machine Learning Model agrees with PFAI and Analyzer Code '
+                         '(and it is the favourite). These picks are close to break even so far: '
+                         'have the form reviewed by a human before betting.')
+LAY_WHY_TEXT = ('Why lay it:\n\n'
+                'Favourite the Machine Learning Model does NOT rate as the winner, even though 3 or more '
+                'of the other ratings (PFAI, Analyzer Code, time, weight-class) have it on top. '
+                'Back this horse to lose on Betfair.')
 
 
 def is_colt_pick(keys):
@@ -518,10 +563,48 @@ def is_colt_pick(keys):
     return any(key in COLT_RULE_KEYS for key in keys or ())
 
 
-def is_super_bet(keys):
-    """True when the saved back-rule keys hold the $2-$3 ML pick and at least one more."""
-    back = {key for key in keys or () if key in SUPER_BET_RULE_KEYS}
-    return 'agree_ml_2to3' in back and len(back) >= 2
+# What each 3yo colt rule means (21 Dec 2026), for Telegram and the page.
+# A horse that fits colt3_both also fits the other two, so 'both' says it all.
+COLT_WHAT_TEXT = 'A 3yo colt: a 3-year-old male horse that has not been gelded.'
+COLT_MEANING = {
+    'colt3_fav': 'It is the favourite. Tested: 127 bets, won 47%, +$10 per $100 (Feb-Dec 2026).',
+    'colt3_mltop': 'It is the ML top pick. Tested: 38 bets, won 50%, +$25 per $100 (16 Oct-20 Dec 2026).',
+    'colt3_both': ('It is the favourite AND the ML top pick. Tested: 30 bets, won 57%, '
+                   '+$30 per $100 (16 Oct-20 Dec 2026).'),
+}
+COLT_CAVEAT_TEXT = 'Tested at the starting price. A trial on few bets, not a proven winner. Win bet.'
+
+
+def colt_reason(keys):
+    """The 3yo colt "Rules:" text for a pick's rule keys, or '' when it fits no colt rule."""
+    keys = set(keys or ())
+    colt = [key for key in COLT_RULE_KEYS if key in keys]
+    if not colt:
+        return ''
+    if 'colt3_both' in colt:
+        colt = ['colt3_both']
+    return '\n'.join(['3yo colt rules:', '', COLT_WHAT_TEXT] + [COLT_MEANING[key] for key in colt]
+                     + [COLT_CAVEAT_TEXT])
+
+
+def alert_reason(keys, lay=False, kind=None):
+    """The "Rules:" / "Why lay it:" text for a pick's rule keys.
+
+    kind='colt' gives the 3yo colt text only (the colt Telegram reminder).
+    Otherwise the colt keys are left out, so a Super Bet that is also a colt
+    reads the same as any other Super Bet.
+    """
+    if kind == 'colt':
+        return colt_reason(keys)
+    keys = set(keys or ()) - set(COLT_RULE_KEYS)
+    if lay and 'lay_fav_ml_other_3of4' in keys:
+        return LAY_WHY_TEXT
+    if not lay and TOP_SUPER_KEYS <= keys:
+        return TOP_SUPER_RULES_TEXT
+    if not lay and keys == ALL3_SUPER_KEYS:
+        return ALL3_SUPER_RULES_TEXT
+    rules = [ALL_RULES_BY_KEY[k] for k in ALL_RULES_BY_KEY if k in keys]
+    return 'Rules: ' + '; '.join(rule.short for rule in rules)
 
 
 def track_line_keys(runners, top_ranks=None, has_ratings=False):
@@ -575,9 +658,11 @@ _PRE_JUMP_PRICE = ("(SELECT o.odds FROM live_odds_snapshots o WHERE o.race_id = 
                    "AND o.odds > 1 AND o.captured_at < rc.start_time_utc ORDER BY o.captured_at DESC LIMIT 1)")
 
 
-def _empty_series(rule=None):
-    """An empty backfilled line for a rule, or for the Super Bet when rule is None."""
-    key, name, short = (rule.key, rule.name, rule.short) if rule else (SUPER_BET_KEY, SUPER_BET_NAME, SUPER_BET_SHORT)
+def _empty_series(rule=None, key=SUPER_BET_KEY):
+    """An empty backfilled line for a rule, or for a Super Bet line (key) when rule is None."""
+    names = {SUPER_BET_KEY: (SUPER_BET_NAME, SUPER_BET_SHORT), SUPER_TOP_KEY: (SUPER_TOP_NAME, SUPER_TOP_SHORT),
+             SUPER_ALL3_KEY: (SUPER_ALL3_NAME, SUPER_ALL3_SHORT)}
+    key, name, short = (rule.key, rule.name, rule.short) if rule else (key,) + names[key]
     return {'key': key, 'name': name, 'short': short, 'kind': 'pick', 'backfilled': True,
             'bets': 0, 'won': 0, 'profit': 0.0, 'estimated': 0, 'history': []}
 
@@ -588,7 +673,7 @@ def track_chart(session, since):
     promoted at `since` scored before the jump. No champion (since None):
     empty lines."""
     if not since:
-        return [_empty_series(rule) for rule in BACKFILLED_RULES] + [_empty_series()]
+        return [_empty_series(rule) for rule in BACKFILLED_RULES] + [_empty_series(key=k) for k in SUPER_LINE_KEYS]
     from sqlalchemy import text
     sql = """
         SELECT rc.id AS race_id, m.date AS day, m.meeting_name AS meeting, rc.race_number AS race,
@@ -634,7 +719,8 @@ def track_chart(session, since):
                          [top['horse_id'] for top in tops.values()])
 
     lines = {rule.key: _empty_series(rule) for rule in BACKFILLED_RULES}
-    lines[SUPER_BET_KEY] = _empty_series()
+    for k in SUPER_LINE_KEYS:
+        lines[k] = _empty_series(key=k)
     for race_id, runners in races.items():          # already in race start order
         rating_row = ratings.get(race_id)
         ranks = ratings_ranks(SimpleNamespace(race_number=rating_row[1], ratings_json=rating_row[2])) \
@@ -644,7 +730,7 @@ def track_chart(session, since):
         has_ratings = any('pf' in r for r in ranks.values())
         top, keys = track_line_keys(runners, ranks.get(tab, {}), has_ratings)
         if is_super_bet(keys):
-            keys = keys + [SUPER_BET_KEY]
+            keys = keys + [super_kind_key(keys), SUPER_BET_KEY]
         for key in keys:
             s = lines.get(key)
             if s is None:                           # a rule whose line comes from the recorded picks

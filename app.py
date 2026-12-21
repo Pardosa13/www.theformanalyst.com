@@ -12464,6 +12464,18 @@ def best_bets():
     lay_bets = []          # favourites to bet AGAINST: listed apart, never mixed with the picks
     races_without_prices = 0
 
+    def _bb_reason(rules):
+        # The same words as the Telegram reminders: the Super Bet or LAY text,
+        # then the 3yo colt text when it is a colt pick too.
+        keys = [rule.key for rule in rules]
+        lay = bool(rules) and best_bet_rules.bet_type(rules) == 'lay'
+        parts = []
+        if lay or best_bet_rules.is_super_bet(keys):
+            parts.append(best_bet_rules.alert_reason(keys, lay))
+        if not lay and best_bet_rules.is_colt_pick(keys):
+            parts.append(best_bet_rules.alert_reason(keys, kind='colt'))
+        return '\n\n'.join(parts) or best_bet_rules.alert_reason(keys, lay)
+
     def _row(meeting, race, horse, rules, signals, runners, race_started, lb):
         csv_data = place_bet._csv(horse)
         return {
@@ -12490,6 +12502,7 @@ def best_bets():
             'best_bet_routes': [rule.key for rule in rules],
             'super': best_bet_rules.is_super_bet([rule.key for rule in rules]),
             'colt': best_bet_rules.is_colt_pick([rule.key for rule in rules]),
+            'reason': _bb_reason(rules),
             'on_top': [label for key, label in (('ml', 'ML'), ('a', 'Analyzer'), ('pf', 'PFAI'),
                                                 ('t', 'Time rating'), ('w', 'Class rating'))
                        if signals and signals.get(key)],
@@ -12525,6 +12538,10 @@ def best_bets():
             (lay_bets if row['bet_type'] == 'lay' else best_bets).append(row)
 
     db.session.commit()
+    # The page lists what Telegram sends (19 Dec 2026): Super Bets and, from
+    # 21 Dec 2026, 3yo colt picks, plus the LAY box. Other picks are still
+    # stored for the records, just not listed.
+    best_bets = [b for b in best_bets if b['super'] or b['colt']]
     best_bets.sort(key=lambda b: (b['meeting_name'], b['race_number'], b['horse_name']))
     lay_bets.sort(key=lambda b: (b['meeting_name'], b['race_number'], b['horse_name']))
 
@@ -12564,6 +12581,12 @@ def best_bets():
     record_chart = {'series': []}
     try:
         record_chart = best_bet_rules.chart(db.session, since=record_since)
+        # Graph lines match what Telegram sends (19 Dec 2026): Super Bets A and B,
+        # both together, the three 3yo colt rules (21 Dec 2026) and the LAY bets.
+        # The old per-rule lines are not shown.
+        shown = set(best_bet_rules.SUPER_LINE_KEYS) | set(best_bet_rules.COLT_RULE_KEYS)
+        record_chart['series'] = [s for s in record_chart.get('series', [])
+                                  if s.get('key') in shown or s.get('kind') == 'lay']
     except Exception as e:
         db.session.rollback()
         logger.warning("Best Bets graph unavailable: %s", e, exc_info=True)

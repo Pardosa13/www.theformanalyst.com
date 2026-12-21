@@ -78,13 +78,6 @@ def send_telegram(text):
 
 ALERT_KINDS = ('super', 'colt', 'lay')
 
-# What each 3yo colt rule means, in plain words, for the Telegram message.
-COLT_MEANING = {
-    'colt3_fav': 'It is the favourite. Tested: 127 bets, won 47%, +$10 per $100 (Feb-Dec 2026).',
-    'colt3_mltop': 'It is the ML top pick. Tested: 38 bets, won 50%, +$25 per $100 (16 Oct-20 Dec 2026).',
-    'colt3_both': 'It is the favourite AND the ML top pick. Tested: 30 bets, won 57%, +$30 per $100 (16 Oct-20 Dec 2026).',
-}
-
 
 def alert_kinds(pick):
     """Which reminders a pick gets: 'lay', or any of 'super' and 'colt', or none."""
@@ -117,16 +110,14 @@ def message(kind, meeting, race, pick, now_utc, start):
         f'{track} R{race.race_number}' + (f' ({distance})' if distance else '') + f', {jumps} Melb time',
         f'{horse.horse_name}' + (f' (barrier {horse.barrier})' if horse.barrier else '')
         + (f' at ${price:.2f}' if price else ''),
+        _rules_text(pick, kind),
     ]
-    if kind == 'colt':
-        lines.append('A 3yo colt: a 3-year-old male horse that has not been gelded.')
-        colt_keys = [rule.key for rule in pick['rules'] if rule.key in COLT_MEANING]
-        # 'Both' says it all: the horse also fits the other two.
-        lines += [COLT_MEANING[key] for key in (['colt3_both'] if 'colt3_both' in colt_keys else colt_keys)]
-        lines.append('A trial on few bets, not a proven winner. Win bet.')
-    else:
-        lines.append('Rules: ' + '; '.join(rule.short for rule in pick['rules']))
     return '\n'.join(lines)
+
+
+def _rules_text(pick, kind=None):
+    import best_bet_rules
+    return best_bet_rules.alert_reason([rule.key for rule in pick['rules']], pick['lay'], kind)
 
 
 def off_message(kind, meeting, race, horse, now_utc, start):

@@ -177,15 +177,15 @@ def test_chart_runs_a_line_per_rule_with_one_point_per_bet():
           (1,1,3.0,3.4),(2,5,3.0,3.0),(3,5,2.5,null),(4,1,2.0,null),(5,1,9.0,9.0);
     """)
     out = bbr.chart(s)
-    pick_2to3, all3, gap, colt_fav, colt_ml, colt_both, super_bet, lay = out['series']
+    pick_2to3, all3, gap, colt_fav, colt_ml, colt_both, super_a, super_b, super_bet, lay = out['series']
     assert [x['key'] for x in out['series']] == ['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap',
-                                                 'colt3_fav', 'colt3_mltop', 'colt3_both', 'super_bet',
-                                                 'lay_fav_ml_other_3of4']
+                                                 'colt3_fav', 'colt3_mltop', 'colt3_both', 'super_top',
+                                                 'super_all3', 'super_bet', 'lay_fav_ml_other_3of4']
     # The 3yo colt trials draw their line from picks recorded before the jump only.
     assert all(not x.get('backfilled') and x['bets'] == 0 for x in (colt_fav, colt_ml, colt_both))
     # The 9 Dec trials take their line from every race the champion scored (track_chart):
     # with no champion there is none. Picks saved by dropped rules draw no line.
-    assert all(x['backfilled'] and x['bets'] == 0 for x in (pick_2to3, all3, gap, super_bet))
+    assert all(x['backfilled'] and x['bets'] == 0 for x in (pick_2to3, all3, gap, super_a, super_b, super_bet))
     # Lay: the horse lost at Betfair $3 -> +$4.60. Then a horse won -> -$10, priced at the
     # starting price because the Betfair price has not loaded (an estimate).
     assert (lay['kind'], lay['bets'], lay['won'], lay['profit']) == ('lay', 2, 1, -5.4)
@@ -236,16 +236,24 @@ def test_track_lines_use_the_same_checks_as_the_page():
     assert bbr.track_line_keys([]) == (None, [])
 
 
-def test_super_bet_is_the_2to3_pick_plus_one_more_rule():
-    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_gap'])
+def test_super_bet_is_the_2to3_pick_with_all_3_agreeing():
     assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_all3'])
-    assert not bbr.is_super_bet(['agree_ml_2to3'])                       # one banner
-    assert not bbr.is_super_bet(['agree_ml_all3', 'agree_ml_gap'])       # two banners, no $2-$3
-    # A dropped rule's old saved key no longer counts as the second banner.
+    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap'])
+    assert not bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_gap'])       # dropped 19 Dec 2026
+    assert not bbr.is_super_bet(['agree_ml_2to3'])
+    assert not bbr.is_super_bet(['agree_ml_all3', 'agree_ml_gap'])       # no $2-$3
     assert not bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_not_fav'])
     assert not bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_fav_quiet'])
     assert not bbr.is_super_bet(['agree_ml_2to3', 'lay_fav_ml_other_3of4'])
     assert not bbr.is_super_bet(None)
+
+
+def test_alert_reason_matches_each_kind_of_bet():
+    assert bbr.alert_reason(['agree_ml_2to3', 'agree_ml_all3', 'agree_ml_gap']).startswith(
+        'Rules: \n\nProven Sweet Spot $2-$3')
+    assert 'reviewed by a human' in bbr.alert_reason(['agree_ml_2to3', 'agree_ml_all3'])
+    assert bbr.alert_reason(['lay_fav_ml_other_3of4'], lay=True).startswith('Why lay it:')
+    assert bbr.alert_reason(['agree_ml_2to3', 'agree_ml_gap']) == 'Rules: ML pick $2-3; ML 10-20 pts clear'
 
 
 def test_track_chart_counts_the_champions_races_with_the_pre_jump_price():
@@ -291,12 +299,16 @@ def test_track_chart_counts_the_champions_races_with_the_pre_jump_price():
     # Race 1: scored by the champion; race 2 has a score from before it; race 3 ran before it.
     s.c.execute("insert into races values(1,1,1,'2026-12-05 05:00:00',null,?),(2,1,2,'2026-12-05 06:00:00',null,null),"
                 "(3,1,3,'2026-12-03 06:00:00',null,null)", (ratings,))
-    keys = [rule.key for rule in bbr.RULES if rule.backfilled] + ['super_bet']
+    keys = [rule.key for rule in bbr.RULES if rule.backfilled] + ['super_top', 'super_all3', 'super_bet']
     assert [x['key'] for x in bbr.track_chart(s, None)] == keys
     assert all(x['bets'] == 0 for x in bbr.track_chart(s, None))
     out = {x['key']: x for x in bbr.track_chart(s, '2026-12-04 00:00:00')}
     assert list(out) == keys
+    # Alpha fits all three rules: Super Bet A, not B.
+    assert out['super_all3']['bets'] == 0
     for key in out:
+        if key == 'super_all3':
+            continue
         x = out[key]
         assert (x['kind'], x['backfilled'], x['bets'], x['won'], x['profit']) == ('pick', True, 1, 1, 24.0)
         h = x['history'][0]
@@ -346,10 +358,19 @@ def test_three_year_old_colt_rules():
     assert _keys(bbr.lay_rules_for(wary, True)) == ['lay_fav_ml_other_3of4']
 
 
-def test_colt_rules_do_not_make_a_super_bet():
-    assert not bbr.is_super_bet(['agree_ml_2to3', 'colt3_mltop'])
+def test_colt_rules_leave_super_bets_alone():
     assert not bbr.is_super_bet(['agree_ml_2to3', 'colt3_mltop', 'colt3_both'])
-    assert bbr.is_super_bet(['agree_ml_2to3', 'agree_ml_gap', 'colt3_mltop'])
+    keys = ['agree_ml_2to3', 'agree_ml_all3', 'colt3_mltop', 'colt3_both']
+    assert bbr.is_super_bet(keys)
+    # A Super Bet that is also a colt reads the same as any other Super Bet...
+    assert bbr.alert_reason(keys) == bbr.ALL3_SUPER_RULES_TEXT
+    assert bbr.alert_reason(keys + ['agree_ml_gap']) == bbr.TOP_SUPER_RULES_TEXT
+    # ...and the colt reminder has its own plain words.
+    colt_text = bbr.alert_reason(keys, kind='colt')
+    assert 'not been gelded' in colt_text and 'favourite AND the ML top pick' in colt_text
+    assert 'It is the ML top pick.' not in colt_text                          # 'both' already says it
+    assert 'It is the favourite.' in bbr.alert_reason(['colt3_fav'], kind='colt')
+    assert bbr.alert_reason(['agree_ml_2to3'], kind='colt') == ''
     assert bbr.is_colt_pick(['colt3_fav']) and not bbr.is_colt_pick(['agree_ml_2to3']) and not bbr.is_colt_pick(None)
 
 
