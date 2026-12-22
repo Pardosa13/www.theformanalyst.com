@@ -17,7 +17,7 @@ from datetime import datetime
 
 from flask import render_template, jsonify, request, redirect, url_for
 from flask_login import login_required, current_user
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 log = logging.getLogger(__name__)
 
@@ -331,11 +331,13 @@ def register_ml_shadow_routes(app, db):
 
     with app.app_context():
         try:
-            with db.engine.connect() as conn:
-                conn.execute(text(
-                    "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS ml_score FLOAT"
-                ))
-                conn.commit()
+            # Look before altering: even a no-op ALTER waits for every job using
+            # the table, and every page reading it then queues behind the ALTER.
+            # Each cron job runs this at startup.
+            columns = {c['name'] for c in inspect(db.engine).get_columns('predictions')}
+            if 'ml_score' not in columns:
+                with db.engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE predictions ADD COLUMN ml_score FLOAT"))
             log.info("✓ ml_score column ready on predictions table")
         except Exception as e:
             log.warning(f"ml_score migration: {e}")
