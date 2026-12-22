@@ -72,3 +72,20 @@ def test_meeting_scorer_reports_no_picks_instead_of_failing_without_a_champion()
     bulk_start = source.index("def ml_shadow_score_visible")
     bulk_end = source.index("@app.route('/api/ml-shadow/results", bulk_start)
     assert "'no_picks' if score_result.get('no_active_champion') else 'error'" in source[bulk_start:bulk_end]
+
+
+def test_startup_does_not_alter_predictions_when_the_column_is_there():
+    """A no-op ALTER still queues behind long jobs, and blocks every page that reads the table."""
+    from flask import Flask
+    from sqlalchemy import create_engine, event, text
+    from types import SimpleNamespace
+    import ml_shadow_routes
+
+    for columns, alters in (('id INTEGER, ml_score FLOAT', 0), ('id INTEGER', 1)):
+        engine = create_engine('sqlite:///:memory:')
+        with engine.begin() as conn:
+            conn.execute(text(f'CREATE TABLE predictions ({columns})'))
+        seen = []
+        event.listen(engine, 'before_cursor_execute', lambda c, cur, sql, *a: seen.append(sql))
+        ml_shadow_routes.register_ml_shadow_routes(Flask('x'), SimpleNamespace(engine=engine))
+        assert sum('ALTER TABLE' in sql for sql in seen) == alters
