@@ -27,7 +27,9 @@ node --test tests/race-animation-engine.test.js        # Node suites on their ow
 python app.py                                          # run locally
 ```
 
-- Tests need no secrets and no Postgres. They use SQLite and stubbed network
+- Tests need no secrets and no Postgres. `tests/conftest.py` forces an in-memory
+  SQLite database, because many tests drop every table: never remove that line.
+  They use SQLite and stubbed network
   calls. `tests/conftest.py` sets placeholder `PUNTINGFORM_API_KEY` and
   `SECRET_KEY`, because importing `app.py` fails without them.
 - The Node suites (`tests/*.test.js`) are run by pytest through
@@ -133,6 +135,16 @@ service: `daily_run.py` (every 30 minutes: import, score, rescore, re-price),
 `mma_sync.py`. GitHub Actions run the tests, fetch AFL stats with R twice a day
 (committing `data/afl_2026_stats.csv` back to the repository), and run a weekly
 MMA sync.
+
+### Oracle AI
+
+`oracle_bot.py` is an always-on Railway worker: a Claude agent the owner talks to
+on its own Telegram bot. It never places bets or changes the site; it writes only
+to its `oracle_*` tables. The owner switches on stages 1-4 from Telegram. Every
+Claude call is counted against `ORACLE_DAILY_LIMIT_USD`. Ideas are frozen when
+written down and judged only on later days. `BLOCKED_SITES` in `oracle_tools.py`
+lists sites whose terms refuse bots: do not remove one without permission from
+that site.
 
 ### Read-only audits
 

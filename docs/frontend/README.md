@@ -45,6 +45,7 @@ styled with Bootstrap 5 plus the site's own design tokens.
 | `ml_shadow.html` | Shadow ML scoring |
 | `backtest.html` | Backtest engine |
 | `pattern_finder.html` | Pattern Finder: proven patterns, live record, today's matches |
+| `oracle.html` | Oracle AI: cost, paper bets, tipster records, ideas, suggestions (admin) |
 | `admin.html` | Users and strategy components |
 
 **Other sports and tools**

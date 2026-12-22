@@ -34,6 +34,7 @@ from mma_routes import register_mma_routes
 from race_animation_routes import register_race_animation_routes
 from ml_shadow_routes import register_ml_shadow_routes
 from pattern_routes import register_pattern_routes
+from oracle_routes import register_oracle_routes
 import place_bet
 import best_bet_rules
 from bet_tracker import register_bet_tracker_routes
@@ -544,6 +545,7 @@ register_afl_routes(app, db)
 register_mma_routes(app, db)
 register_ml_shadow_routes(app, db)
 register_pattern_routes(app, db)
+register_oracle_routes(app)
 register_bet_tracker_routes(app, db)
 register_budget_tracker_routes(app, db)
 register_race_animation_routes(app, db)

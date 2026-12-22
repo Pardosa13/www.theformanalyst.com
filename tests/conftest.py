@@ -2,6 +2,10 @@ import os
 import sys
 from pathlib import Path
 
+# Many tests drop every table when they finish. Always use a throwaway
+# in-memory database, even when the shell has the live DATABASE_URL set.
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
 # Importing app.py builds the PuntingForm client, which refuses to start
 # without a key. Tests never call the real API, so a placeholder is enough.
 os.environ.setdefault("PUNTINGFORM_API_KEY", "test-key")

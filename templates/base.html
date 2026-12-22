@@ -776,7 +776,7 @@ body.modal-open .main-container {
                         {% if not julz_restricted %}
                         {% set racing_active = request.endpoint in ['history', 'ml_meetings', 'results', 'results_entry', 'data_analytics', 'ml_data_analytics', 'backtest', 'pattern_finder_page', 'race_animation.race_animations_predictions'] %}
                         {% set sports_active = request.endpoint in ['afl_hub', 'mma.mma_hub'] %}
-                        {% set tools_active = request.endpoint == 'best_bets' or (request.endpoint and request.endpoint.startswith('bet_tracker')) or request.endpoint == 'ml_shadow' %}
+                        {% set tools_active = request.endpoint == 'best_bets' or (request.endpoint and request.endpoint.startswith('bet_tracker')) or request.endpoint in ['ml_shadow', 'oracle_page'] %}
                         {% if current_user.is_admin %}
                         <li class="nav-item">
                             <a class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}">
@@ -846,6 +846,9 @@ body.modal-open .main-container {
                                 </a></li>
                                 <li><a class="dropdown-item {{ 'active' if request.endpoint == 'ml_shadow' }}" href="{{ url_for('ml_shadow') }}">
                                     <i class="bi bi-cpu"></i> Horse Racing ML
+                                </a></li>
+                                <li><a class="dropdown-item {{ 'active' if request.endpoint == 'oracle_page' }}" href="{{ url_for('oracle_page') }}">
+                                    <i class="bi bi-eye"></i> Oracle AI
                                 </a></li>
                             </ul>
                         </li>

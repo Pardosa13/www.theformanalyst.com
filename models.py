@@ -555,3 +555,93 @@ class BetAlertSent(db.Model):
     horse_id = db.Column(db.Integer, db.ForeignKey('horses.id', ondelete='CASCADE'), nullable=False, index=True)
     kind = db.Column(db.String(20), nullable=False)   # 'super', 'colt' or 'lay', plus '_off'
     sent_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+# ── Oracle AI (oracle_bot.py) ────────────────────────────────────────────────
+
+class OracleState(db.Model):
+    """Oracle's settings (stage, bank, paused) and one row per job already done."""
+    __tablename__ = 'oracle_state'
+
+    key = db.Column(db.String(80), primary_key=True)
+    value = db.Column(db.Text)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class OracleMessage(db.Model):
+    """The owner's Telegram chat with Oracle, both sides."""
+    __tablename__ = 'oracle_messages'
+
+    id = db.Column(db.Integer, primary_key=True)
+    update_id = db.Column(db.BigInteger, unique=True, nullable=True)   # Telegram's id, so nothing is answered twice
+    role = db.Column(db.String(10), nullable=False)                    # user / assistant
+    text = db.Column(db.Text, nullable=False, default='')
+    photo_id = db.Column(db.String(300), nullable=True)
+    status = db.Column(db.String(10), nullable=False, default='done')  # new / working / done / failed
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OracleSpend(db.Model):
+    """What each Claude call cost, in US dollars."""
+    __tablename__ = 'oracle_spend'
+
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.Date, nullable=False, index=True)               # Melbourne day
+    purpose = db.Column(db.String(30), nullable=False)
+    model = db.Column(db.String(60))
+    cost_usd = db.Column(db.Float, nullable=False, default=0.0)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OracleNote(db.Model):
+    """Something Oracle chose to remember, or a change to the site it suggests."""
+    __tablename__ = 'oracle_notes'
+
+    id = db.Column(db.Integer, primary_key=True)
+    kind = db.Column(db.String(20), nullable=False, default='memory')  # memory / proposal
+    title = db.Column(db.String(200), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OracleIdea(db.Model):
+    """A betting idea, frozen the day it is written down. Only later races count for it."""
+    __tablename__ = 'oracle_ideas'
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    reason = db.Column(db.Text, nullable=False)
+    bet_sql = db.Column(db.Text, nullable=False)                       # one row per bet: event_date, won, odds
+    side = db.Column(db.String(4), nullable=False, default='back')     # back / lay
+    price_basis = db.Column(db.String(20), nullable=False)             # sp / betfair / bookie
+    counts_after = db.Column(db.Date, nullable=False)                  # only events after this day are the test
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    past_json = db.Column(db.Text)
+    forward_json = db.Column(db.Text)
+    checked_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OraclePick(db.Model):
+    """A bet on paper: Oracle's own, or a tip from someone it is keeping score on."""
+    __tablename__ = 'oracle_picks'
+
+    id = db.Column(db.Integer, primary_key=True)
+    pick_key = db.Column(db.String(200), unique=True, nullable=False)  # the same pick is never stored twice
+    tipster = db.Column(db.String(100), nullable=False, default='Oracle')
+    sport = db.Column(db.String(20), nullable=False)                   # Racing / AFL / UFC
+    event = db.Column(db.String(200), nullable=False)
+    event_date = db.Column(db.Date, nullable=False)
+    selection = db.Column(db.String(200), nullable=False)
+    odds = db.Column(db.Float, nullable=False)
+    bookmaker = db.Column(db.String(100))
+    chance = db.Column(db.Float)                                       # 0-1; empty for a tipster's pick
+    source = db.Column(db.String(500))
+    horse_id = db.Column(db.Integer, db.ForeignKey('horses.id', ondelete='SET NULL'), nullable=True)
+    ref_id = db.Column(db.Integer, nullable=True)                      # UFC fight id or AFL selection id
+    status = db.Column(db.String(10), nullable=False, default='pending')  # pending / won / lost / void
+    profit_units = db.Column(db.Float)
+    settled_note = db.Column(db.String(500))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    settled_at = db.Column(db.DateTime)
