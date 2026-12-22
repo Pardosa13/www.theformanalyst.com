@@ -4800,6 +4800,34 @@ def api_import_meeting(meeting_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
+def _analyzer_strike_rates(date_str):
+    """Jockey and trainer last-100 records for the analyzer: import and rescore both use this.
+
+    PuntingForm is asked first; if it has nothing, the last saved records are used.
+    """
+    rates = {}
+    for key, kind in (('jockeys', 'jockey'), ('trainers', 'trainer')):
+        found = {}
+        try:
+            found = pf_service.get_strike_rates(date_str, kind) or {}
+        except Exception as e:
+            logger.warning(f"Strike rate fetch failed for {kind}s (non-fatal): {e}", exc_info=True)
+        if not found:
+            # A savepoint, so a failed read cannot undo a rescore in progress.
+            try:
+                with db.session.begin_nested():
+                    rows = (StrikeRate.query.filter_by(type=kind, jurisdiction=2)
+                            .order_by(StrikeRate.updated_at).all())
+                    found = {r.normalised_name: {'L100Wins': r.l100_wins or 0, 'L100Runs': r.l100_runs or 0}
+                             for r in rows if r.normalised_name}
+                logger.warning(f"Using {len(found)} saved {kind} strike rates")
+            except Exception as e:
+                logger.warning(f"Saved {kind} strike rates unavailable: {e}")
+        rates[key] = found
+    logger.info(f"✅ Strike rates: {len(rates['jockeys'])} jockeys, {len(rates['trainers'])} trainers")
+    return rates
+
+
 def import_meeting_from_pf(meeting_id, date_str, track_condition='good', rail_position=0, user_id=None):
     """Import one PuntingForm meeting: fields, ratings, sectionals, speed maps, scratchings, scores.
 
@@ -4864,15 +4892,7 @@ def import_meeting_from_pf(meeting_id, date_str, track_condition='good', rail_po
     # ==========================================
     # PRE-FETCH STRIKE RATES
     # ==========================================
-    strike_rate_data = {'jockeys': {}, 'trainers': {}}
-    try:
-        strike_rate_data['jockeys']  = pf_service.get_strike_rates(date_str, 'jockey')
-        strike_rate_data['trainers'] = pf_service.get_strike_rates(date_str, 'trainer')
-        logger.info(f"✅ Strike rates: {len(strike_rate_data['jockeys'])} jockeys, {len(strike_rate_data['trainers'])} trainers")
-        logger.info(f"Sample jockey keys: {list(strike_rate_data['jockeys'].keys())[:5]}")
-        logger.info(f"Sample trainer keys: {list(strike_rate_data['trainers'].keys())[:5]}")
-    except Exception as e:
-        logger.warning(f"Strike rate pre-fetch failed (non-fatal): {str(e)}", exc_info=True)
+    strike_rate_data = _analyzer_strike_rates(date_str)
     # ==========================================
 
     # ==========================================
@@ -5382,7 +5402,8 @@ def _update_scratchings_impl(meeting_id, track_condition=None):
             or 'good'
         )
 
-        analysis_results = run_analyzer(fresh_csv, track_condition, False)
+        analysis_results = run_analyzer(fresh_csv, track_condition, False,
+                                        strike_rate_data=_analyzer_strike_rates(date_str))
         if not analysis_results:
             return jsonify({'success': False, 'error': 'Analyzer returned no results'}), 500
 
