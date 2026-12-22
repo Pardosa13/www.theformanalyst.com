@@ -2025,7 +2025,7 @@ def process_and_store_results(csv_data, filename, track_condition, user_id,
             horse = Horse(
                 race_id=race.id,
                 horse_name=horse_data.get('horse name', 'Unknown'),
-                barrier=int(horse_data.get('barrier', 0)) if horse_data.get('barrier') else None,
+                barrier=_barrier_number(horse_data),
                 weight=float(horse_data.get('horse weight', 0)) if horse_data.get('horse weight') else None,
                 jockey=horse_data.get('horse jockey', ''),
                 trainer=horse_data.get('horse trainer', ''),
@@ -4798,6 +4798,14 @@ def api_import_meeting(meeting_id):
     except Exception as e:
         logger.error(f"Import failed: {str(e)}", exc_info=True)
         return jsonify({'success': False, 'error': str(e)}), 500
+
+
+def _barrier_number(row):
+    """Barrier from a PuntingForm row ('horse barrier'), or None if blank or unreadable."""
+    try:
+        return int(row.get('horse barrier') or row.get('barrier') or 0) or None
+    except (TypeError, ValueError):
+        return None
 
 
 def _analyzer_strike_rates(date_str):

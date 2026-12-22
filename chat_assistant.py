@@ -331,7 +331,8 @@ def runner_form(horse):
             records[key] = parsed['record']
     return {
         'last10': (csv_data.get('horse last10') or horse.form or '').strip() or None,
-        'speed_map': (csv_data.get('runningPosition') or '').strip().upper() or None,
+        # The first load stores this name in lower case, a re-score does not.
+        'speed_map': (csv_data.get('runningPosition') or csv_data.get('runningposition') or '').strip().upper() or None,
         'records': records,
     }
 
