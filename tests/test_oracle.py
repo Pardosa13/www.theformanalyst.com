@@ -8,6 +8,7 @@ from flask import g
 
 import app as appmod
 import oracle_bot
+import oracle_brain
 import oracle_store as store
 import oracle_tools as tools
 from models import (Horse, Meeting, OracleIdea, OracleMessage, OraclePick, OracleSpend, Prediction, Race, Result, User,
@@ -201,6 +202,65 @@ def test_it_wraps_up_when_money_runs_low(ctx):
     oracle.work_once()
     assert oracle.client.requests[1]['tool_choice'] == {'type': 'none'}
     assert oracle.telegram.sent == ['Short answer']
+
+
+def test_a_pile_of_look_ups_still_gets_an_answer(ctx, monkeypatch):
+    """Twenty big cards at once used to end in 'that needed more digging' with nothing to show."""
+    monkeypatch.setattr(tools, 'run', lambda *a: {'card': 'x' * 50_000})
+    calls = [NS(type='tool_use', id=f't{i}', name='race_card', input={}) for i in range(20)]
+    oracle = bot(reply('tool_use', calls, input_tokens=90_000, output_tokens=5_000), reply(words='What I found'))
+    oracle.take(update(1))
+    oracle.work_once()
+    sent = oracle.client.requests[1]['messages'][-1]['content']
+    assert len(sent) == 20 and all('cut short' in r['content'] for r in sent)
+    assert sum(len(r['content']) for r in sent) < oracle_brain.MAX_BATCH_CHARS + 1_000
+    assert oracle.telegram.sent == ['What I found']
+
+
+def test_small_look_ups_are_kept_whole_and_only_big_ones_cut():
+    small, big = oracle_brain._fit(['a' * 100, 'b' * 90_000], 10_000)
+    assert small == 'a' * 100
+    assert big.startswith('b' * 9_900) and big.endswith('ask for less)')
+
+
+def test_health_names_each_race_with_missing_results(ctx):
+    day = melbourne_today() - timedelta(days=1)
+    meeting = Meeting(meeting_name='Gaptown', user_id=1, date=day)
+    db.session.add(meeting)
+    db.session.flush()
+    for number, finishes in ((1, []), (2, [(1, 3.0), (2, None)]), (3, [(1, 3.0), None])):
+        race = Race(meeting_id=meeting.id, race_number=number, results_incomplete=True)
+        db.session.add(race)
+        db.session.flush()
+        for n, finish in enumerate(finishes or [None]):
+            horse = Horse(race_id=race.id, horse_name=f'H{number}{n}', csv_data={}, is_scratched=not finishes)
+            db.session.add(horse)
+            db.session.flush()
+            if finish:
+                db.session.add(Result(horse_id=horse.id, finish_position=finish[0], sp=finish[1]))
+    db.session.commit()
+    assert tools.site_health()['last_four_days_missing_results']['Gaptown'] == {
+        'R1': 'every runner is marked scratched', 'R2': '1 of 2 finishers have no starting price',
+        'R3': '1 of 2 runners have no finish'}
+
+
+def test_health_counts_blank_card_fields(ctx):
+    meeting = Meeting(meeting_name='Todayville', user_id=1, date=melbourne_today())
+    db.session.add(meeting)
+    db.session.flush()
+    race = Race(meeting_id=meeting.id, race_number=1)
+    db.session.add(race)
+    db.session.flush()
+    for name, barrier, data, notes in (('A', 1, {'runningposition': 'LEADER'}, 'fine'),
+                                       ('B', None, {}, 'Jockey Not Found in strike rate data: X')):
+        horse = Horse(race_id=race.id, horse_name=name, barrier=barrier, csv_data=data)
+        db.session.add(horse)
+        db.session.flush()
+        db.session.add(Prediction(horse_id=horse.id, score=1.0, notes=notes))
+    db.session.commit()
+    row = next(m for m in tools.site_health()['racing_today'] if m['meeting'] == 'Todayville')
+    assert (row['runners'], row['runners_without_barrier'], row['runners_without_speed_map'],
+            row['runners_with_jockey_not_found'], row['runners_with_trainer_not_found']) == (2, 1, 1, 1, 0)
 
 
 def test_commands_are_free(ctx):

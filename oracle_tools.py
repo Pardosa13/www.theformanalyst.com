@@ -82,19 +82,50 @@ def site_health():
                    SUM(CASE WHEN NOT COALESCE(h.is_scratched, FALSE) AND p.score IS NULL THEN 1 ELSE 0 END)
                        AS runners_without_analyzer_score,
                    SUM(CASE WHEN NOT COALESCE(h.is_scratched, FALSE) AND p.ml_win_probability IS NULL THEN 1 ELSE 0 END)
-                       AS runners_without_ml_chance
+                       AS runners_without_ml_chance,
+                   SUM(CASE WHEN NOT COALESCE(h.is_scratched, FALSE) AND h.barrier IS NULL THEN 1 ELSE 0 END)
+                       AS runners_without_barrier,
+                   SUM(CASE WHEN NOT COALESCE(h.is_scratched, FALSE) AND COALESCE(
+                       NULLIF(h.csv_data->>'runningPosition', ''), NULLIF(h.csv_data->>'runningposition', '')) IS NULL
+                       THEN 1 ELSE 0 END) AS runners_without_speed_map,
+                   SUM(CASE WHEN NOT COALESCE(h.is_scratched, FALSE)
+                       AND p.notes LIKE '%Jockey Not Found in strike rate data%' THEN 1 ELSE 0 END)
+                       AS runners_with_jockey_not_found,
+                   SUM(CASE WHEN NOT COALESCE(h.is_scratched, FALSE)
+                       AND p.notes LIKE '%Trainer Not Found in strike rate data%' THEN 1 ELSE 0 END)
+                       AS runners_with_trainer_not_found
             FROM meetings m JOIN races rc ON rc.meeting_id = m.id JOIN horses h ON h.race_id = rc.id
             LEFT JOIN predictions p ON p.horse_id = h.id
             WHERE m.date = :d GROUP BY m.meeting_name ORDER BY m.meeting_name""", d=today)
 
     def missing_results():
-        return rows("""
-            SELECT m.date, m.meeting_name AS meeting, COUNT(*) AS races_without_full_results
+        found = rows("""
+            SELECT m.date, m.meeting_name AS meeting, rc.race_number AS race,
+                   SUM(CASE WHEN COALESCE(h.is_scratched, FALSE) OR r.finish_position = 0 THEN 0 ELSE 1 END) AS runners,
+                   SUM(CASE WHEN r.finish_position >= 1 THEN 1 ELSE 0 END) AS with_finish,
+                   SUM(CASE WHEN r.finish_position = 1 THEN 1 ELSE 0 END) AS winners,
+                   SUM(CASE WHEN r.finish_position >= 1 AND COALESCE(r.sp, 0) <= 1 THEN 1 ELSE 0 END) AS without_sp
             FROM meetings m JOIN races rc ON rc.meeting_id = m.id
+            LEFT JOIN horses h ON h.race_id = rc.id LEFT JOIN results r ON r.horse_id = h.id
             WHERE m.date >= :a AND m.date < :b AND (COALESCE(rc.results_incomplete, FALSE) OR NOT EXISTS (
-                SELECT 1 FROM horses h JOIN results r ON r.horse_id = h.id
-                WHERE h.race_id = rc.id AND r.finish_position = 1))
-            GROUP BY m.date, m.meeting_name ORDER BY m.date DESC""", a=today - timedelta(days=4), b=today)
+                SELECT 1 FROM horses h2 JOIN results r2 ON r2.horse_id = h2.id
+                WHERE h2.race_id = rc.id AND r2.finish_position = 1))
+            GROUP BY m.date, m.meeting_name, rc.id, rc.race_number
+            ORDER BY m.date DESC, m.meeting_name, rc.race_number""", a=today - timedelta(days=4), b=today)
+        meetings = {}
+        for row in found:
+            if not row['with_finish']:
+                why = 'no results' if row['runners'] else 'every runner is marked scratched'
+            elif not row['winners']:
+                why = 'no winner saved'
+            elif row['with_finish'] < row['runners']:
+                why = f"{row['runners'] - row['with_finish']} of {row['runners']} runners have no finish"
+            elif row['without_sp']:
+                why = f"{row['without_sp']} of {row['with_finish']} finishers have no starting price"
+            else:
+                why = 'flagged incomplete: prices or finishes do not add up, or Betfair disagrees'
+            meetings.setdefault(row['meeting'], {})[f"R{row['race']}"] = why
+        return meetings or 'none missing'
 
     def saved_data_checks():
         import data_checks
