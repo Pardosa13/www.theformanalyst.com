@@ -284,7 +284,7 @@
           {% if race.distance %}<span class="pg-chip">{{ race.distance }}</span>{% endif %}
           {% if race.race_class %}<span class="pg-chip">{{ race.race_class }}</span>{% endif %}
           {% if race.track_condition %}<span class="pg-chip">Track: {{ race.track_condition|capitalize }}</span>{% endif %}
-          <span class="pg-chip">{{ active|length }} runners{% if scratched %} · {{ scratched|length }} scr{% endif %}</span>
+          <span class="pg-chip">{{ active|length + (race.unrated or [])|length }} runners{% if scratched %} · {{ scratched|length }} scr{% endif %}</span>
           {% if race.race_class and 'Maiden' in race.race_class %}<span class="pg-chip pg-chip-warn">Maiden</span>{% endif %}
         </div>
       </div>
@@ -350,6 +350,20 @@
           <td class="pg-num">{{ h[g_prob] or '—' }}</td>
         </tr>
         {% endfor %}
+        {% for r in race.unrated %}
+        <tr>
+          <td class="pg-ctr">–</td>
+          <td><span class="pg-horse">{{ r.horse_name }}</span> <span class="pg-tag">{{ 'First starter' if r.first_starter else 'No form file' }}</span>
+            <div class="pg-conn">{% if r.jockey %}J: {{ r.jockey }}{% endif %}{% if r.jockey and r.trainer %} · {% endif %}{% if r.trainer %}T: {{ r.trainer }}{% endif %}</div>
+          </td>
+          <td class="pg-ctr">{{ r.barrier or '—' }}</td>
+          <td class="pg-num">{{ r.weight or '—' }}</td>
+          <td class="pg-mono">—</td>
+          <td class="pg-muted">Not rated{% if r.price %} · Ladbrokes ${{ '%.2f'|format(r.price) }}{% endif %}</td>
+          <td class="pg-num">—</td>
+          <td class="pg-num">{% if r.market_chance %}{{ '%.1f'|format(r.market_chance * 100) }}%{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
         {% for h in scratched %}
         <tr class="pg-scr">
           <td class="pg-ctr">SCR</td>
@@ -365,7 +379,7 @@
     </table>
 
     {% if race.race_class and 'Maiden' in race.race_class %}
-    <div class="pg-note">Maiden race — some runners have no past form and may not appear in the ratings.</div>
+    <div class="pg-note">Maiden race: a horse that has never raced has no form to rate, so its chance comes from its price.</div>
     {% endif %}
     {% if meeting.pace_bias != 0 or (meeting.rail_position and meeting.rail_position > 0) %}
     <div class="pg-adjust">Track adjustments applied to scores: rail {{ guide_rail }}, pace bias {{ guide_bias|lower }}.</div>

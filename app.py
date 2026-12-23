@@ -37,6 +37,8 @@ from pattern_routes import register_pattern_routes
 from oracle_routes import register_oracle_routes
 import place_bet
 import best_bet_rules
+import first_starters
+from runner_names import clean_name
 from bet_tracker import register_bet_tracker_routes
 from budget_tracker import register_budget_tracker_routes, is_budget_tracker_allowed, is_julz
 from notes_parsing import (
@@ -237,6 +239,11 @@ def _coerce_price(value):
         return None
 
 
+def _runners_to_match(horses):
+    """Our runners as runner_names.FieldMatcher wants them: name and TAB number."""
+    return [{'name': h.horse_name, 'tab': best_bet_rules._tab(h)} for h in horses or []]
+
+
 def _rank_active_ladbrokes_market(odds_payload, internal_horses):
     """Match live Ladbrokes runners to internal horses and rank active fixed-win prices."""
     diagnostics = []
@@ -248,8 +255,11 @@ def _rank_active_ladbrokes_market(odds_payload, internal_horses):
         return {}, {'available': False, 'reason': 'stale-odds', 'status': status}
 
     by_norm = {normalize_runner_name(h.horse_name): h for h in internal_horses if normalize_runner_name(h.horse_name)}
+    # Active runners our card does not have (first starters). They cannot be a
+    # pick, but one of them can be the real favourite.
+    unrated = first_starters.unrated_from_payload(odds_payload, _runners_to_match(internal_horses))
     matched = {}
-    active_prices = []
+    active_prices = [(r['price'], None) for r in unrated if r['price'] is not None]
     for name_norm, runner in ((odds_payload or {}).get('odds') or {}).items():
         horse = by_norm.get(name_norm)
         if not horse:
@@ -265,19 +275,22 @@ def _rank_active_ladbrokes_market(odds_payload, internal_horses):
         if not getattr(horse, 'is_scratched', False) and not unavailable and price is not None:
             active_prices.append((price, horse.id))
 
-    if not active_prices:
+    if not any(hid is not None for _price, hid in active_prices):
         return matched, {'available': False, 'reason': 'odds-unavailable', 'diagnostics': diagnostics, 'status': status}
     min_price = min(price for price, _ in active_prices)
     sorted_prices = sorted(set(price for price, _ in active_prices))
     rank_by_price = {price: idx + 1 for idx, price in enumerate(sorted_prices)}
     fav_ids = {hid for price, hid in active_prices if price == min_price}
     for price, hid in active_prices:
+        if hid is None:
+            continue
         matched[hid].update({
             'market_rank': rank_by_price[price],
             'is_favourite': price == min_price,
             'is_joint_favourite': price == min_price and len(fav_ids) > 1,
         })
-    return matched, {'available': True, 'diagnostics': diagnostics, 'fetched_at': (odds_payload or {}).get('fetched_at')}
+    return matched, {'available': True, 'diagnostics': diagnostics, 'unrated': unrated,
+                     'fetched_at': (odds_payload or {}).get('fetched_at')}
 
 
 def evaluate_ladbrokes_best_bet_signals(race, meeting, odds_payload, race_match_info=None):
@@ -2171,8 +2184,14 @@ def get_meeting_results(meeting_id):
         if jockey:
             jockey_ride_counts[jockey] = jockey_ride_counts.get(jockey, 0) + 1
 
+    unrated_by_race = first_starters.for_races(db.session, [race.id for race in races])
+
     for race in races:
         horses = Horse.query.filter_by(race_id=race.id).distinct(Horse.horse_name).all()
+        # Runners our card lacks. One added to the card since the last poll is ours now.
+        on_card = {clean_name(h.horse_name) for h in horses}
+        unrated = [r for r in unrated_by_race.get(race.id, []) if clean_name(r['horse_name']) not in on_card]
+        unrated_share = first_starters.share(unrated)
         
         race_data = {
             'race_number': race.race_number,
@@ -2181,6 +2200,8 @@ def get_meeting_results(meeting_id):
             'track_condition': race.track_condition,
             'speed_maps_json': race.speed_maps_json,
             'ratings_json': race.ratings_json,
+            'unrated': unrated,
+            'unrated_share': unrated_share,
             'horses': []
         }
         
@@ -2224,7 +2245,8 @@ def get_meeting_results(meeting_id):
             is_best_bet = bool(best_bet_reasons) and signals_all_agree_top(horse.id, signal_top_ids)
             if is_best_bet:
                 best_bet_reasons.append('Analyzer, PFAI and ML all agree top selection')
-            display_odds, display_probability = _analyzer_display_price(pred)
+            display_odds, display_probability = first_starters.shrink_shown(
+                *_analyzer_display_price(pred), 1.0 - unrated_share)
             horse_data = {
                 'horse_id': horse.id,
                 'horse_name': horse.horse_name,
@@ -5962,7 +5984,7 @@ def purge_meetings(meetings):
     horses_in_races = 'SELECT id FROM horses WHERE race_id IN :ids'
     run(f'DELETE FROM results WHERE horse_id IN ({horses_in_races})', race_ids)
     run(f'DELETE FROM predictions WHERE horse_id IN ({horses_in_races})', race_ids)
-    for table in ('score_history', 'live_odds_snapshots'):
+    for table in ('score_history', 'live_odds_snapshots', 'unrated_runners'):
         if table in existing:
             run(f'DELETE FROM {table} WHERE race_id IN :ids', race_ids)
     if 'betfair_prices' in existing:
@@ -7254,10 +7276,14 @@ def _apply_joint_kelly_stakes(race, meeting, track_name, date_str):
         return
     race['kelly_market_available'] = True
 
+    # This live market may show first starters the odds job has not saved yet.
+    keep = ((1.0 - first_starters.share(market_state.get('unrated')))
+            / (1.0 - race.get('unrated_share', 0.0)))
+
     stakes = compute_kelly_stakes_for_race([
         {
             'horse_id': horse.get('horse_id'),
-            'win_probability': (horse.get('ml_fair_probability_pct') or 0.0) / 100.0,
+            'win_probability': (horse.get('ml_fair_probability_pct') or 0.0) / 100.0 * keep,
             'odds': (market.get(horse.get('horse_id')) or {}).get('price'),
         }
         for horse in race['horses']
@@ -7282,7 +7308,7 @@ def _apply_joint_kelly_stakes(race, meeting, track_name, date_str):
     market_list, _market_method = live_market_probabilities([
         _coerce_price((market.get(horse.get('horse_id')) or {}).get('price'))
         for horse in active_horses
-    ])
+    ] + [runner['price'] for runner in market_state.get('unrated', [])])
     market_pct_by_horse = {
         horse.get('horse_id'): (probability * 100.0 if probability is not None else None)
         for horse, probability in zip(active_horses, market_list)
@@ -7385,6 +7411,10 @@ def ml_view_meeting(meeting_id):
             else:
                 horse['ml_win_probability'] = f"{book_entry['ml_probability_110_pct']:.1f}%"
                 horse['ml_assessed_odds'] = f"${book_entry['ml_assessed_odds']:.2f}"
+            # First starters take their share of the field.
+            keep = 1.0 - race.get('unrated_share', 0.0)
+            horse['ml_assessed_odds'], horse['ml_win_probability'] = first_starters.shrink_shown(
+                horse['ml_assessed_odds'], horse['ml_win_probability'], keep)
             # Raw (non-overround) fair win probability, used client-side to
             # compute this horse's edge and Kelly stake against the live market
             # once Ladbrokes odds are polled in — kept separate from
@@ -7393,7 +7423,7 @@ def ml_view_meeting(meeting_id):
             # over: a race scored before those were stored shows its legacy
             # book for display, but quotes no edge and no stake off it.
             if book_entry['probability_source'] == PROBABILITY_SOURCE_MODEL:
-                horse['ml_fair_probability_pct'] = round(book_entry['ml_fair_probability'] * 100.0, 2)
+                horse['ml_fair_probability_pct'] = round(book_entry['ml_fair_probability'] * keep * 100.0, 2)
 
         # Only races the stored market could not price fall back to fetching a
         # bookmaker live inside the request — the slower, less reliable path
@@ -12371,6 +12401,13 @@ def _still_to_run_on_ladbrokes(race, track_name, date_str):
     return real is not None and race.start_time_utc == real and not race_has_started(race, allow_network=False)[0]
 
 
+def best_bets_hold_back_share(race, odds):
+    """The unrated runners' share of the live market when it is big enough to hold
+    Best Bets back in this race (first_starters.HOLD_BACK_SHARE), else None."""
+    share = first_starters.share(first_starters.unrated_from_payload(odds, _runners_to_match(race.horses)))
+    return share if share >= first_starters.HOLD_BACK_SHARE else None
+
+
 def live_best_bet_picks(meeting, race, race_info, odds):
     """The Best Bets rules for one race still to run, on live Ladbrokes prices.
 
@@ -12378,7 +12415,12 @@ def live_best_bet_picks(meeting, race, race_info, odds):
     caller commits) and returns one dict per pick: horse, rules, signals, lb (live Ladbrokes
     fields), runners, lay (True for a bet against the horse). Used by the Best
     Bets page and by bet_alerts.py, so both always agree.
+
+    No picks at all when first starters hold too much of the market.
     """
+    if best_bets_hold_back_share(race, odds) is not None:
+        set_race_best_bet_routes(race, [])
+        return []
     market = evaluate_ladbrokes_best_bet_signals(race, meeting, odds, race_info)
     signals, has_ratings = best_bet_rules.race_signals(race)
     runners = len(signals)
@@ -12494,6 +12536,7 @@ def best_bets():
     best_bets = []
     lay_bets = []          # favourites to bet AGAINST: listed apart, never mixed with the picks
     races_without_prices = 0
+    held_back = []         # races left alone because first starters hold too much of the market
 
     def _bb_reason(rules):
         # The same words as the Telegram reminders: the Super Bet or LAY text,
@@ -12552,6 +12595,9 @@ def best_bets():
             races_without_prices += 1
             continue
         correct_start_from_ladbrokes(race, race_info)
+        held_share = best_bets_hold_back_share(race, odds)
+        if held_share is not None:
+            held_back.append(f"{meeting.meeting_name} R{race.race_number} ({held_share * 100:.0f}%)")
         for pick in live_best_bet_picks(meeting, race, race_info, odds):
             row = _row(meeting, race, pick['horse'], pick['rules'], pick['signals'], pick['runners'], False, pick['lb'])
             (lay_bets if pick['lay'] else best_bets).append(row)
@@ -12635,6 +12681,7 @@ def best_bets():
         lay_bets=lay_bets,
         lay_record=lay_record,
         races_without_prices=races_without_prices,
+        held_back=held_back,
         best_bets=best_bets,
         meetings_with_bets=meetings_with_bets,
         total_bets=len(best_bets),

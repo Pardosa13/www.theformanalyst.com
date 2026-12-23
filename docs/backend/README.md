@@ -26,7 +26,8 @@ repository root because Railway starts the app from there (`gunicorn app:app`).
 | `ladbrokes.py` | Ladbrokes live odds and Next To Go |
 | `exotic_dividends.py` | Saves tote dividends (Win, Place, Quinella, Exacta, Trifecta, First Four, Quaddie and other multis) from Ladbrokes into `race_dividends`. Run by `results_settle.py`. Ladbrokes keeps about two weeks; `data/ladbrokes_dividends_2026-12.json` backfills from 2 Dec 2026. |
 | `exotics_report.py` | Would exotics on our picks have paid: Quinella, Exacta, Trifecta, First Four, Quaddies, Doubles, Treble on the ML or analyzer top picks, at the saved tote dividends, plus a $10 flexi Quaddie tracker (top 4 in each leg). Shown on ML Data and Data (`/api/exotics-report`), and printed by the `exotics` audit task. |
-| `odds_ingest.py` | Saves live pre-race odds (run by a GitHub workflow) |
+| `odds_ingest.py` | Saves live pre-race odds, and the runners our card is missing (Railway cron, every 5 minutes) |
+| `first_starters.py` | Horses with no form file (mostly first starters): finds them in the Ladbrokes field, gives them the market's chance, shrinks our runners' shown chances to fit |
 | `bet_alerts.py` | Every 5 minutes (Railway cron), about one pass a minute: works out and stores the Best Bets picks of every race 1-30 minutes from its jump (the last check before the jump decides), Telegram reminder for each Super Bet, 3yo colt pick and LAY bet 3-10 minutes out, and an OFF message if one drops out |
 | `oracle_bot.py` | Always on (its own Railway service, not a cron): Oracle AI on Telegram. Answers the owner only, sends the morning brief and night review, and watches live prices for the ML's top picks. `python oracle_bot.py --check` tests its settings and sends nothing |
 | `oracle_brain.py` | Oracle's instructions and the Claude loop, with the cost cap on every call |

@@ -97,6 +97,22 @@ Things decided but parked for a later phase. Tick them off as they land.
   $31 winner.
 - Judge the colt rules at about 300 recorded bets.
 
+## Decisions log (23 Dec 2026): first starters
+- PuntingForm's form file leaves out horses that have never raced. In Nov 2026
+  that hit 256 of 397 maiden races. Ladbrokes lists them, so they now show on
+  the card, unscored, with the market's chance (`first_starters.py`).
+- Their price is a fair guide: in maidens (Feb-Nov 2026) they won 291 races
+  against 312 expected from Betfair starting prices.
+- Our runners' shown chances shrink to fit. Races since 16 Oct where missing
+  horses held 30%+ of the market (97 races): our runners won 49, the ML said
+  95.6, shrunk it says 48.5. At 15-30% (62 races): won 47, said 61.8, now 48.1.
+- The favourite is now worked out over the whole field. A missing horse was the
+  real favourite in 146 of 4,195 races since August.
+- Best Bets makes no picks when they hold 30%+ of the market. A caution line,
+  not a proven saving. ML top pick at Betfair after 8%: 30%+ 101 bets, +35%
+  (give or take 41); 15-30% 64 bets, -15% (give or take 17). Too few to judge.
+- Later: trainers' first-starter records and trials.
+
 ## Decisions log (17 Dec 2026)
 - Read-only check of every Best Bets rule: picks recorded before the jump, and
   the ML's top pick in every race it scored before the jump since 16 Oct 2026

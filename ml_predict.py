@@ -48,6 +48,7 @@ from model_classes import (
     MARKET_BLEND_ALPHA_ATTR, MARKET_BLEND_BETA_ATTR, MARKET_OFFSET_COL, NATIVE_MISSING_ATTR, RaceConditionalLogit,
     model_uses_market, race_conditional_logit, solve_joint_kelly,
 )
+import first_starters
 from market_probability import blend_probabilities, blend_weights, fair_probabilities
 
 log = logging.getLogger(__name__)
@@ -2379,6 +2380,10 @@ def compute_live_market_edges_for_meeting(meeting_id, db_session, scores_by_race
         )
         return {}, diagnostics
 
+    # Runners the market has but our card does not (first starters). They are
+    # part of the book, and their share comes off our own runners' chances.
+    unrated_by_race = first_starters.for_races(db_session, [race.id for race in races])
+
     edges = {}
     for race in races:
         try:
@@ -2435,7 +2440,12 @@ def compute_live_market_edges_for_meeting(meeting_id, db_session, scores_by_race
                     fair_probabilities_list = [None] * len(horse_ids)
 
             prices = [(live_odds.get(horse_id) or {}).get('odds') for horse_id in horse_ids]
-            market_list, market_method = live_market_probabilities(prices)
+            unrated = unrated_by_race.get(race.id, [])
+            market_list, market_method = live_market_probabilities(
+                prices + [runner['price'] for runner in unrated])
+            keep = 1.0 - first_starters.share(unrated)
+            fair_probabilities_list = [
+                None if value is None else value * keep for value in fair_probabilities_list]
 
             priced = []
             for horse_id, fair_probability, price, market_probability in zip(

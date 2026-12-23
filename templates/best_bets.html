@@ -607,6 +607,7 @@
 </div>
 
 {% if races_without_prices %}<p style="font-size:12px;color:#fbbf24;margin:0 0 16px">⚠️ {{ races_without_prices }} race(s) still to run have no Ladbrokes prices yet, so they could not be checked. Refresh closer to race time.</p>{% endif %}
+{% if held_back %}<p style="font-size:12px;color:var(--text-muted);margin:0 0 16px">No picks in {{ held_back|join(', ') }}: horses with no form to rate hold that much of the betting, so our ratings only cover part of the race.</p>{% endif %}
 
 <!-- Graph: running profit of each rule, one dot per bet (best_bet_rules.chart). -->
 {# Every line gets a button, even with no settled bets yet, so a new rule can be seen. #}

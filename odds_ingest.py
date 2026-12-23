@@ -51,6 +51,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import create_engine, text
 
+import first_starters
 from runner_names import FieldMatcher
 from ladbrokes import (
     MELBOURNE_TZ,
@@ -132,6 +133,10 @@ def ensure_tables(engine):
             ON live_odds_snapshots (captured_at)
         """))
         conn.commit()
+    try:
+        first_starters.ensure_table(engine)
+    except Exception as e:
+        log.warning("Could not create the unrated_runners table: %s", e)
 
 
 # ─────────────────────────────────────────────
@@ -316,6 +321,7 @@ def run_once(engine, meeting_date=None, lookahead_hours=DEFAULT_LOOKAHEAD_HOURS,
         'meeting_date': date_str, 'races_known': len(races), 'races_polled': 0,
         'races_out_of_window': 0, 'races_unmatched': 0, 'races_closed': 0,
         'rows_stored': 0, 'runners_unmatched': 0, 'runners_unmatched_scratched': 0,
+        'unrated_saved': 0,
     }
     if not races:
         log.info("Odds ingest: no races in the database for %s — nothing to poll.", date_str)
@@ -336,6 +342,14 @@ def run_once(engine, meeting_date=None, lookahead_hours=DEFAULT_LOOKAHEAD_HOURS,
                 continue
 
             payload = fetch_race_odds(race_info['uuid'])
+            try:
+                # Runners our card does not have (first starters), for the race pages.
+                saved = first_starters.save(engine, race['race_id'], payload, race['field'], now_utc)
+                summary['unrated_saved'] += saved or 0
+            except Exception as e:
+                # Never at the cost of the prices below.
+                log.warning("Saving unrated runners failed for %s R%s: %s",
+                            race.get('track'), race.get('race_number'), e)
             rows, diagnostics = snapshot_rows_for_race(race, payload, now_utc)
             if not rows:
                 summary['races_closed'] += 1
@@ -368,10 +382,11 @@ def run_once(engine, meeting_date=None, lookahead_hours=DEFAULT_LOOKAHEAD_HOURS,
     log.info(
         "Odds ingest pass for %s: races_known=%s polled=%s stored_rows=%s "
         "out_of_window=%s unmatched_races=%s closed_or_empty=%s unmatched_runners=%s "
-        "unmatched_scratched_or_emergency=%s",
+        "unmatched_scratched_or_emergency=%s unrated_saved=%s",
         date_str, summary['races_known'], summary['races_polled'], summary['rows_stored'],
         summary['races_out_of_window'], summary['races_unmatched'], summary['races_closed'],
         summary['runners_unmatched'], summary['runners_unmatched_scratched'],
+        summary['unrated_saved'],
     )
     return summary
 

@@ -1,0 +1,26 @@
+{# Runners Ladbrokes has that our card does not (first_starters.py). Never scored: the market price is their chance.
+   The cells line up with the table above so the live Ladbrokes script fills the price and silks. #}
+{% for r in race.unrated %}
+<tr class="first-starter-row">
+  <td style="padding:12px; text-align:center; border-bottom:1px solid var(--border-mid); color:var(--text-muted);">–</td>
+  <td style="padding:12px; border-bottom:1px solid var(--border-mid);">
+    <div style="font-weight:600; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span class="horse-name-label">{{ r.horse_name }}</span>
+      <span style="border:1px solid var(--accent); color:var(--accent); padding:1px 8px; border-radius:4px; font-size:10px; font-weight:700; white-space:nowrap;">{{ 'FIRST STARTER' if r.first_starter else 'NO FORM FILE' }}</span>
+    </div>
+    <div style="font-size:12px; color:var(--text-muted);">
+      {% if r.tab_number %}No. {{ r.tab_number }}{% endif %}{% if r.barrier %} | Barrier {{ r.barrier }}{% endif %}{% if r.weight %} | {{ r.weight }}kg{% endif %}{% if r.jockey %} | J: {{ r.jockey }}{% endif %}{% if r.trainer %} | T: {{ r.trainer }}{% endif %}
+      {% if r.breeding %}<br>{{ r.breeding }}{% endif %}
+    </div>
+  </td>
+  <td style="padding:12px; text-align:center; border-bottom:1px solid var(--border-mid); color:var(--text-muted); font-size:13px;">Not rated</td>
+  <td style="padding:12px; text-align:center; border-bottom:1px solid var(--border-mid); color:var(--text-muted);">–</td>
+  <td class="lb-price-cell" style="padding:12px; text-align:center; border-bottom:1px solid var(--border-mid);">
+    {% if r.price %}<span class="lb-odds-span" style="font-weight:600;">${{ '%.2f'|format(r.price) }}</span>{% endif %}
+  </td>
+  <td style="padding:12px; text-align:center; border-bottom:1px solid var(--border-mid);">
+    {% if r.market_chance %}{{ '%.1f'|format(r.market_chance * 100) }}%<div style="font-size:11px; color:var(--text-muted);">from its price</div>{% else %}–{% endif %}
+  </td>
+  {% if current_user.is_admin %}<td style="padding:12px; border-bottom:1px solid var(--border-mid); font-size:11px; color:var(--text-muted);">No past starts to score.</td>{% endif %}
+</tr>
+{% endfor %}

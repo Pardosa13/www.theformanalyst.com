@@ -324,6 +324,14 @@ def fetch_race_odds(race_uuid: str) -> dict:
                 "is_scratched":  bool(runner.get("is_scratched")),
                 "status":        runner.get("status") or runner.get("runner_status") or "",
                 "is_available":  runner.get("is_available", runner.get("available", True)),
+                # Card details, for runners PuntingForm's form file leaves out
+                # (first_starters.py).
+                "barrier":       runner.get("barrier"),
+                "weight":        runner.get("weight"),
+                "jockey":        runner.get("jockey"),
+                "trainer":       runner.get("trainer_name"),
+                "breeding":      runner.get("breeding"),
+                "last_starts":   runner.get("last_twenty_starts"),
             }
 
         fetched_at = datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z")

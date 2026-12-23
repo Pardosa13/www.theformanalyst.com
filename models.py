@@ -309,6 +309,32 @@ class RaceDividend(db.Model):
     fetched_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class UnratedRunner(db.Model):
+    """A runner Ladbrokes has in one of our races that our card does not.
+
+    Mostly first starters: PuntingForm's form file leaves out a horse that has
+    never raced. Kept apart from `horses` so no score, record or training set
+    ever counts them. Rewritten by odds_ingest.py on each poll until the
+    market closes (first_starters.py).
+    """
+    __tablename__ = 'unrated_runners'
+
+    id = db.Column(db.Integer, primary_key=True)
+    race_id = db.Column(db.Integer, db.ForeignKey('races.id', ondelete='CASCADE'), nullable=False, index=True)
+    tab_number = db.Column(db.Integer, nullable=True)
+    horse_name = db.Column(db.String(100), nullable=False)
+    barrier = db.Column(db.Integer, nullable=True)
+    weight = db.Column(db.Float, nullable=True)
+    jockey = db.Column(db.String(100), nullable=True)
+    trainer = db.Column(db.String(100), nullable=True)
+    breeding = db.Column(db.String(150), nullable=True)
+    first_starter = db.Column(db.Boolean, nullable=False, default=False)  # no past starts listed
+    price = db.Column(db.Float, nullable=True)
+    place_price = db.Column(db.Float, nullable=True)
+    market_chance = db.Column(db.Float, nullable=True)  # the market's fair win chance, 0-1
+    captured_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
 class Component(db.Model):
     """Betting components with performance tracking for Best Bets feature"""
     __tablename__ = 'components'

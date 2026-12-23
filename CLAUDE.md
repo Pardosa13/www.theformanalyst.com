@@ -107,6 +107,16 @@ These exist because each one was broken before. Keep them intact.
   `ml_win_probability`). Pages show calibrated fair prices worked out at
   display time; stats, value edge and Kelly read the raw fields.
 
+### First starters
+
+PuntingForm's form file leaves out horses that have never raced, so they are
+not in `horses`. `odds_ingest.py` saves them from Ladbrokes into
+`unrated_runners` (`first_starters.py`). The race pages show them unscored with
+the market's chance, and our runners' *shown* chances, value edge and Kelly are
+multiplied by 1 minus the first starters' market share. Stored scores and
+probabilities are not changed. The favourite is worked out over the whole field.
+Best Bets makes no picks in a race where they hold `HOLD_BACK_SHARE` or more.
+
 ### Best Bets
 
 `best_bet_rules.py` holds the current rules (three trials on the ML's top

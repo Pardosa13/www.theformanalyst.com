@@ -1579,13 +1579,7 @@ function updateScratchings(meetingId) {
     </div>
   </div>
 
-  <!-- Maiden warning -->
-  {% if race.race_class and 'Maiden' in race.race_class %}
-  <div class="vm-maiden-warning">
-    <strong>⚠️ Maiden Race Warning:</strong>
-    <span>Some horses may not appear in this analysis as they have no previous racing form.</span>
-  </div>
-  {% endif %}
+  {% include '_first_starters_warning.html' %}
 
   <!-- Horse ranking table — inline styles on <tr> UNCHANGED (overridden by CSS above) -->
   <div style="overflow-x:auto;">
@@ -1676,6 +1670,7 @@ function updateScratchings(meetingId) {
 {% endif %}
         </tr>
         {% endfor %}
+        {% include '_first_starters_rows.html' %}
       </tbody>
     </table>
   </div>

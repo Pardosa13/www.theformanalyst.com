@@ -1,0 +1,15 @@
+{# Shown above a race's runner table when the card is missing runners or could be. #}
+{% if race.unrated %}
+{% set unrated_pct = (race.unrated_share or 0) * 100 %}
+<div class="vm-maiden-warning">
+  <strong>⚠️ {{ race.unrated|length }} runner{{ '' if race.unrated|length == 1 else 's' }} without a rating:</strong>
+  <span>{{ race.unrated|map(attribute='horse_name')|join(', ') }}.
+  {% if unrated_pct >= 0.5 %}The market gives {{ 'it' if race.unrated|length == 1 else 'them' }} a {{ '%.0f'|format(unrated_pct) }}% chance of winning. The rated runners' prices and win chances below allow for that.
+  {% else %}No clear market price yet, so the win chances below do not allow for {{ 'it' if race.unrated|length == 1 else 'them' }}.{% endif %}</span>
+</div>
+{% elif race.race_class and ('Maiden' in race.race_class or 'Mdn' in race.race_class) %}
+<div class="vm-maiden-warning">
+  <strong>⚠️ Maiden race:</strong>
+  <span>A horse that has never raced has no form to rate. Any in this race are added here once Ladbrokes prices are read, within 6 hours of the jump.</span>
+</div>
+{% endif %}
