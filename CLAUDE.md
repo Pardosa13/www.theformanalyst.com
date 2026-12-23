@@ -114,9 +114,13 @@ not in `horses`. `odds_ingest.py` saves them from Ladbrokes into
 `unrated_runners` (`first_starters.py`). Before Ladbrokes is read,
 `daily_run.py` fills them from PuntingForm's "fields" feed with no price, and
 adds a race where nobody has raced as a `Race` with no `horses`: code that
-loops over races must cope with that. The race pages show them unscored, in win-chance order, with
-the market's chance, and our runners' *shown* chances, value edge and Kelly are
-multiplied by 1 minus the first starters' market share. Stored scores and
+loops over races must cope with that. The race pages show them in
+win-chance order with an estimated chance (`set_chances`): the average for a
+first starter in that field size (12% / 9% / 6%) until there is a price, then
+90% price and 10% that average. Their score is read off that chance on the
+race's own scale and marked "estimate"; none of it is stored. Our runners'
+*shown* chances make room for the estimate (`unrated_shown`), but value edge and
+Kelly use the market's own share (`unrated_share`). Stored scores and
 probabilities are not changed. The favourite is worked out over the whole field.
 Best Bets makes no picks in a race where they hold `HOLD_BACK_SHARE` or more.
 

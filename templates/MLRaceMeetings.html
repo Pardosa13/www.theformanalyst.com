@@ -16,7 +16,6 @@
    • Scratched row    → dark grey, 0.55 opacity, strikethrough
    • Odds             → #34d399 bright green
    • ML Score         → #00e5b0 teal DM Mono (primary)
-   • PFAI badges      → teal
    • Sectionals       → dark card, teal accent
    • Speed map        → dark columns, vivid pos/neg colours
    • Notes pre        → dark bg, bright white text
@@ -452,8 +451,7 @@ details pre {
   line-height: 1.6;
 }
 
-/* PFAI badge — purple */
-.pfai-badge,
+/* Purple tags */
 .vm-race-card [style*="764ba2"] {
   background: var(--accent) !important;
   color: white !important;
@@ -608,17 +606,6 @@ details pre {
   line-height: 1.3;
 }
 
-.speedmap-pfai {
-  display: inline-block;
-  background: rgba(118,75,162,0.3);
-  border: 1px solid rgba(118,75,162,0.5);
-  color: #c084fc;
-  padding: 3px 9px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  margin-bottom: 7px;
-}
 
 .speedmap-badges {
   display: flex;
@@ -1626,11 +1613,6 @@ function updateScratchings(meetingId) {
           <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
             <div style="font-weight:600; display:flex; align-items:center; gap:8px;">
                <span class="horse-name-label">{{ horse.horse_name }}</span>
-               <span class="pfai-badge-placeholder" 
-                     data-horse-name="{{ horse.horse_name }}" 
-                     data-race-number="{{ race.race_number }}"
-                     style="background:#006b5e; color:white; padding:3px 10px; border-radius:4px; font-size:11px; font-weight:700; display:none;">
-               </span>
               {% if is_ml_top %}
               <span style="background:#00e5b0;color:#003d35;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.05em;">🤖 ML TOP PICK</span>
               {% endif %}
@@ -1819,7 +1801,6 @@ document.addEventListener('DOMContentLoaded', function() {
             if (tableContainer) { tableContainer.parentNode.insertBefore(banner, tableContainer); }
         }
     });
-    injectPFAIScores();
 });
 
 function animateSectionalPanel(panel) {
@@ -2622,7 +2603,6 @@ function createHorseCard(horse, runnerKey, silkStyle, columnIndex, horseIndex, r
         tabMarkup +
         '<div class="speedmap-horse-name">' + escapeHtml(horse.runnerName) + '</div>' +
         '</div>' +
-        '<div class="speedmap-pfai">PFAI: <span class="speedmap-metric" data-count-key="speedmap-' + raceNumber + '-' + escapeHtml(runnerKey) + '-pfai" data-count-to="' + escapeHtml(parseFloat(horse.pfaiScore) || 0) + '" data-count-decimals="0" data-count-prefix="">0</span></div>' +
         '<div class="speedmap-badges">' +
         '<span class="speedmap-badge speedmap-badge-speed">Speed <span class="speedmap-metric" data-count-key="speedmap-' + raceNumber + '-' + escapeHtml(runnerKey) + '-speed" data-count-to="' + escapeHtml(parseFloat(horse.speed) || 0) + '" data-count-decimals="0">0</span></span>' +
         '<span class="speedmap-badge speedmap-badge-settle">Settle <span class="speedmap-metric" data-count-key="speedmap-' + raceNumber + '-' + escapeHtml(runnerKey) + '-settle" data-count-to="' + escapeHtml(parseFloat(horse.settle) || 0) + '" data-count-decimals="0">0</span></span>' +
@@ -2739,32 +2719,6 @@ function toggleScratch(horseId, shouldScratch) {
         .catch(function(error) { console.error('Error:', error); alert('Failed to update scratch status'); });
 }
 
-function injectPFAIScores() {
-    const races = document.querySelectorAll('.card[id^="race-"]');
-    races.forEach(function(raceCard) {
-        const raceId = raceCard.id.replace('race-', '');
-        const speedMapData = window['speedMapData_' + raceId];
-        if (!speedMapData || !speedMapData.payLoad || !speedMapData.payLoad[0] || !speedMapData.payLoad[0].items) { return; }
-        const horses = speedMapData.payLoad[0].items;
-        const horseRows = raceCard.querySelectorAll('tbody tr');
-        horseRows.forEach(function(row) {
-            const horseNameCell = row.querySelector('td:nth-child(2)'); if (!horseNameCell) return;
-            const horseNameSpan = horseNameCell.querySelector(HORSE_NAME_SELECTOR); if (!horseNameSpan) return;
-            const horseName = horseNameSpan.textContent.trim();
-            const matchingHorse = horses.find(function(h) { return h.runnerName === horseName; });
-            if (matchingHorse && matchingHorse.pfaiScore) {
-                const existingBadge = horseNameCell.querySelector('.pfai-badge'); if (existingBadge) return;
-                const pfaiBadge = document.createElement('span');
-                pfaiBadge.className = 'pfai-badge';
-                pfaiBadge.style.cssText = 'background:var(--accent); color:white; padding:3px 10px; border-radius:4px; font-size:11px; font-weight:700; margin-left:8px;';
-                const pfaiPrice = matchingHorse.pfaiPrice;
-                const priceText = (pfaiPrice && pfaiPrice > 0 && pfaiPrice !== 900) ? ' · $' + pfaiPrice.toFixed(2) : '';
-                pfaiBadge.textContent = 'PFAI: ' + matchingHorse.pfaiScore + priceText;
-                horseNameSpan.parentNode.insertBefore(pfaiBadge, horseNameSpan.nextSibling);
-            }
-        });
-    });
-}
 </script>
 <script>
 function logSpeedmapMissingRunners() {

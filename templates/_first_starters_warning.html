@@ -4,12 +4,11 @@
 <div class="vm-maiden-warning">
   {% if not race.horses %}
   <strong>⚠️ Every horse in this race is having its first start.</strong>
-  <span>There is no form to rate, so we make no pick. {% if unrated_pct >= 0.5 %}Win chances come from the Ladbrokes prices.{% else %}Ladbrokes prices are read within 6 hours of the jump.{% endif %}</span>
+  <span>There is no form to rate, so we make no pick. {% if unrated_pct >= 0.5 %}Win chances come mostly from the Ladbrokes prices.{% else %}Every horse gets the same chance until Ladbrokes prices are read, within 6 hours of the jump.{% endif %}</span>
   {% else %}
-  <strong>⚠️ {{ race.unrated|length }} runner{{ '' if race.unrated|length == 1 else 's' }} without a rating:</strong>
+  <strong>⚠️ {{ race.unrated|length }} runner{{ '' if race.unrated|length == 1 else 's' }} with no past runs to rate:</strong>
   <span>{{ race.unrated|map(attribute='horse_name')|join(', ') }}.
-  {% if unrated_pct >= 0.5 %}The market gives {{ 'it' if race.unrated|length == 1 else 'them' }} a {{ '%.0f'|format(unrated_pct) }}% chance of winning. The rated runners' prices and win chances below allow for that.
-  {% else %}No market price yet. Ladbrokes prices are read within 6 hours of the jump. Until then the win chances below do not allow for {{ 'it' if race.unrated|length == 1 else 'them' }}.{% endif %}</span>
+  {% if race.unrated|length > 1 %}Together we{% else %}We{% endif %} give {{ 'it' if race.unrated|length == 1 else 'them' }} a {{ '%.0f'|format(race.unrated_shown * 100) }}% chance of winning, {% if unrated_pct >= 0.5 %}mostly from the Ladbrokes prices.{% else %}which is the average for first starters in a field this size. Ladbrokes prices take over within 6 hours of the jump.{% endif %} The other runners' odds and win chances below allow for that.</span>
   {% endif %}
 </div>
 {% elif race.race_class and ('Maiden' in race.race_class or 'Mdn' in race.race_class) %}

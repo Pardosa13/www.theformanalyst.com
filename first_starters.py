@@ -105,6 +105,45 @@ def share(unrated):
     return min(max(total, 0.0), MAX_SHARE)
 
 
+# How often first starters win, by field size: (biggest field, chance). From
+# 4,029 runners and 364 winners, Feb-Nov 2026 (11.8%, 8.8% and 6.1%).
+STARTING_CHANCE = ((8, 0.12), (11, 0.09), (None, 0.06))
+
+# How much of the shown chance is the price; the rest is the starting chance.
+# Over 3,553 first starters with a Betfair starting price the price alone was
+# a touch more accurate than any mix, 90/10 was next, and every smaller
+# weight was worse. Mixed as a weighted geometric mean, which keeps long
+# shots long: an ordinary average doubled the chance of a $100 horse.
+PRICE_WEIGHT = 0.9
+
+
+def starting_chance(field_size):
+    return next(chance for biggest, chance in STARTING_CHANCE if biggest is None or field_size <= biggest)
+
+
+def set_chances(unrated, rated_count):
+    """Give each unrated runner its shown win 'chance' (0-1); returns their total.
+
+    With a price: mostly the price, part the starting chance for the field
+    size. Without one: the starting chance. A field of only unrated runners is
+    scaled to 100%. For display: value edge, Kelly and Best Bets read the
+    market's own share() instead.
+    """
+    if not unrated:
+        return 0.0
+    base = starting_chance(rated_count + len(unrated))
+    for runner in unrated:
+        market = runner.get('market_chance')
+        runner['chance'] = market ** PRICE_WEIGHT * base ** (1 - PRICE_WEIGHT) if market else base
+    total = sum(r['chance'] for r in unrated)
+    limit = 1.0 if not rated_count else MAX_SHARE
+    if not rated_count or total > limit:
+        for runner in unrated:
+            runner['chance'] *= limit / total
+        total = limit
+    return total
+
+
 def ensure_table(engine):
     from models import UnratedRunner
     UnratedRunner.__table__.create(bind=engine, checkfirst=True)
@@ -153,23 +192,46 @@ def for_races(session, race_ids):
     return out
 
 
-def place_in_order(unrated, rated, percent_key):
-    """Mark where each unrated runner sits among the rated ones: by win chance.
+def place_in_order(unrated, rated, percent_key, score_key):
+    """Work out where each unrated runner sits among the rated ones, and its score.
 
-    rated: the race's runners in the order the page shows them. Sets 'before'
-    on each unrated runner to the horse_id of the first active rated runner
-    with a smaller shown chance, or None for the bottom of the table (nobody
-    is smaller, or it has no market chance yet).
+    rated: the race's active rated runners in the order the page shows them.
+    Sets 'before' to the horse_id of the first one with a smaller shown chance
+    (None for the bottom of the table), and 'est_score' to the score a rated
+    runner with the same win chance would have in this race. That is a
+    translation of its chance, not a rating of the horse, and is never stored.
     """
     shown = []
     for horse in rated:
         try:
-            shown.append((horse['horse_id'], float(str(horse.get(percent_key)).replace('%', ''))))
+            shown.append((horse['horse_id'], float(str(horse.get(percent_key)).replace('%', '')), horse.get(score_key)))
         except ValueError:
-            continue      # scratched, or no chance shown
+            continue      # no chance shown
+    scale = sorted((percent, score) for _, percent, score in shown if score is not None)
     for runner in unrated or []:
-        chance = (runner.get('market_chance') or 0.0) * 100.0
-        runner['before'] = next((hid for hid, percent in shown if percent < chance), None) if chance else None
+        percent = (runner.get('chance') or 0.0) * 100.0
+        runner['before'] = next((hid for hid, theirs, _ in shown if theirs < percent), None) if percent else None
+        runner['est_score'] = _score_at(percent, scale)
+
+
+def _score_at(percent, scale):
+    """Read a score off [(win %, score)], smallest first. None without a scale."""
+    if not scale:
+        return None
+    if percent <= scale[0][0]:
+        return scale[0][1]
+    for (low, low_score), (high, high_score) in zip(scale, scale[1:]):
+        if percent <= high:
+            return low_score + (high_score - low_score) * (percent - low) / (high - low)
+    return scale[-1][1]
+
+
+def score_unrated_field(unrated):
+    """Scores for a race with no rated runners: best chance 100, worst 0, as the ML scores a race."""
+    chances = [r['chance'] for r in unrated]
+    low, high = min(chances), max(chances)
+    for runner in unrated:
+        runner['est_score'] = 100.0 * (runner['chance'] - low) / (high - low) if high > low else 50.0
 
 
 def shrink_shown(odds_text, percent_text, keep):

@@ -109,11 +109,13 @@ def test_both_race_pages_show_the_first_starter_and_shrink_the_others(site):
     with client.session_transaction() as session:
         session['_user_id'] = session_id_for(user.id)
         session['_fresh'] = True
-    chance = UnratedRunner.query.one().market_chance
+    market = UnratedRunner.query.one().market_chance
+    chance = market ** 0.9 * 0.12 ** 0.1          # mostly the price, part the starting chance
+    assert chance < market
     for path in (f'/meeting/{meeting.id}', f'/ml-meeting/{meeting.id}'):
         html = client.get(path, base_url='https://localhost').get_data(as_text=True)
-        assert 'Miles High' in html and 'FIRST STARTER' in html and 'Not rated' in html, path
-        assert '1 runner without a rating' in html
+        assert 'Miles High' in html and 'FIRST STARTER' in html and 'mostly from its price' in html, path
+        assert '1 runner with no past runs to rate' in html and 'PFAI: ' not in html
     results = appmod.get_meeting_results(meeting.id)['races'][0]
     assert [h['horse_name'] for h in results['horses']] == ['Alpha', 'Beta']     # never mixed in with rated runners
     assert results['horses'][0]['win_probability'] == f'{50 * (1 - chance):.1f}%'
@@ -186,8 +188,8 @@ def test_best_bets_are_held_back_when_first_starters_hold_too_much_of_the_market
 
 def test_first_starters_sit_where_their_win_chance_puts_them(site):
     user, meeting, race = site
-    # Chances: Miles High ~38% (above both), Longshot ~2% (below both).
-    field = _payload(NEW, _runner('Alpha', 3.5, 2), _runner('Beta', 5.0, 3),
+    # Miles High is well above both, Longshot well below both.
+    field = _payload(_runner('Miles High', 1.6, 1, last_starts=''), _runner('Alpha', 3.5, 2), _runner('Beta', 5.0, 3),
                      _runner('Longshot', 51.0, 4, last_starts=''))
     first_starters.save(db.engine, race.id, field, OURS, datetime(2026, 12, 23, 3, 0))
     client = appmod.app.test_client()
@@ -203,10 +205,35 @@ def test_first_starters_sit_where_their_win_chance_puts_them(site):
 
 
 def test_placing_skips_runners_with_no_chance_shown():
-    rated = [{'horse_id': 1, 'p': '30.0%'}, {'horse_id': 2, 'p': ''}, {'horse_id': 3, 'p': '10.0%'}]
-    runners = [{'market_chance': c} for c in (0.4, 0.2, 0.05, None)]
-    first_starters.place_in_order(runners, rated, 'p')
+    rated = [{'horse_id': 1, 'p': '30.0%', 's': 100.0}, {'horse_id': 2, 'p': '', 's': 60.0},
+             {'horse_id': 3, 'p': '10.0%', 's': 20.0}]
+    runners = [{'chance': c} for c in (0.4, 0.2, 0.05, None)]
+    first_starters.place_in_order(runners, rated, 'p', 's')
     assert [r['before'] for r in runners] == [1, 3, None, None]
+    # The score a rated runner with that chance would have, never outside the race's own scale.
+    assert [r['est_score'] for r in runners] == pytest.approx([100.0, 60.0, 20.0, 20.0])
+
+
+def test_the_starting_chance_follows_the_field_size_and_the_price_mostly_replaces_it():
+    for rated, chance in ((7, 0.12), (8, 0.09), (10, 0.09), (11, 0.06)):
+        runner = {'market_chance': None}
+        assert first_starters.set_chances([runner], rated) == pytest.approx(chance)
+        assert runner['chance'] == pytest.approx(chance)
+    fancied, outsider = {'market_chance': 0.4}, {'market_chance': 0.005}
+    first_starters.set_chances([fancied, outsider], 10)
+    assert 0.3 < fancied['chance'] < 0.4 and 0.005 < outsider['chance'] < 0.01
+    # Nobody rated: they share 100%. A crowd of them never leaves the rated runners nothing.
+    assert first_starters.set_chances([{'market_chance': None} for _ in range(4)], 0) == pytest.approx(1.0)
+    assert first_starters.set_chances([{'market_chance': 0.33} for _ in range(3)], 1) <= first_starters.MAX_SHARE
+    assert first_starters.set_chances([], 5) == 0.0
+
+
+def test_the_estimate_does_not_touch_value_edge_or_stakes(site):
+    _user, meeting, race = site
+    first_starters.save(db.engine, race.id, RACE, OURS, datetime(2026, 12, 23, 3, 0))
+    shown = appmod.get_meeting_results(meeting.id)['races'][0]
+    assert shown['unrated_share'] == pytest.approx(UnratedRunner.query.one().market_chance)
+    assert shown['unrated_shown'] != pytest.approx(shown['unrated_share'])
 
 
 # ── PuntingForm's field list, before Ladbrokes is read ───────────────────────
@@ -242,8 +269,10 @@ def test_first_starters_show_from_the_puntingform_field_before_any_price(site):
     row = UnratedRunner.query.one()
     assert (row.horse_name, row.first_starter, row.price, row.market_chance) == ('Miles High', True, None, None)
     assert (row.jockey, row.trainer, row.breeding) == ('A Rider', 'B Trainer', '2 Filly SIRE-DAM')
-    # No price, so nothing is shrunk.
-    assert appmod.get_meeting_results(meeting.id)['races'][0]['horses'][0]['odds'] == '$2.00'
+    # No price yet: the starting chance for a field of 3, and the others make room for it.
+    shown = appmod.get_meeting_results(meeting.id)['races'][0]
+    assert shown['unrated'][0]['chance'] == 0.12 and shown['unrated_share'] == 0.0
+    assert shown['horses'][0]['odds'] == f'${2 / 0.88:.2f}'
 
 
 def test_a_race_of_only_first_starters_is_added_shown_and_never_scored(site):
@@ -262,6 +291,7 @@ def test_a_race_of_only_first_starters_is_added_shown_and_never_scored(site):
         html = response.get_data(as_text=True)
         assert response.status_code == 200 and 'Newbie One' in html and 'Newbie Two' in html
         assert 'Every horse in this race is having its first start' in html and 'Out Today' not in html
+        assert html.count('first starter average') == 3 and '50.0%' in html      # race 5's two share 100%
 
     # Then Ladbrokes prices it: chances add to 100%, and Best Bets has nothing to pick.
     market = _payload(_runner('Newbie One', 1.8, 1, last_starts=''), _runner('Newbie Two', 2.1, 2, last_starts=''))

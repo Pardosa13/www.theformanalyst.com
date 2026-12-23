@@ -119,6 +119,14 @@ Things decided but parked for a later phase. Tick them off as they land.
   no price until Ladbrokes is read.
 - A race where nobody has raced was never imported (Gold Coast R5, 18 Dec). It
   is now added with no rated runners, and never gets a pick.
+- 24 Dec: they now get an ML score, assessed odds and win %. First starters won
+  320 of 3,553 (9.0%, against 10.7% for the other runners in the same 1,716
+  races, Feb-Nov 2026). By field size: 12% up to 8 runners, 9% for 9-11, 6% for
+  12+; that is the starting chance. Tested on the same horses at Betfair
+  starting price, a mix of 90% price and 10% starting chance was about as
+  accurate as the price alone, and every smaller price weight was worse.
+- 24 Dec: the PFAI score is no longer shown on either race page. It is still
+  read by the ML and the agreement checks.
 - Later: trainers' first-starter records and trials (the form feed has the
   barrier trials of unraced horses).
 

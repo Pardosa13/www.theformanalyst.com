@@ -2191,8 +2191,12 @@ def get_meeting_results(meeting_id):
         # Runners our card lacks. One added to the card since the last poll is ours now.
         on_card = {clean_name(h.horse_name) for h in horses}
         unrated = [r for r in unrated_by_race.get(race.id, []) if clean_name(r['horse_name']) not in on_card]
+        # What the market gives them (for value edge and stakes), and what the
+        # page shows them at. The rated runners' shown chances make room for the latter.
         unrated_share = first_starters.share(unrated)
-        
+        unrated_shown = first_starters.set_chances(unrated, sum(not h.is_scratched for h in horses))
+        unrated.sort(key=lambda r: -r['chance'])
+
         race_data = {
             'race_number': race.race_number,
             'distance': race.distance,
@@ -2202,6 +2206,7 @@ def get_meeting_results(meeting_id):
             'ratings_json': race.ratings_json,
             'unrated': unrated,
             'unrated_share': unrated_share,
+            'unrated_shown': unrated_shown,
             'horses': []
         }
         
@@ -2246,7 +2251,7 @@ def get_meeting_results(meeting_id):
             if is_best_bet:
                 best_bet_reasons.append('Analyzer, PFAI and ML all agree top selection')
             display_odds, display_probability = first_starters.shrink_shown(
-                *_analyzer_display_price(pred), 1.0 - unrated_share)
+                *_analyzer_display_price(pred), 1.0 - unrated_shown)
             horse_data = {
                 'horse_id': horse.id,
                 'horse_name': horse.horse_name,
@@ -2284,7 +2289,8 @@ def get_meeting_results(meeting_id):
         # Sort horses by score descending
         race_data['horses'].sort(key=lambda x: x['score'], reverse=True)
         first_starters.place_in_order(
-            race_data['unrated'], [h for h in race_data['horses'] if not h.get('is_scratched')], 'win_probability')
+            race_data['unrated'], [h for h in race_data['horses'] if not h.get('is_scratched')],
+            'win_probability', 'score')
         results['races'].append(race_data)
     
     return results
@@ -7414,9 +7420,8 @@ def ml_view_meeting(meeting_id):
                 horse['ml_win_probability'] = f"{book_entry['ml_probability_110_pct']:.1f}%"
                 horse['ml_assessed_odds'] = f"${book_entry['ml_assessed_odds']:.2f}"
             # First starters take their share of the field.
-            keep = 1.0 - race.get('unrated_share', 0.0)
             horse['ml_assessed_odds'], horse['ml_win_probability'] = first_starters.shrink_shown(
-                horse['ml_assessed_odds'], horse['ml_win_probability'], keep)
+                horse['ml_assessed_odds'], horse['ml_win_probability'], 1.0 - race.get('unrated_shown', 0.0))
             # Raw (non-overround) fair win probability, used client-side to
             # compute this horse's edge and Kelly stake against the live market
             # once Ladbrokes odds are polled in — kept separate from
@@ -7425,10 +7430,14 @@ def ml_view_meeting(meeting_id):
             # over: a race scored before those were stored shows its legacy
             # book for display, but quotes no edge and no stake off it.
             if book_entry['probability_source'] == PROBABILITY_SOURCE_MODEL:
-                horse['ml_fair_probability_pct'] = round(book_entry['ml_fair_probability'] * keep * 100.0, 2)
+                horse['ml_fair_probability_pct'] = round(
+                    book_entry['ml_fair_probability'] * (1.0 - race.get('unrated_share', 0.0)) * 100.0, 2)
 
         first_starters.place_in_order(
-            race.get('unrated'), [h for h in race['horses'] if not h.get('is_scratched')], 'ml_win_probability')
+            race.get('unrated'), [h for h in race['horses'] if not h.get('is_scratched')],
+            'ml_win_probability', 'ml_score')
+        if race.get('unrated') and not race['horses']:
+            first_starters.score_unrated_field(race['unrated'])
 
         # Only races the stored market could not price fall back to fetching a
         # bookmaker live inside the request — the slower, less reliable path
