@@ -113,7 +113,14 @@ Things decided but parked for a later phase. Tick them off as they land.
   (give or take 41); 15-30% 64 bets, -15% (give or take 17). Too few to judge.
 - They sit in the table where their win chance puts them (asked for the same day).
   The 1, 2, 3 ranking and top-pick badge still belong to rated runners only.
-- Later: trainers' first-starter records and trials.
+- PuntingForm does list them after all, in its "fields" feed (and its speed
+  maps), just not in the form file. On 23 Dec it had all 33 missing runners in
+  12 races. The daily run now puts them on the card when it is imported, with
+  no price until Ladbrokes is read.
+- A race where nobody has raced was never imported (Gold Coast R5, 18 Dec). It
+  is now added with no rated runners, and never gets a pick.
+- Later: trainers' first-starter records and trials (the form feed has the
+  barrier trials of unraced horses).
 
 ## Decisions log (17 Dec 2026)
 - Read-only check of every Best Bets rule: picks recorded before the jump, and

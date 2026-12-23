@@ -417,6 +417,23 @@ def save_pf_form(db, meeting, pf_meeting_id, conditions_item):
         log.exception('Saving the PF form feed failed for %s', meeting.meeting_name)
 
 
+def add_first_starters(db, meeting, pf_meeting_id, scratched):
+    """Show PuntingForm's unraced runners, and races made up only of them, ahead
+    of the Ladbrokes prices (first_starters.py). Never fatal."""
+    import first_starters
+    from app import pf_service
+    try:
+        races = first_starters.fetch_fields(pf_service.api_key, pf_meeting_id)
+        condition = next((r.track_condition for r in meeting.races if r.track_condition), None)
+        added, shown = first_starters.add_from_fields(db, meeting, races, scratched, condition)
+        db.session.commit()
+        log.info('%s: %s unraced runner(s) from PuntingForm, %s race(s) added', meeting.meeting_name, shown, added)
+    except Exception as exc:
+        db.session.rollback()
+        # Only the type: a network error's text can hold the URL, and that holds the key.
+        log.warning('First starters from PuntingForm failed for %s: %s', meeting.meeting_name, type(exc).__name__)
+
+
 def run_pass(app, day, summary):
     from app import (_extract_v1_scratchings_for_track, _extract_v2_scratched_set,
                      _update_scratchings_impl, db, import_meeting_from_pf, pf_service)
@@ -454,6 +471,14 @@ def run_pass(app, day, summary):
     prefix = day.strftime('%y%m%d')
     bookie_tracks = fetch_bookie_tracks(day_str)
 
+    def scratched_now(track):
+        """{(race number, TAB number)} officially scratched at this track."""
+        try:
+            return (_extract_v1_scratchings_for_track(v1_scratch, track)[0]
+                    | _extract_v2_scratched_set(v2_items, track)[0])
+        except Exception:
+            return set()
+
     for pf in pf_meetings:
         track, pf_id = pf['track_name'], pf['meeting_id']
         name = f'{prefix}_{track}'
@@ -481,6 +506,7 @@ def run_pass(app, day, summary):
                 set_signature(db, meeting.id, scratch_signature(
                     v1_scratch, v2_items, track, _extract_v1_scratchings_for_track, _extract_v2_scratched_set))
                 save_pf_form(db, meeting, pf_id, item)
+                add_first_starters(db, meeting, pf_id, scratched_now(track))
                 score_ml(db, meeting, summary)
                 record_routes(db, open_races(meeting, race_has_started))
                 if meeting.provisional:
@@ -493,6 +519,7 @@ def run_pass(app, day, summary):
             if not races_to_run:
                 continue
             save_pf_form(db, meeting, pf_id, item)
+            add_first_starters(db, meeting, pf_id, scratched_now(track))
 
             new_rating = None
             reasons = []

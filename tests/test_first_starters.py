@@ -207,3 +207,98 @@ def test_placing_skips_runners_with_no_chance_shown():
     runners = [{'market_chance': c} for c in (0.4, 0.2, 0.05, None)]
     first_starters.place_in_order(runners, rated, 'p')
     assert [r['before'] for r in runners] == [1, 3, None, None]
+
+
+# ── PuntingForm's field list, before Ladbrokes is read ───────────────────────
+
+MORNING = datetime(2026, 12, 23, 0, 0)
+
+
+def _pf_runner(name, tab, starts=0, **extra):
+    return dict({'name': name, 'tabNo': tab, 'careerStarts': starts, 'barrier': tab, 'weight': 55.5, 'age': 2,
+                 'sex': 'Filly', 'sire': 'SIRE', 'dam': 'DAM', 'jockey': {'fullName': 'A Rider'},
+                 'trainer': {'fullName': 'B Trainer'}}, **extra)
+
+
+def _pf_race(number, *runners, start='2026-12-23T05:00:00Z'):
+    return {'number': number, 'distance': 1000, 'raceClass': '2YO Maiden', 'startTimeUTC': start,
+            'runners': list(runners)}
+
+
+RACE_2 = _pf_race(2, _pf_runner('Miles High', 1), _pf_runner('Alpha', 2, 4), _pf_runner('Beta', 3, 6))
+ALL_NEW = _pf_race(5, _pf_runner('Newbie One', 1), _pf_runner('Newbie Two', 2), _pf_runner('Out Today', 3))
+
+
+def _add(meeting, *races, **kwargs):
+    out = first_starters.add_from_fields(db, meeting, races, now=MORNING, **kwargs)
+    db.session.commit()
+    return out
+
+
+def test_first_starters_show_from_the_puntingform_field_before_any_price(site):
+    _user, meeting, race = site
+    assert _add(meeting, RACE_2) == (0, 1)
+    assert _add(meeting, RACE_2) == (0, 1)          # every pass rewrites, never doubles
+    row = UnratedRunner.query.one()
+    assert (row.horse_name, row.first_starter, row.price, row.market_chance) == ('Miles High', True, None, None)
+    assert (row.jockey, row.trainer, row.breeding) == ('A Rider', 'B Trainer', '2 Filly SIRE-DAM')
+    # No price, so nothing is shrunk.
+    assert appmod.get_meeting_results(meeting.id)['races'][0]['horses'][0]['odds'] == '$2.00'
+
+
+def test_a_race_of_only_first_starters_is_added_shown_and_never_scored(site):
+    user, meeting, _race = site
+    assert _add(meeting, RACE_2, ALL_NEW, scratched={(5, 3)}, track_condition='good') == (1, 3)
+    race = Race.query.filter_by(race_number=5).one()
+    assert race.horses == [] and race.distance == '1000' and race.start_time_utc == datetime(2026, 12, 23, 5, 0)
+    assert _add(meeting, ALL_NEW, scratched={(5, 3)}) == (0, 2)      # not added twice
+
+    client = appmod.app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = session_id_for(user.id)
+        session['_fresh'] = True
+    for path in (f'/meeting/{meeting.id}', f'/ml-meeting/{meeting.id}'):
+        response = client.get(path, base_url='https://localhost')
+        html = response.get_data(as_text=True)
+        assert response.status_code == 200 and 'Newbie One' in html and 'Newbie Two' in html
+        assert 'Every horse in this race is having its first start' in html and 'Out Today' not in html
+
+    # Then Ladbrokes prices it: chances add to 100%, and Best Bets has nothing to pick.
+    market = _payload(_runner('Newbie One', 1.8, 1, last_starts=''), _runner('Newbie Two', 2.1, 2, last_starts=''))
+    first_starters.save(db.engine, race.id, market, [], MORNING)
+    chances = [r.market_chance for r in UnratedRunner.query.filter_by(race_id=race.id)]
+    assert sum(chances) == pytest.approx(1.0)
+    assert appmod.live_best_bet_picks(meeting, race, {}, market) == []
+    # From here PuntingForm leaves the race alone.
+    assert _add(meeting, ALL_NEW) == (0, 0)
+    assert UnratedRunner.query.filter_by(race_id=race.id, price=None).count() == 0
+
+
+def test_only_true_first_starter_races_still_to_run_are_added(site):
+    _user, meeting, _race = site
+    raced = _pf_race(6, _pf_runner('Newbie One', 1), _pf_runner('Old Hand', 2, 12))
+    started = dict(ALL_NEW, number=1, startTimeUTC='2026-12-22T23:00:00Z')
+    no_time = dict(ALL_NEW, number=7, startTimeUTC=None)
+    assert _add(meeting, raced, started, no_time) == (0, 0)
+    assert Race.query.count() == 1
+
+
+def test_the_daily_run_carries_on_when_the_fields_feed_fails(site, monkeypatch):
+    import daily_run
+    _user, meeting, _race = site
+
+    def broken(*args, **kwargs):
+        raise RuntimeError('HTTP 500')
+    monkeypatch.setattr(first_starters, 'fetch_fields', broken)
+    daily_run.add_first_starters(db, meeting, '123', set())
+    assert Race.query.count() == 1
+
+
+def test_the_fields_feed_is_read_and_its_errors_never_show_the_key(monkeypatch):
+    reply = SimpleNamespace(ok=True, status_code=200, json=lambda: {'payLoad': {'races': [ALL_NEW]}})
+    monkeypatch.setattr(first_starters.requests, 'get', lambda *a, **k: reply)
+    assert first_starters.fetch_fields('secret-key', 1) == [ALL_NEW]
+    reply.ok, reply.status_code = False, 401
+    with pytest.raises(RuntimeError) as error:
+        first_starters.fetch_fields('secret-key', 1)
+    assert 'secret-key' not in str(error.value)

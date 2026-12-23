@@ -7261,7 +7261,7 @@ def _apply_joint_kelly_stakes(race, meeting, track_name, date_str):
     for horse in race['horses']:
         horse['kelly_stake_pct'] = None
 
-    if not (track_name and date_str):
+    if not (track_name and date_str and race['horses']):
         return
 
     race_info = match_race_info(track_name, date_str, race['race_number'])

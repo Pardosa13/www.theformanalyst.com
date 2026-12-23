@@ -107,7 +107,9 @@ def site_health():
                    SUM(CASE WHEN r.finish_position >= 1 AND COALESCE(r.sp, 0) <= 1 THEN 1 ELSE 0 END) AS without_sp
             FROM meetings m JOIN races rc ON rc.meeting_id = m.id
             LEFT JOIN horses h ON h.race_id = rc.id LEFT JOIN results r ON r.horse_id = h.id
-            WHERE m.date >= :a AND m.date < :b AND (COALESCE(rc.results_incomplete, FALSE) OR NOT EXISTS (
+            WHERE m.date >= :a AND m.date < :b
+              AND EXISTS (SELECT 1 FROM horses h3 WHERE h3.race_id = rc.id)  -- not a race of first starters
+              AND (COALESCE(rc.results_incomplete, FALSE) OR NOT EXISTS (
                 SELECT 1 FROM horses h2 JOIN results r2 ON r2.horse_id = h2.id
                 WHERE h2.race_id = rc.id AND r2.finish_position = 1))
             GROUP BY m.date, m.meeting_name, rc.id, rc.race_number

@@ -360,7 +360,7 @@
           <td colspan="5" class="pg-muted">Scratched</td>
         </tr>
         {% endfor %}
-        {% if not race.horses %}
+        {% if not race.horses and not race.unrated %}
         <tr><td colspan="8" class="pg-muted">No runners analysed for this race.</td></tr>
         {% endif %}
       </tbody>

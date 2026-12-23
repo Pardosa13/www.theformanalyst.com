@@ -181,7 +181,7 @@ def load_upcoming_races(engine, meeting_date=None):
                    h.csv_data->>'horse number' AS tab
             FROM races r
             JOIN meetings m ON m.id = r.meeting_id
-            JOIN horses h ON h.race_id = r.id
+            LEFT JOIN horses h ON h.race_id = r.id  -- a race of first starters has none
             WHERE m.date = :meeting_date
             ORDER BY m.id, r.race_number, h.id
         """), {'meeting_date': meeting_date}).mappings().all()
@@ -197,6 +197,8 @@ def load_upcoming_races(engine, meeting_date=None):
             'runners': {},
             'field_runners': [],
         })
+        if row['horse_id'] is None:
+            continue
         race['field_runners'].append({'horse_id': row['horse_id'], 'name': row['horse_name'], 'tab': row['tab']})
         name_norm = normalize_runner_name(row['horse_name'])
         if name_norm:
