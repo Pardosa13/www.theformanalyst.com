@@ -2283,6 +2283,8 @@ def get_meeting_results(meeting_id):
         
         # Sort horses by score descending
         race_data['horses'].sort(key=lambda x: x['score'], reverse=True)
+        first_starters.place_in_order(
+            race_data['unrated'], [h for h in race_data['horses'] if not h.get('is_scratched')], 'win_probability')
         results['races'].append(race_data)
     
     return results
@@ -7424,6 +7426,9 @@ def ml_view_meeting(meeting_id):
             # book for display, but quotes no edge and no stake off it.
             if book_entry['probability_source'] == PROBABILITY_SOURCE_MODEL:
                 horse['ml_fair_probability_pct'] = round(book_entry['ml_fair_probability'] * keep * 100.0, 2)
+
+        first_starters.place_in_order(
+            race.get('unrated'), [h for h in race['horses'] if not h.get('is_scratched')], 'ml_win_probability')
 
         # Only races the stored market could not price fall back to fetching a
         # bookmaker live inside the request — the slower, less reliable path

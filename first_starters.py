@@ -151,6 +151,25 @@ def for_races(session, race_ids):
     return out
 
 
+def place_in_order(unrated, rated, percent_key):
+    """Mark where each unrated runner sits among the rated ones: by win chance.
+
+    rated: the race's runners in the order the page shows them. Sets 'before'
+    on each unrated runner to the horse_id of the first active rated runner
+    with a smaller shown chance, or None for the bottom of the table (nobody
+    is smaller, or it has no market chance yet).
+    """
+    shown = []
+    for horse in rated:
+        try:
+            shown.append((horse['horse_id'], float(str(horse.get(percent_key)).replace('%', ''))))
+        except ValueError:
+            continue      # scratched, or no chance shown
+    for runner in unrated or []:
+        chance = (runner.get('market_chance') or 0.0) * 100.0
+        runner['before'] = next((hid for hid, percent in shown if percent < chance), None) if chance else None
+
+
 def shrink_shown(odds_text, percent_text, keep):
     """The shown price and win % of a rated runner once unrated runners take their share.
 

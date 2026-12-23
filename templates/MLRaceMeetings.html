@@ -1611,6 +1611,7 @@ function updateScratchings(meetingId) {
       </thead>
       <tbody>
         {% for horse in race.horses %}
+        {% with place_before = horse.horse_id %}{% include '_first_starters_rows.html' %}{% endwith %}
         {% set is_ml_top = loop.index == 1 and not horse.is_scratched and horse.ml_score is not none %}
         <tr data-selection-id="{{ horse.betfair_selection_id or '' }}"
             data-horse-id="{{ horse.horse_id }}"
@@ -1669,7 +1670,7 @@ function updateScratchings(meetingId) {
 {% endif %}
         </tr>
         {% endfor %}
-        {% include '_first_starters_rows.html' %}
+        {% with place_before = none %}{% include '_first_starters_rows.html' %}{% endwith %}
       </tbody>
     </table>
   </div>

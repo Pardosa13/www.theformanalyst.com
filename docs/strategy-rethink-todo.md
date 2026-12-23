@@ -111,6 +111,8 @@ Things decided but parked for a later phase. Tick them off as they land.
 - Best Bets makes no picks when they hold 30%+ of the market. A caution line,
   not a proven saving. ML top pick at Betfair after 8%: 30%+ 101 bets, +35%
   (give or take 41); 15-30% 64 bets, -15% (give or take 17). Too few to judge.
+- They sit in the table where their win chance puts them (asked for the same day).
+  The 1, 2, 3 ranking and top-pick badge still belong to rated runners only.
 - Later: trainers' first-starter records and trials.
 
 ## Decisions log (17 Dec 2026)

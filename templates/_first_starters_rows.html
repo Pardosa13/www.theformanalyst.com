@@ -1,6 +1,8 @@
 {# Runners Ladbrokes has that our card does not (first_starters.py). Never scored: the market price is their chance.
-   The cells line up with the table above so the live Ladbrokes script fills the price and silks. #}
-{% for r in race.unrated %}
+   The cells line up with the table above so the live Ladbrokes script fills the price and silks.
+   Included before each rated runner (place_before = its horse_id) and once at the end (place_before = none), so
+   they sit in win-chance order. Our own 1, 2, 3 ranking still counts rated runners only. #}
+{% for r in race.unrated if r.before == place_before %}
 <tr class="first-starter-row">
   <td style="padding:12px; text-align:center; border-bottom:1px solid var(--border-mid); color:var(--text-muted);">–</td>
   <td style="padding:12px; border-bottom:1px solid var(--border-mid);">

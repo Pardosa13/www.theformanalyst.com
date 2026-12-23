@@ -182,3 +182,28 @@ def test_best_bets_are_held_back_when_first_starters_hold_too_much_of_the_market
     assert not prediction.best_bet_routes         # a pick saved earlier comes off
     outsider = _payload(dict(NEW, win=21.0), _runner('Alpha', 1.9, 2), _runner('Beta', 2.2, 3))
     assert appmod.best_bets_hold_back_share(race, outsider) is None
+
+
+def test_first_starters_sit_where_their_win_chance_puts_them(site):
+    user, meeting, race = site
+    # Chances: Miles High ~38% (above both), Longshot ~2% (below both).
+    field = _payload(NEW, _runner('Alpha', 3.5, 2), _runner('Beta', 5.0, 3),
+                     _runner('Longshot', 51.0, 4, last_starts=''))
+    first_starters.save(db.engine, race.id, field, OURS, datetime(2026, 12, 23, 3, 0))
+    client = appmod.app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = session_id_for(user.id)
+        session['_fresh'] = True
+    for path in (f'/meeting/{meeting.id}', f'/ml-meeting/{meeting.id}'):
+        html = client.get(path, base_url='https://localhost').get_data(as_text=True)
+        for marker in ('horse-name-label">', 'pg-horse">'):      # the page, then the printed guide
+            order = sorted(('Miles High', 'Alpha', 'Beta', 'Longshot'), key=lambda n: html.index(marker + n))
+            assert order == ['Miles High', 'Alpha', 'Beta', 'Longshot'], (path, marker)
+            assert all(html.count(marker + n) == 1 for n in order), (path, marker)
+
+
+def test_placing_skips_runners_with_no_chance_shown():
+    rated = [{'horse_id': 1, 'p': '30.0%'}, {'horse_id': 2, 'p': ''}, {'horse_id': 3, 'p': '10.0%'}]
+    runners = [{'market_chance': c} for c in (0.4, 0.2, 0.05, None)]
+    first_starters.place_in_order(runners, rated, 'p')
+    assert [r['before'] for r in runners] == [1, 3, None, None]

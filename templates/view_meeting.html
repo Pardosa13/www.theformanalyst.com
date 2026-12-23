@@ -1606,6 +1606,7 @@ function updateScratchings(meetingId) {
           {% endif %}
         {% endfor %}
         {% for horse in race.horses|selectattr('prediction')|sort(attribute='prediction.score', reverse=true) %}
+        {% with place_before = horse.horse_id %}{% include '_first_starters_rows.html' %}{% endwith %}
         {% set is_existing_top_pick = loop.index == 1 and not horse.is_scratched %}
         {% set is_ml_top_pick = ml_top.horse_id is not none and horse.horse_id == ml_top.horse_id and not horse.is_scratched %}
         {% set is_ml_agreement = is_existing_top_pick and is_ml_top_pick %}
@@ -1670,7 +1671,7 @@ function updateScratchings(meetingId) {
 {% endif %}
         </tr>
         {% endfor %}
-        {% include '_first_starters_rows.html' %}
+        {% with place_before = none %}{% include '_first_starters_rows.html' %}{% endwith %}
       </tbody>
     </table>
   </div>

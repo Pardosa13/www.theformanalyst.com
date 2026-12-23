@@ -111,7 +111,7 @@ These exist because each one was broken before. Keep them intact.
 
 PuntingForm's form file leaves out horses that have never raced, so they are
 not in `horses`. `odds_ingest.py` saves them from Ladbrokes into
-`unrated_runners` (`first_starters.py`). The race pages show them unscored with
+`unrated_runners` (`first_starters.py`). The race pages show them unscored, in win-chance order, with
 the market's chance, and our runners' *shown* chances, value edge and Kelly are
 multiplied by 1 minus the first starters' market share. Stored scores and
 probabilities are not changed. The favourite is worked out over the whole field.

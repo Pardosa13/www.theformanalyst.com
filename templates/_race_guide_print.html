@@ -326,6 +326,7 @@
       </thead>
       <tbody>
         {% for h in active %}
+        {% with place_before = h.horse_id %}{% include '_first_starters_print_rows.html' %}{% endwith %}
         {% set pct = ((h[g_score] or 0) / top_score * 100) if top_score > 0 else 0 %}
         <tr class="{% if loop.index == 1 %}pg-row-top{% endif %}">
           <td class="pg-ctr"><span class="pg-rank{% if loop.index <= 3 %} pg-rank-{{ loop.index }}{% endif %}">{{ loop.index }}</span></td>
@@ -350,20 +351,7 @@
           <td class="pg-num">{{ h[g_prob] or '—' }}</td>
         </tr>
         {% endfor %}
-        {% for r in race.unrated %}
-        <tr>
-          <td class="pg-ctr">–</td>
-          <td><span class="pg-horse">{{ r.horse_name }}</span> <span class="pg-tag">{{ 'First starter' if r.first_starter else 'No form file' }}</span>
-            <div class="pg-conn">{% if r.jockey %}J: {{ r.jockey }}{% endif %}{% if r.jockey and r.trainer %} · {% endif %}{% if r.trainer %}T: {{ r.trainer }}{% endif %}</div>
-          </td>
-          <td class="pg-ctr">{{ r.barrier or '—' }}</td>
-          <td class="pg-num">{{ r.weight or '—' }}</td>
-          <td class="pg-mono">—</td>
-          <td class="pg-muted">Not rated{% if r.price %} · Ladbrokes ${{ '%.2f'|format(r.price) }}{% endif %}</td>
-          <td class="pg-num">—</td>
-          <td class="pg-num">{% if r.market_chance %}{{ '%.1f'|format(r.market_chance * 100) }}%{% else %}—{% endif %}</td>
-        </tr>
-        {% endfor %}
+        {% with place_before = none %}{% include '_first_starters_print_rows.html' %}{% endwith %}
         {% for h in scratched %}
         <tr class="pg-scr">
           <td class="pg-ctr">SCR</td>

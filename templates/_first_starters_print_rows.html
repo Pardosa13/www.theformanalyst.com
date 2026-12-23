@@ -1,0 +1,15 @@
+{# Unrated runners in the printed race guide. place_before works as in _first_starters_rows.html. #}
+        {% for r in race.unrated if r.before == place_before %}
+        <tr>
+          <td class="pg-ctr">–</td>
+          <td><span class="pg-horse">{{ r.horse_name }}</span> <span class="pg-tag">{{ 'First starter' if r.first_starter else 'No form file' }}</span>
+            <div class="pg-conn">{% if r.jockey %}J: {{ r.jockey }}{% endif %}{% if r.jockey and r.trainer %} · {% endif %}{% if r.trainer %}T: {{ r.trainer }}{% endif %}</div>
+          </td>
+          <td class="pg-ctr">{{ r.barrier or '—' }}</td>
+          <td class="pg-num">{{ r.weight or '—' }}</td>
+          <td class="pg-mono">—</td>
+          <td class="pg-muted">Not rated{% if r.price %} · Ladbrokes ${{ '%.2f'|format(r.price) }}{% endif %}</td>
+          <td class="pg-num">—</td>
+          <td class="pg-num">{% if r.market_chance %}{{ '%.1f'|format(r.market_chance * 100) }}%{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
