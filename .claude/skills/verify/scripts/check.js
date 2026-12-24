@@ -52,6 +52,10 @@ function inspect(livePrices) {
           list.push(`${where}: ${name} has nothing under "${head}"`);
         }
       });
+      // Everything about a runner should be on screen without swiping.
+      const hidden = heads.filter((head, i) => /Score|Odds|Price|Win %/.test(head)
+        && (cells[i].getBoundingClientRect().right > window.innerWidth + 1 || cells[i].scrollWidth > cells[i].clientWidth + 1));
+      if (hidden.length) problems.push(`${where}: ${name}: off screen or cut off: ${hidden.join(', ')}`);
       const chance = parseFloat(cells[win].textContent);
       const price = parseFloat(cells[odds].textContent.replace(/[$,]/g, ''));
       if (!(chance >= 0)) return;

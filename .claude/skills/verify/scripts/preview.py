@@ -107,6 +107,9 @@ def _seed():
                 market.append({'name': name, 'runner_number': tab, 'is_scratched': price == 0, 'barrier': tab,
                                'weight': '57.5', 'jockey': rider, 'trainer_name': stable,
                                'last_twenty_starts': '' if chance is None else '4x21',
+                               'breeding': '3 g LONGISH SIRE NAME (IRE)-LONGISH DAM NAME (AUS)',
+                               'flucs': [round(price * 1.1, 2), price] if price else [],
+                               'favourite': price == min(r[3] for r in runners if r[3]),
                                'odds': {'fixed_win': price or None, 'fixed_place': round(1 + (price or 1) / 4, 2)}})
                 if chance is None:
                     continue

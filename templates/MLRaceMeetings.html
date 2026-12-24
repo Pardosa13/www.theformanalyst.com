@@ -1343,6 +1343,7 @@ details pre {
   }
 }
 </style>
+{% include '_race_table_phone.html' %}
 
 <!-- Page header -->
 <h1 class="vm-page-title" style="color:var(--ml-teal)">🤖 {{ meeting.meeting_name }}</h1>
@@ -1582,7 +1583,7 @@ function updateScratchings(meetingId) {
 
   <!-- Horse ranking table — inline styles on <tr> UNCHANGED (overridden by CSS above) -->
   <div style="overflow-x:auto;">
-    <table style="width:100%; border-collapse:collapse; margin-top:10px;">
+    <table class="runner-table" style="width:100%; border-collapse:collapse; margin-top:10px;">
       <thead>
         <tr style="background: linear-gradient(135deg, #006b5e 0%, #00e5b0 100%); color: white;">
           <th style="padding:12px; text-align:center; width:50px;">Pos</th>

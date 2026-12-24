@@ -332,3 +332,20 @@ def test_the_fields_feed_is_read_and_its_errors_never_show_the_key(monkeypatch):
     with pytest.raises(RuntimeError) as error:
         first_starters.fetch_fields('secret-key', 1)
     assert 'secret-key' not in str(error.value)
+
+
+def test_both_race_pages_carry_the_phone_layout(site):
+    """On a phone each runner is a block with score, odds, Ladbrokes and win % together. The layout
+    labels the cells by position, so the columns must stay in this order."""
+    user, meeting, _race = site
+    client = appmod.app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = session_id_for(user.id)
+        session['_fresh'] = True
+    for path in (f'/meeting/{meeting.id}', f'/ml-meeting/{meeting.id}'):
+        page = client.get(path).get_data(as_text=True)
+        assert 'class="runner-table"' in page and '.runner-table thead { display: none; }' in page
+        head = page.split('class="runner-table"', 1)[1].split('</thead>', 1)[0]
+        columns = ['Pos', 'Horse', 'Score', 'Assessed Odds', 'Ladbrokes Price', 'Win %']
+        places = [head.index(name) for name in columns]
+        assert places == sorted(places)

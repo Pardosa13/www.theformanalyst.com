@@ -1,0 +1,58 @@
+{# Phone layout of the runner table on both race pages (table.runner-table).
+   Each runner becomes a block: name on top, then score, our odds, Ladbrokes and
+   win % side by side, so nothing needs a swipe. Styling only: the cells keep
+   their order, because the live Ladbrokes script finds them by position.
+   Screen only, so a printed page keeps the normal table. #}
+<style>
+@media screen and (max-width: 768px) {
+  .runner-table, .runner-table tbody { display: block; }
+  .runner-table thead { display: none; }
+  .vm-race-card .runner-table tbody tr {
+    display: grid;
+    grid-template-columns: 0.9fr 1.1fr 2.1fr 0.95fr;
+    position: relative;
+    padding: 12px 6px;
+    border-bottom: 1px solid var(--border-mid);
+  }
+  .vm-race-card .runner-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0 2px !important;
+    border-bottom: none !important;
+  }
+  /* Place in our order, in the corner beside the name */
+  .vm-race-card .runner-table tbody td:nth-child(1) { position: absolute; top: 13px; left: 6px; width: 26px; }
+  .vm-race-card .runner-table tbody td:nth-child(2) { grid-column: 1 / -1; padding: 0 0 10px 34px !important; }
+  .vm-race-card .runner-table tbody td:nth-child(2) > div:first-child { flex-wrap: wrap; gap: 4px 8px !important; font-size: 15px; }
+  .vm-race-card .runner-table tbody td:nth-child(2) > div:first-child > span:not(.lb-silk) { white-space: nowrap; }
+  .vm-race-card .runner-table tbody td:nth-child(2) > div:first-child > .horse-name-label { white-space: normal; }
+  .vm-race-card .runner-table tbody td:nth-child(n+3):nth-child(-n+6) { text-align: center; font-size: 14px !important; }
+  .vm-race-card .runner-table tbody td:nth-child(n+3):nth-child(-n+6)::before {
+    display: block;
+    margin-bottom: 3px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .vm-race-card .runner-table tbody td:nth-child(3)::before { content: 'Score'; }
+  .vm-race-card .runner-table tbody td:nth-child(4)::before { content: 'Our odds'; }
+  .vm-race-card .runner-table tbody td:nth-child(5)::before { content: 'Ladbrokes'; }
+  .vm-race-card .runner-table tbody td:nth-child(6)::before { content: 'Win %'; }
+  .vm-race-card .runner-table .first-starter-row td:nth-child(3) > div { font-family: 'Outfit', sans-serif; white-space: nowrap; }
+  .runner-table .lb-odds-span {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px !important;
+    letter-spacing: 0 !important;
+  }
+  /* Once the live price lands, the saved price above it only repeats it */
+  .runner-table .lb-price-cell:has(.lb-odds-span) > span:not(.lb-odds-span) { display: none; }
+  .vm-race-card .runner-table tbody td:nth-child(7) { grid-column: 1 / -1; max-width: none !important; padding: 10px 0 0 34px !important; }
+  /* The warning above the table and the word "estimate" already say this */
+  .vm-race-card .runner-table .first-starter-row td:nth-child(7),
+  .vm-race-card .runner-table .first-starter-row td:nth-child(6) > div { display: none; }
+}
+</style>
