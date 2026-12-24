@@ -1018,7 +1018,7 @@ async function loadResults() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     _mrLoaded = true;
-    el.innerHTML = mrModelHTML(data.model || {}) + mrEdgesHTML(data.value_edges || {}, data.model_weight);
+    el.innerHTML = mrModelHTML(data.model || {}) + mrEdgesHTML(data.value_edges || {}, data.model_weight) + mrPriceTestHTML(data.price_test);
   } catch (e) {
     el.innerHTML = `<div class="mma-empty">Failed to load results: ${escHtml(e.message)}</div>`;
   }
@@ -1059,6 +1059,37 @@ function mrModelHTML(m) {
       <div class="mr-table-wrap"><table class="mr-table">
         <thead><tr><th>Date</th><th>Fight</th><th>Pick</th><th class="num">Chance</th><th>Favourite</th><th>Winner</th><th></th></tr></thead>
         <tbody>${recent}</tbody></table></div>
+    </div>`;
+}
+
+function mrPriceTestHTML(test) {
+  if (!test) return '';
+  const e = test.au || {}, any = test.any || {};
+  const units = v => `${v > 0 ? '+' : ''}${Number(v || 0).toFixed(2)}u`;
+  const cls = e.profit_units > 0 ? 'pos' : e.profit_units < 0 ? 'neg' : '';
+  const rows = (e.recent || []).map(r => `<tr>
+      <td>${escHtml(mrDate(r.date))}</td><td>${escHtml(r.fighter)}</td><td>${escHtml(r.opponent || '')}</td>
+      <td class="num">$${Number(r.odds).toFixed(2)}</td><td>${escHtml(r.bookmaker || '')}</td>
+      <td class="num">$${Number(r.average_odds).toFixed(2)} (${Number(r.bookies)})</td>
+      <td><span class="mr-tag ${escHtml(r.status)}">${escHtml(String(r.status).toUpperCase())}</span></td>
+      <td class="num">${r.profit == null ? '—' : units(r.profit)}</td></tr>`).join('');
+  return `
+    <div class="mr-card">
+      <h4>🧪 Best Price Test</h4>
+      <div class="mr-sub">Pretend bets only · 1 unit each · when an Australian bookie pays well above the average price</div>
+      <div class="mr-tiles">
+        ${mrTile(String(e.bets || 0), 'Settled bets')}
+        ${mrTile(mrPct(e.strike_rate), 'Strike rate')}
+        ${mrTile(units(e.profit_units), 'Profit', cls)}
+        ${mrTile(mrPct(e.roi_pct), 'ROI', cls)}
+      </div>
+      <div class="mr-note">${e.pending || 0} waiting on results${e.void ? ` · ${e.void} void (no contest or cancelled)` : ''}.
+        Using bookies anywhere in the world: ${any.bets || 0} settled, ${units(any.profit_units)}.
+        A few hundred bets are needed before this means much.</div>
+      ${rows ? `<div class="mr-table-wrap"><table class="mr-table">
+        <thead><tr><th>Date</th><th>Fighter</th><th>Vs</th><th class="num">Odds</th><th>Bookie</th><th class="num">Average (bookies)</th><th>Result</th><th class="num">Profit</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`
+    : '<div class="mma-empty">No pretend bets yet. Prices are checked 1 to 5 hours before each UFC fight.</div>'}
     </div>`;
 }
 

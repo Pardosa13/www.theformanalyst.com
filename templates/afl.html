@@ -1993,25 +1993,26 @@ function loadBettingEdges() {
   const el = document.getElementById('bettingEdgesWrap');
   if (!el) return;
   el.innerHTML = '<span class="spinner-sm"></span>';
-  fetch(`/api/afl/betting-edges?year={{ year }}&min_edge=2&round=${_round}`)
+  fetch(`/api/afl/betting-edges?year={{ year }}&min_edge=0&round=${_round}`)
     .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
     .then(data => {
       const rows = (data.edges || []).filter(r => !/betfair/i.test(r.bookmaker || ''));
       if (!rows.length) {
-        el.textContent = 'No betting edges found for current filters.';
+        el.textContent = 'No bookie is paying more than the fair price right now. That is normal.';
         return;
       }
       const fmtPct = v => v == null ? '—' : safeNum(v).toFixed(1) + '%';
       const fmtOdds = v => v == null ? '—' : safeNum(v).toFixed(2);
       const fmtMargin = v => v == null ? '—' : Math.abs(safeNum(v)).toFixed(1);
       el.innerHTML = `<p style="margin:0 0 10px;font-size:12px;color:var(--text-muted,#888);max-width:70ch;">
-        <strong>Book Edge %</strong> ranks by how much this bookmaker's price disagrees with the market
-        consensus (best odds vs. average odds) — it is <em>not</em> sorted by our prediction model.
+        <strong>Book Edge %</strong> is how far this bookmaker's price beats the fair price: the average of all
+        the bookmakers with their cut taken out. Most prices have no edge, so this list is short.
+        It is <em>not</em> sorted by our prediction model.
         For the model's own view, see <strong>Model Edge</strong> (h2h markets only), which compares our
         predicted win probability to the market-implied one.
       </p><div class="scroll-x"><table class="ladder-table"><thead><tr>
         <th>Match</th><th>Market</th><th>Selection</th><th>Bookmaker</th>
-        <th>Best Odds</th><th>Consensus</th><th>Book Edge %</th>
+        <th>Best Odds</th><th>Fair Odds</th><th>Book Edge %</th>
         <th>Pred Margin</th><th>Line Edge</th>
         <th>Model Win%</th><th>Market Win%</th><th>Model Edge</th>
       </tr></thead><tbody>${
@@ -2024,7 +2025,7 @@ function loadBettingEdges() {
             <td>${esc(r.selection_name || '—')}</td>
             <td>${esc(r.bookmaker)}</td>
             <td>${fmtOdds(r.odds)}</td>
-            <td>${fmtOdds(r.consensus_odds)}</td>
+            <td>${fmtOdds(r.fair_odds)}</td>
             <td><strong>${safeNum(r.edge_pct).toFixed(2)}%</strong></td>
             <td>${fmtMargin(r.predicted_margin)}</td>
             <td${leClass}>${fmtMargin(r.line_edge)}</td>

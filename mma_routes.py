@@ -377,7 +377,16 @@ def register_mma_routes(app, db):
             model = mma_tracking.model_record(db.session)
             edges = mma_tracking.edge_record(db.session)
             db.session.commit()
-            return jsonify({'model': model, 'value_edges': edges, 'model_weight': MMA_MODEL_WEIGHT})
+            try:
+                import ufc_price_test
+                price_test = ufc_price_test.price_record(db.session)
+                db.session.commit()
+            except Exception as e:
+                db.session.rollback()
+                logger.error("UFC price test record error: %s", e, exc_info=True)
+                price_test = None
+            return jsonify({'model': model, 'value_edges': edges, 'model_weight': MMA_MODEL_WEIGHT,
+                            'price_test': price_test})
         except Exception as e:
             db.session.rollback()
             logger.error("MMA results API error: %s", e, exc_info=True)

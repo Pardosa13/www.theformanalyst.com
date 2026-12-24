@@ -146,6 +146,35 @@ def _seconds_since_last_sync(db, source: str) -> float | None:
     return (datetime.now(timezone.utc) - last).total_seconds()
 
 
+def fair_win_chance(same_outcome, rows_by_book):
+    """(fair chance, bookies used) for one selection, with each bookie's cut taken out.
+
+    The prices on both sides of a market add up to more than 100%; the extra is
+    the bookie's cut. Averaging raw prices leaves it in, which made a break-even
+    price look like an edge ($2.00 against an average of $1.90 both ways showed
+    2.6%). So each bookie's price is scaled by its own prices on the other side,
+    then averaged. A bookie without the other side is skipped; None below 2.
+
+    rows_by_book: {(event_id, market, bookmaker): its rows}.
+    """
+    chances = []
+    for row in same_outcome:
+        market, line = row.get("market"), row.get("line")
+        other_line = -line if market == "spreads" and line is not None else line
+        others = {
+            r.get("selection_name"): float(r["odds"])
+            for r in rows_by_book.get((row.get("event_id"), market, row.get("bookmaker")), [])
+            if r.get("selection_name") != row.get("selection_name") and r.get("line") == other_line
+        }
+        if not others:
+            continue
+        ours = 1.0 / float(row["odds"])
+        chances.append(ours / (ours + sum(1.0 / odds for odds in others.values())))
+    if len(chances) < 2:
+        return None
+    return sum(chances) / len(chances), len(chances)
+
+
 def register_afl_routes(app, db):
     """Register all AFL routes onto the Flask app."""
 
@@ -2569,7 +2598,7 @@ def register_afl_routes(app, db):
     def api_afl_betting_edges():
         import math, re
         year = request.args.get("year", CURRENT_YEAR, type=int)
-        min_edge = request.args.get("min_edge", 2.0, type=float)
+        min_edge = request.args.get("min_edge", 0.0, type=float)
 
         # Logistic scale: calibrated so raw rating differences (which are 4.44×
         # larger than real AFL point margins) map to reasonable win probabilities.
@@ -2719,6 +2748,8 @@ def register_afl_routes(app, db):
             WHERE EXTRACT(YEAR FROM COALESCE(mm.commence_time, mm.fetched_at)) = :year
               AND mm.odds IS NOT NULL
               AND mm.odds > 1.0
+              -- A price on a game that has started is no use to anyone.
+              AND (mm.commence_time IS NULL OR mm.commence_time > NOW() AT TIME ZONE 'UTC')
             ORDER BY COALESCE(mm.commence_time, NOW()) DESC
             LIMIT 3000
         """)
@@ -2728,6 +2759,10 @@ def register_afl_routes(app, db):
             if not re.search(r'betfair', r.get('bookmaker', ''), re.IGNORECASE)
             and r.get('market', '') != 'h2h_lay'
         ]
+
+        rows_by_book = defaultdict(list)
+        for row in rows:
+            rows_by_book[(row.get("event_id"), row.get("market"), row.get("bookmaker"))].append(row)
 
         grouped = defaultdict(list)
         for row in rows:
@@ -2744,12 +2779,12 @@ def register_afl_routes(app, db):
             if len(same_outcome) < 2:
                 continue
             best = max(same_outcome, key=lambda x: x.get("odds") or 0)
-            mean_odds = sum((r.get("odds") or 0) for r in same_outcome) / len(same_outcome)
-            if mean_odds <= 1:
+            fair = fair_win_chance(same_outcome, rows_by_book)
+            if fair is None:
                 continue
-            implied_prob = 1.0 / mean_odds
+            fair_prob, books_used = fair
             best_prob = 1.0 / (best.get("odds") or 1.0)
-            edge_pct = (implied_prob - best_prob) * 100.0
+            edge_pct = (fair_prob - best_prob) * 100.0
             if edge_pct < min_edge:
                 continue
 
@@ -2805,8 +2840,8 @@ def register_afl_routes(app, db):
 
             edges.append({
                 **best,
-                "bookmakers_compared": len(same_outcome),
-                "consensus_odds": round(mean_odds, 3),
+                "bookmakers_compared": books_used,
+                "fair_odds": round(1.0 / fair_prob, 3),
                 "edge_pct": round(edge_pct, 2),
                 "predicted_margin": round(max(-80.0, min(80.0, predicted_margin / _RATING_TO_POINTS_SCALE)), 1) if predicted_margin is not None else None,
                 "spread_line": spread_line,

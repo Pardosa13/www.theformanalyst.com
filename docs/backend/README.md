@@ -76,7 +76,8 @@ result), `race_animation_tuning.py` (picks weightings from history).
 
 `mma_routes.py` (pages), `mma_models.py` (tables), `mma_data.py` (odds),
 `mma_sync.py` (weekly sync), `mma_backtest.py` (accuracy report),
-`mma_name_utils.py` (fighter names), `mma_seed.py` (one-time import).
+`mma_name_utils.py` (fighter names), `mma_seed.py` (one-time import),
+`ufc_price_test.py` (hourly job: pretend bets on a bookie paying well above the average).
 
 ## Personal tools
 
