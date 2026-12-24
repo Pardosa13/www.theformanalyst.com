@@ -41,6 +41,31 @@ python app.py                                          # run locally
   queries are Postgres-only (JSON operators such as `csv_data->>'...'`,
   `SPLIT_PART`) and are wrapped in `try/except` so they return empty on SQLite.
 
+## Before saying it is done
+
+Use the `verify` skill (`.claude/skills/verify/`) after any change to the site.
+It opens the changed pages on a phone and a desktop with a made-up race card,
+runs the tests away from the live database, and lists the checks after a deploy.
+
+## Going live
+
+The owner's standing rule (24 Dec 2026). Pushing to `main` is going live.
+
+**Put it live without asking, then tell the owner**: wording, layout and
+display changes, once every test and the `verify` skill pass. That means
+changes to how something looks or reads, not to how any number is worked out.
+
+**Always ask first**: anything that touches scoring or the ML, bet rules or
+picks, stakes, the database, logins or who can see what, or spending money.
+Also ask for anything not clearly on the first list, and for a change that
+mixes both.
+
+- Push only the work the owner asked for in this session. Never sweep in other
+  branches or unfinished work.
+- After it goes live, check the site. If something broke, tell the owner at once.
+- This covers pushing to `main` only. It is not a yes to deleting things,
+  changing Railway settings or posting anything in public.
+
 ## Architecture
 
 ### Flat layout, one big app
