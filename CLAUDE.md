@@ -176,7 +176,7 @@ Each is a root script with a `__main__` block, run as its own Railway cron
 service: `daily_run.py` (every 30 minutes: import, score, rescore, re-price),
 `odds_ingest.py` (live odds every 5 minutes), `bet_alerts.py` (stores Best Bets picks before each jump and sends Telegram reminders for Super Bets, 3yo colt picks and LAY bets, every 5 minutes), `backtest.py` (weekly training, daily refit on other days),
 `pattern_finder.py`, `calibrate.py`, `results_settle.py`, `afl_sync.py`,
-`mma_sync.py`. GitHub Actions run the tests, fetch AFL stats with R twice a day
+`mma_sync.py`, `ufc_price_test.py` (every 3 hours on UTC weekends: pretend UFC bets). GitHub Actions run the tests, fetch AFL stats with R twice a day
 (committing `data/afl_2026_stats.csv` back to the repository), and run a weekly
 MMA sync.
 

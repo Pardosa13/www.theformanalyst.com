@@ -14,7 +14,7 @@ Two records are kept for the same rule:
 The average always uses every bookie. Betting exchanges and prediction markets
 are left out: their prices are before commission.
 
-    python ufc_price_test.py          one check, for an hourly cron
+    python ufc_price_test.py          one check. Railway runs it every 3 hours on weekends (UTC): 0 */3 * * 6,0
 
 A check costs nothing unless a UFC fight on our card starts in the next 1 to 5
 hours. Then it makes one Odds API request (4 credits: 4 regions, 1 market).
