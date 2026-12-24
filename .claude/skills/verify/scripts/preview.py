@@ -66,7 +66,8 @@ RACES = [
     # 2: first starters mixed in, one of them the favourite.
     ('Maiden', '1000', [
         ('River Stone', 88, .34, 4.2), ('Blue Verandah', 71, .27, 6), ('Slow Sunday', 55, .22, 9),
-        ('Plain Sailing', 30, .17, 15), ('Brand New Star', None, None, 2.5), ('Never Seen Before', None, None, 41)]),
+        ('Plain Sailing', 30, .17, 15), ('Brand New Star', None, None, 2.5), ('Late Scratching', 80, .25, 0),
+        ('Second New Star', None, None, 3.6), ('Never Seen Before', None, None, 41)]),
     # 3: nobody has raced before.
     ('Maiden', '900', [
         ('First Timer A', None, None, 2.2), ('First Timer B', None, None, 4.5), ('First Timer C', None, None, 8),

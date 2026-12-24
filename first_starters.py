@@ -226,12 +226,25 @@ def _score_at(percent, scale):
     return scale[-1][1]
 
 
-def score_unrated_field(unrated):
-    """Scores for a race with no rated runners: best chance 100, worst 0, as the ML scores a race."""
-    chances = [r['chance'] for r in unrated]
-    low, high = min(chances), max(chances)
-    for runner in unrated:
-        runner['est_score'] = 100.0 * (runner['chance'] - low) / (high - low) if high > low else 50.0
+def score_whole_field(unrated, rated, percent_key, shown_key):
+    """Score rated and unrated runners on one scale: best chance 100, worst 0, as the ML scores a race.
+
+    Reading an unrated runner's score off the rated ones stops at their best,
+    so every first starter ahead of our top pick showed 100. rated: the race's
+    active rated runners. Sets their shown_key and the unrated runners'
+    'est_score'; for the page only, never stored. No chance shown: no score.
+    """
+    field = [(runner, 'est_score', (runner.get('chance') or 0.0) * 100.0) for runner in unrated or []]
+    for horse in rated:
+        try:
+            field.append((horse, shown_key, float(str(horse.get(percent_key)).replace('%', ''))))
+        except ValueError:
+            horse[shown_key] = None
+    if not field:
+        return
+    low, high = min(p for _, _, p in field), max(p for _, _, p in field)
+    for runner, key, percent in field:
+        runner[key] = 100.0 * (percent - low) / (high - low) if high > low else 50.0
 
 
 def shrink_shown(odds_text, percent_text, keep):

@@ -66,8 +66,15 @@ function inspect(livePrices) {
       if (chance >= 2 && price && Math.abs(price * chance - 100) > 15) {
         problems.push(`${where}: ${name} is ${chance}% but $${price}: they do not match`);
       }
-      last = { name, chance };
+      const score = parseFloat(cells[2].textContent);
+      if (heads[2] === 'ML Score' && last && last.score === score && last.chance - chance > 1) {
+        problems.push(`${where}: ${name} and ${last.name} both score ${score} but have different win chances`);
+      }
+      last = { name, chance, score };
     });
+    if (unrated && table.closest('.vm-race-card')?.querySelector('.confidence-banner')) {
+      problems.push(`${where}: shows confidence in a pick when nobody has raced`);
+    }
     if (!rows) problems.push(`${where}: no horses`);
     // The ML page prices to a 110% book when there is no calibration, as here.
     else if (total < 95 || total > 112) problems.push(`${where}: win chances add up to ${total.toFixed(1)}%`);

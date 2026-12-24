@@ -1495,15 +1495,17 @@ function updateScratchings(meetingId) {
     {% set ns = namespace(highest_score=0, best_horse='', best_race=0, largest_gap=0, gap_race=0) %}
     {% for race in results.races %}
       {% if race.horses|length > 0 %}
-        {% set top_ml = race.horses[0].ml_score if race.horses[0].ml_score is not none else 0 %}
+        {# Runners with a score shown: in a race with first starters a scratched one has none. #}
+        {% set ranked = race.horses|selectattr('ml_shown_score', 'ne', none)|list or race.horses %}
+        {% set top_ml = ranked[0].ml_shown_score if ranked[0].ml_shown_score is not none else 0 %}
         {% if top_ml > ns.highest_score %}
           {% set ns.highest_score = top_ml %}
-          {% set ns.best_horse = race.horses[0].horse_name %}
+          {% set ns.best_horse = ranked[0].horse_name %}
           {% set ns.best_race = race.race_number %}
         {% endif %}
-        {% if race.horses|length > 1 %}
-          {% set h1_ml = race.horses[0].ml_score if race.horses[0].ml_score is not none else 0 %}
-          {% set h2_ml = race.horses[1].ml_score if race.horses[1].ml_score is not none else 0 %}
+        {% if ranked|length > 1 %}
+          {% set h1_ml = ranked[0].ml_shown_score if ranked[0].ml_shown_score is not none else 0 %}
+          {% set h2_ml = ranked[1].ml_shown_score if ranked[1].ml_shown_score is not none else 0 %}
           {% set gap = h1_ml - h2_ml %}
           {% if gap > ns.largest_gap %}
             {% set ns.largest_gap = gap %}
@@ -1629,7 +1631,7 @@ function updateScratchings(meetingId) {
           </td>
 
           <td style="padding:12px; text-align:center; font-weight:bold; font-size:18px; border-bottom:1px solid #e2e8f0; color:#00e5b0;">
-            {% if horse.ml_score is not none %}{{ "%.1f"|format(horse.ml_score) }}{% else %}<span style="color:#666;font-size:13px">N/A</span>{% endif %}
+            {% if horse.ml_shown_score is not none %}{{ "%.1f"|format(horse.ml_shown_score) }}{% else %}<span style="color:#666;font-size:13px">N/A</span>{% endif %}
           </td>
           <td style="padding:12px; text-align:center; font-weight:600; border-bottom:1px solid #e2e8f0; color:#28a745;">
             {% if horse.ml_assessed_odds %}{{ horse.ml_assessed_odds }}{% else %}<span style="color:#666;font-size:13px">N/A</span>{% endif %}
@@ -1705,14 +1707,15 @@ function updateScratchings(meetingId) {
   {% endif %}
 
   <!-- Quick analysis -->
-  {% if race.horses|length >= 2 %}
+  {% set ranked = race.horses|selectattr('ml_shown_score', 'ne', none)|list or race.horses %}
+  {% if ranked|length >= 2 %}
   <div class="vm-quick-analysis">
     <strong>🤖 ML Quick Analysis:</strong>
     <span style="margin-left:10px;">
-      ML Top Pick: <strong>{{ race.horses[0].horse_name }}</strong>
-      {% if race.horses[0].ml_score is not none %}(ML: {{ "%.1f"|format(race.horses[0].ml_score) }}){% endif %}
-      {% if race.horses|length > 1 and race.horses[0].ml_score is not none and race.horses[1].ml_score is not none %}
-      | ML Gap to 2nd: <strong>{{ "%.1f"|format(race.horses[0].ml_score - race.horses[1].ml_score) }}</strong>
+      ML Top Pick: <strong>{{ ranked[0].horse_name }}</strong>
+      {% if ranked[0].ml_shown_score is not none %}(ML: {{ "%.1f"|format(ranked[0].ml_shown_score) }}){% endif %}
+      {% if ranked|length > 1 and ranked[0].ml_shown_score is not none and ranked[1].ml_shown_score is not none %}
+      | ML Gap to 2nd: <strong>{{ "%.1f"|format(ranked[0].ml_shown_score - ranked[1].ml_shown_score) }}</strong>
       {% endif %}
     </span>
   </div>
@@ -1780,6 +1783,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const races = document.querySelectorAll('.card[id^="race-"]');
     races.forEach(function(raceCard) {
         if (raceCard.querySelector('.confidence-banner')) { return; }
+        // Nobody in the race has run before: no pick is made, so no confidence in one.
+        if (!raceCard.querySelector('tbody tr[data-horse-id]')) { return; }
         const rows = raceCard.querySelectorAll('tbody tr');
         const horses = [];
         rows.forEach(function(row) {

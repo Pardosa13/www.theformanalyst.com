@@ -349,3 +349,37 @@ def test_both_race_pages_carry_the_phone_layout(site):
         columns = ['Pos', 'Horse', 'Score', 'Assessed Odds', 'Ladbrokes Price', 'Win %']
         places = [head.index(name) for name in columns]
         assert places == sorted(places)
+
+
+def test_the_whole_field_is_scored_on_one_scale():
+    """Two first starters ahead of our top pick used to show 100, the same as the pick (24 Dec 2026)."""
+    rated = [{'p': '18.4%', 'ml_score': 100.0}, {'p': '8.1%', 'ml_score': 40.0}, {'p': '', 'ml_score': 10.0}]
+    runners = [{'chance': 0.381}, {'chance': 0.197}]
+    first_starters.score_whole_field(runners, rated, 'p', 'shown')
+    assert [r['est_score'] for r in runners] == pytest.approx([100.0, 100 * 11.6 / 30.0])
+    assert [h['shown'] for h in rated[:2]] == pytest.approx([100 * 10.3 / 30.0, 0.0])
+    assert rated[2]['shown'] is None
+    assert [h['ml_score'] for h in rated] == [100.0, 40.0, 10.0]      # the real scores are not touched
+
+
+def test_the_ml_page_never_ties_a_first_starter_with_a_horse_it_beats(site):
+    user, meeting, race = site
+    first_starters.save(db.engine, race.id, RACE, OURS, datetime(2026, 12, 23, 3, 0))
+    for p, chance in zip(Prediction.query.order_by(Prediction.id), (0.51, 0.49)):
+        p.ml_win_probability = chance               # so the first starter is clearly the best chance
+    gone = Horse(race_id=race.id, horse_name='Gone', csv_data={'horse number': '4'}, is_scratched=True)
+    db.session.add(gone)
+    db.session.flush()
+    db.session.add(Prediction(horse_id=gone.id, score=80, ml_score=83.5, ml_win_probability=0.5))
+    db.session.commit()
+    before = {p.id: (p.score, p.ml_score, p.ml_win_probability) for p in Prediction.query}
+    client = appmod.app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = session_id_for(user.id)
+        session['_fresh'] = True
+    page = client.get(f'/ml-meeting/{meeting.id}').get_data(as_text=True)
+    table = page.split('class="runner-table"', 1)[1].split('</table>', 1)[0]
+    assert table.count('100.0') == 1 and table.index('Miles High') < table.index('100.0') < table.index('Alpha')
+    assert '83.5' not in page                       # a scratched runner's score is on the old scale
+    db.session.expire_all()
+    assert {p.id: (p.score, p.ml_score, p.ml_win_probability) for p in Prediction.query} == before
