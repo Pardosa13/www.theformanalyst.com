@@ -553,6 +553,20 @@
 
               </tr>
               {% endfor %}
+              {# First starters: results come from the feed only, so nothing to fill in. #}
+              {% for r in race.unrated %}
+              <tr class="{% if r.finish_position is not none %}row-done{% else %}row-odd{% endif %}">
+                <td class="pos-cell">–</td>
+                <td>
+                  <div class="horse-name-cell">{{ r.horse_name }}</div>
+                  <div class="horse-jt">{{ 'First starter' if r.first_starter else 'No form file' }}{% if r.jockey %} | J: {{ r.jockey }}{% endif %}{% if r.trainer %} | T: {{ r.trainer }}{% endif %}</div>
+                </td>
+                <td class="score-cell">–</td>
+                <td class="odds-cell">${{ '%.2f'|format(1 / r.chance) }}</td>
+                <td>{% if r.finish_position is none %}No result yet{% elif r.finish_position == 0 %}Did not run{% elif r.finish_position == 5 %}Unplaced{% else %}{{ ['1st', '2nd', '3rd', '4th'][r.finish_position - 1] }}{% endif %}</td>
+                <td>{% if r.sp %}${{ '%.2f'|format(r.sp) }}{% else %}–{% endif %}</td>
+              </tr>
+              {% endfor %}
             </tbody>
           </table>
         </div>

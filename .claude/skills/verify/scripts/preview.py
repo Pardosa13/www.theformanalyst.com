@@ -53,7 +53,7 @@ requests.Session.request = _offline
 import app as site  # noqa: E402
 import first_starters  # noqa: E402
 import ladbrokes  # noqa: E402
-from models import Horse, Meeting, Prediction, Race, Result, User, db  # noqa: E402
+from models import Horse, Meeting, Prediction, Race, Result, UnratedRunner, User, db  # noqa: E402
 
 # (name, analyzer score, ML chance, Ladbrokes price). A chance of None is a
 # first starter; a price of 0 is a scratched horse.
@@ -136,6 +136,10 @@ def _seed():
             LADBROKES[number] = payload        # today is done last, so its start times are the ones kept
             first_starters.save(db.engine, race.id, ladbrokes.fetch_race_odds(f'preview-{number}'), ours,
                                 datetime.utcnow())
+            if label == 'past':          # first starters' results, saved apart from ours
+                for n, r in enumerate(UnratedRunner.query.filter_by(race_id=race.id).order_by(UnratedRunner.id)):
+                    r.finish_position, r.sp = [(1, r.price), (5, r.price), (0, None), (None, None)][n % 4]
+                db.session.commit()
     return user.get_id(), ids
 
 

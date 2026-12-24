@@ -332,6 +332,10 @@ class UnratedRunner(db.Model):
     price = db.Column(db.Float, nullable=True)
     place_price = db.Column(db.Float, nullable=True)
     market_chance = db.Column(db.Float, nullable=True)  # the market's fair win chance, 0-1
+    # Filled in after the race by results_settle.py, same meaning as on Result:
+    # 1-4 placing, 5 unplaced, 0 did not run, NULL no result yet.
+    finish_position = db.Column(db.Integer, nullable=True)
+    sp = db.Column(db.Float, nullable=True)
     captured_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 

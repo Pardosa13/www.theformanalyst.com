@@ -339,6 +339,15 @@ class Live:
         rec = self.recs.get(_key(name))
         return rec.n if rec else 0
 
+    def ufc_record(self, name):
+        """Wins, losses, draws and last five results over every UFC fight on record; None for a debut."""
+        rec = self.recs.get(_key(name))
+        if not rec or not rec.n:
+            return None
+        last = [{1.0: 'W', 0.0: 'L'}.get(r, 'D') for r in rec.results[-5:]]
+        return {'wins': rec.wins, 'losses': rec.losses, 'draws': rec.results.count(0.5),
+                'recent_form': '-'.join(reversed(last))}
+
     def win_chance(self, name_a, name_b, when=None, weightclass="", five_rounds=False):
         """Chance fighter A beats fighter B (both orientations averaged)."""
         when = pd.Timestamp(when or date.today())

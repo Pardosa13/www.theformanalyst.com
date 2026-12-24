@@ -12,6 +12,8 @@ Replaces the results-page routine (Auto-fetch, Mark scratched and complete):
   4. From the day after the meeting, any of our races the feed still has no
      finishers for was abandoned: its runners are recorded as scratched
      (finish 0) so the meeting leaves the results page.
+     First starters (unrated_runners) get their finish and SP saved the same
+     way, on their own rows: they stay out of `results` and every stat.
   5. Refresh the incomplete-results flag for the meeting.
   6. Save tote dividends for resulted races from Ladbrokes (exotic_dividends.py).
 
@@ -32,6 +34,7 @@ from datetime import date, timedelta
 import requests
 from sqlalchemy import create_engine, text
 
+import first_starters
 from bsp_import import meeting_day, track_of, to_int
 from runner_names import FieldMatcher, clean_name
 from scoring_integrity import melbourne_today, refresh_results_incomplete_flags
@@ -184,8 +187,11 @@ def load_runners(conn, meeting_id):
     return races
 
 
-def settle_meeting(conn, meeting, pf, recorded_by=None, today=None):
+def settle_meeting(conn, meeting, pf, recorded_by=None, today=None, unrated_only=False):
     """Fetch and save results for one meeting. Returns a summary dict.
+
+    unrated_only: our own runners are already done, so only first starters'
+    results are saved and nothing in `results` is touched.
 
     `meeting` needs id, meeting_name, date and puntingform_id. `conn` is a
     connection inside the caller's transaction; the caller commits.
@@ -193,7 +199,7 @@ def settle_meeting(conn, meeting, pf, recorded_by=None, today=None):
     summary = {'meeting_id': meeting['id'], 'meeting_name': meeting['meeting_name'], 'source': None,
                'races_resulted': 0, 'saved': 0, 'created': 0, 'updated': 0, 'no_sp': 0,
                'duplicate_races': [], 'marked_scratched': [], 'unmatched': [],
-               'abandoned_races': [], 'match_methods': {}}
+               'abandoned_races': [], 'match_methods': {}, 'first_starters': 0}
     day = meeting_day(meeting.get('date'), meeting['meeting_name'])
     track = meeting.get('puntingform_id') or track_of(meeting['meeting_name'], None)
     if not day or not track:
@@ -205,13 +211,22 @@ def settle_meeting(conn, meeting, pf, recorded_by=None, today=None):
         summary['status'] = 'pending: no results yet'
         return summary
 
-    ours = load_runners(conn, meeting['id'])
+    ours = {} if unrated_only else load_runners(conn, meeting['id'])
+    unrated = first_starters.load_for_results(conn, meeting['id'])
+    unrated_done = set()
     touched_race_ids = []
     done_races = set()
     for pf_race in pf_races:
         race = ours.get(pf_race['race_no'])
-        if not race or not any((r['position'] or 0) > 0 for r in pf_race['runners']):
-            continue  # not our race, or not run yet
+        if not any((r['position'] or 0) > 0 for r in pf_race['runners']):
+            continue  # not run yet
+        not_ours = []
+        if pf_race['race_no'] in unrated and pf_race['race_no'] not in unrated_done:
+            unrated_done.add(pf_race['race_no'])
+            not_ours = first_starters.save_results(conn, unrated[pf_race['race_no']], pf_race['runners'])
+            summary['first_starters'] += len(not_ours)
+        if not race:
+            continue  # not our race, or only first starters in it
         if pf_race['race_no'] in done_races:
             log.warning('%s: race %s came back twice from the feed; using the first copy',
                         meeting['meeting_name'], pf_race['race_no'])
@@ -226,6 +241,8 @@ def settle_meeting(conn, meeting, pf, recorded_by=None, today=None):
         seen = set()
         for pf_runner in pf_race['runners']:
             runner, method = match(pf_runner, race['runners'])
+            if runner is None and pf_runner in not_ours:
+                continue  # a first starter: saved above
             if runner is None or runner['horse_id'] in seen:
                 summary['unmatched'].append(
                     f"R{pf_race['race_no']} #{pf_runner['tab']} '{pf_runner['name']}'")
@@ -263,6 +280,10 @@ def settle_meeting(conn, meeting, pf, recorded_by=None, today=None):
                 summary[save_result(conn, runner, 0, None, recorded_by)] += 1
             summary['abandoned_races'].append(race_no)
             touched_race_ids.extend(race['race_ids'])
+        for race_no, runners in unrated.items():
+            waiting = [r for r in runners if r['finish_position'] is None]
+            if race_no not in unrated_done and waiting:
+                first_starters.save_results(conn, waiting, [])
 
     if touched_race_ids and conn.dialect.name == 'postgresql':
         refresh_results_incomplete_flags(conn, touched_race_ids)
@@ -270,6 +291,8 @@ def settle_meeting(conn, meeting, pf, recorded_by=None, today=None):
         summary['status'] = 'settled'
     elif summary['abandoned_races']:
         summary['status'] = 'abandoned'
+    elif unrated_only:
+        summary['status'] = 'first starters only'
     else:
         summary['status'] = 'pending: no races run yet'
     return summary
@@ -299,12 +322,27 @@ def meetings_to_settle(conn, days, meeting_id=None):
     return picked
 
 
+def meetings_with_unrated_waiting(conn, skip_ids, days=14):
+    """Past meetings whose first starters still have no result though our own runners are done."""
+    if not first_starters.has_result_columns(conn):
+        return []
+    today = melbourne_today()
+    rows = conn.execute(text("""
+        SELECT DISTINCT m.id, m.meeting_name, m.date, m.puntingform_id
+        FROM unrated_runners u JOIN races r ON r.id = u.race_id JOIN meetings m ON m.id = r.meeting_id
+        WHERE u.finish_position IS NULL AND m.puntingform_id IS NOT NULL
+    """)).mappings().all()
+    return [dict(row) for row in rows if row['id'] not in skip_ids
+            and (day := meeting_day(row['date'], row['meeting_name']))
+            and today - timedelta(days=days) <= day <= today]
+
+
 def log_summary(summary):
     log.info('%s [%s] %s: %s races, %s results saved (%s new, %s updated, %s without SP), '
-             '%s marked scratched, match %s',
+             '%s marked scratched, match %s, %s first starters saved',
              summary['meeting_name'], summary['source'], summary['status'], summary['races_resulted'],
              summary['saved'], summary['created'], summary['updated'], summary['no_sp'],
-             len(summary['marked_scratched']), summary['match_methods'])
+             len(summary['marked_scratched']), summary['match_methods'], summary['first_starters'])
     if summary.get('abandoned_races'):
         log.info('   abandoned (no finishers in the feed after race day): races %s',
                  summary['abandoned_races'])
@@ -328,11 +366,12 @@ def main(argv=None):
     pf = PuntingFormService()
     with engine.connect() as conn:
         meetings = meetings_to_settle(conn, args.days, args.meeting_id)
+        unrated_waiting = [] if args.meeting_id else meetings_with_unrated_waiting(conn, {m['id'] for m in meetings})
     log.info('%s meeting(s) with runners still waiting on a result', len(meetings))
-    for meeting in meetings:
+    for meeting, unrated_only in [(m, False) for m in meetings] + [(m, True) for m in unrated_waiting]:
         try:
             with engine.begin() as conn:
-                log_summary(settle_meeting(conn, meeting, pf))
+                log_summary(settle_meeting(conn, meeting, pf, unrated_only=unrated_only))
         except Exception:
             log.exception('Failed to settle %s', meeting['meeting_name'])
 

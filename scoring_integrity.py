@@ -20,7 +20,7 @@ import re
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 log = logging.getLogger(__name__)
 
@@ -411,6 +411,42 @@ def refresh_meeting_results_flags(session, meeting_id):
     )]
     session.flush()
     return refresh_results_incomplete_flags(conn, race_ids)
+
+
+# ─────────────────────────────────────────────
+# Old model warnings
+# ─────────────────────────────────────────────
+def close_replaced_model_alerts(conn):
+    """Close 'fallback_champion_promotion' alerts about a model no longer in use.
+
+    backtest.py opens one when it has to use a model that did not clear the
+    normal bar, and asks for a manual review. Once a different model has been
+    promoted since, there is nothing left to review. An alert about the model
+    in use now stays open. Returns the alerts closed.
+    """
+    if not inspect(conn).has_table('ml_pipeline_alerts') or not inspect(conn).has_table('backtest_best_model'):
+        return []
+    champion = conn.execute(text("""
+        SELECT id, promoted_at FROM backtest_best_model
+        WHERE is_active = TRUE AND promoted_at IS NOT NULL
+        ORDER BY promoted_at DESC, id DESC LIMIT 1
+    """)).mappings().first()
+    if not champion:
+        return []
+    alerts = conn.execute(text("""
+        SELECT id, message, updated_at FROM ml_pipeline_alerts
+        WHERE alert_key = 'fallback_champion_promotion' AND resolved_at IS NULL
+          AND updated_at < :promoted_at
+    """), {'promoted_at': champion['promoted_at']}).mappings().all()
+    closed = []
+    for alert in alerts:
+        if f"model {champion['id']} " in (alert['message'] or ''):
+            continue
+        conn.execute(text('UPDATE ml_pipeline_alerts SET resolved_at = CURRENT_TIMESTAMP WHERE id = :id'),
+                     {'id': alert['id']})
+        closed.append({**alert, 'message': alert['message'] or '',
+                       'champion_id': champion['id'], 'promoted_at': champion['promoted_at']})
+    return closed
 
 
 # ─────────────────────────────────────────────

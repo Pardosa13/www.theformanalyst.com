@@ -100,7 +100,7 @@ def site_health():
 
     def missing_results():
         found = rows("""
-            SELECT m.date, m.meeting_name AS meeting, rc.race_number AS race,
+            SELECT rc.id AS race_id, m.date, m.meeting_name AS meeting, rc.race_number AS race,
                    SUM(CASE WHEN COALESCE(h.is_scratched, FALSE) OR r.finish_position = 0 THEN 0 ELSE 1 END) AS runners,
                    SUM(CASE WHEN r.finish_position >= 1 THEN 1 ELSE 0 END) AS with_finish,
                    SUM(CASE WHEN r.finish_position = 1 THEN 1 ELSE 0 END) AS winners,
@@ -114,16 +114,25 @@ def site_health():
                 WHERE h2.race_id = rc.id AND r2.finish_position = 1))
             GROUP BY m.date, m.meeting_name, rc.id, rc.race_number
             ORDER BY m.date DESC, m.meeting_name, rc.race_number""", a=today - timedelta(days=4), b=today)
+        import first_starters
+        unrated = first_starters.for_races(db.session, [row['race_id'] for row in found])
         meetings = {}
         for row in found:
+            ran = [r for r in unrated.get(row['race_id'], []) if r['finish_position']]
+            winner = next((r for r in ran if r['finish_position'] == 1), None)
             if not row['with_finish']:
                 why = 'no results' if row['runners'] else 'every runner is marked scratched'
+            elif not row['winners'] and winner:
+                why = (f"won by {'a first starter' if winner['first_starter'] else 'a horse with no form file'}, "
+                       f"{winner['horse_name']}" + (f" (${winner['sp']:.2f})" if winner['sp'] else ''))
             elif not row['winners']:
                 why = 'no winner saved'
             elif row['with_finish'] < row['runners']:
                 why = f"{row['runners'] - row['with_finish']} of {row['runners']} runners have no finish"
             elif row['without_sp']:
                 why = f"{row['without_sp']} of {row['with_finish']} finishers have no starting price"
+            elif ran:
+                why = f"{len(ran)} runner(s) we do not rate, mostly first starters, took part: left out of the stats"
             else:
                 why = 'flagged incomplete: prices or finishes do not add up, or Betfair disagrees'
             meetings.setdefault(row['meeting'], {})[f"R{row['race']}"] = why
@@ -157,7 +166,8 @@ def site_health():
     check('afl_last_syncs', lambda: rows(
         'SELECT source, MAX(synced_at) AS last_sync FROM afl_sync_log GROUP BY source ORDER BY source'))
     out['good_to_know'] = ('Normal: racing odds are saved every 5 minutes only near races; UFC syncs weekly on '
-                           'Monday; AFL syncs monthly out of season (October to February); no ML model means no ML picks.')
+                           'Monday; AFL syncs monthly out of season (October to February); no ML model means no ML picks. A race "won by a first starter", or left out because '
+                           'first starters took part, has its results saved and needs no fixing.')
     return out
 
 

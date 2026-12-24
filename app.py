@@ -873,6 +873,10 @@ with app.app_context():
             'results': {
                 'bsp': 'FLOAT',
             },
+            'unrated_runners': {
+                'finish_position': 'INTEGER',
+                'sp': 'FLOAT',
+            },
             'predictions': {
                 'ml_scored_at': 'TIMESTAMP',
                 'analyzer_raw_score': 'FLOAT',
@@ -895,6 +899,19 @@ with app.app_context():
                 print("Added scoring integrity columns to races/predictions")
     except Exception as e:
         print(f"Scoring integrity migration check: {e}")
+
+    # Close the warning about an unproven stand-in model once a model that
+    # earned its place has taken over. Nothing else ever closed it.
+    if db.engine.dialect.name == 'postgresql':
+        try:
+            from scoring_integrity import close_replaced_model_alerts
+            with db.engine.begin() as conn:
+                for alert in close_replaced_model_alerts(conn):
+                    print(f"ML_ALERT_CLOSED id={alert['id']} last_updated={alert['updated_at']} "
+                          f"replaced_by_model={alert['champion_id']} promoted_at={alert['promoted_at']} "
+                          f"message={alert['message'][:200]}")
+        except Exception as e:
+            print(f"ML alert check failed: {e}")
 
     # Mark races whose results are too thin to trust. Only rows whose flag
     # actually changes are written, so after the first boot this is a read.

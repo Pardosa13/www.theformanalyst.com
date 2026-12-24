@@ -1765,6 +1765,17 @@ def load_live_model():
         return None
 
 
+def show_ufc_records(factors, live_model, names):
+    """Put each fighter's full UFC record beside the pick, for show only.
+
+    The wins and losses saved until now came from the fights our own database
+    links to a fighter, often just one. The model reads the full history.
+    """
+    for name in names:
+        record = live_model.ufc_record(name) or {'wins': 0, 'losses': 0, 'draws': 0, 'recent_form': 'N/A'}
+        factors[name].update(record, record_from='ufc')
+
+
 def map_weight_class(raw):
     """
     Map ESPN weight class strings to the '### lbs' format the model was trained on.
@@ -2623,6 +2634,9 @@ def main():
                         },
                     }
                 }
+
+                if version == mma_model.MODEL_VERSION:
+                    show_ufc_records(pred['factors'], live_model, (fight['fighter_1'], fight['fighter_2']))
 
                 upsert_prediction(conn, fight_id, pred, commit=False)
                 log.info(f"  Predicted: {winner} ({confidence}) — "

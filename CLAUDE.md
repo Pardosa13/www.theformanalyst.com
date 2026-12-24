@@ -145,7 +145,9 @@ first starter in that field size (12% / 9% / 6%) until there is a price, then
 90% price and 10% that average. Their score is marked "estimate". A race with first
 starters is scored as one field on both race pages and the printed guide
 (`show_scores`: best win chance 100, worst 0), so our runners' *shown* scores
-change too (`shown_score`, `ml_shown_score`); other races show the real score. None of it is stored. Our runners'
+change too (`shown_score`, `ml_shown_score`); other races show the real score. None of it is stored. After the race
+`results_settle.py` saves their finish and SP on their own `unrated_runners` rows,
+never in `results`, so no stat or training set reads them. Our runners'
 *shown* chances make room for the estimate (`unrated_shown`), but value edge and
 Kelly use the market's own share (`unrated_share`). Stored scores and
 probabilities are not changed. The favourite is worked out over the whole field.

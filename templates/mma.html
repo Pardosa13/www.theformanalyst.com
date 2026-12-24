@@ -740,6 +740,8 @@ function fightCardHTML(fight) {
 
   const f1Rec = fight.f1_stats?.Record || '';
   const f2Rec = fight.f2_stats?.Record || '';
+  const f1Ufc = ufcRecordText(fight, f1);
+  const f2Ufc = ufcRecordText(fight, f2);
 
   let predHTML = '';
   if (pred && pred.is_fallback) {
@@ -796,6 +798,7 @@ function fightCardHTML(fight) {
           </div>
           <div class="fighter-name">${escHtml(f1)}</div>
           ${f1Rec ? `<div class="fighter-record">${escHtml(f1Rec)}</div>` : ''}
+          ${f1Ufc ? `<div class="fighter-record">${escHtml(f1Ufc)}</div>` : ''}
           ${fight.f1_stats?.Stance ? `<div class="fighter-stats-mini">${fight.f1_stats.Stance}</div>` : ''}
         </div>
         <div class="vs-divider">VS</div>
@@ -807,6 +810,7 @@ function fightCardHTML(fight) {
           </div>
           <div class="fighter-name">${escHtml(f2)}</div>
           ${f2Rec ? `<div class="fighter-record">${escHtml(f2Rec)}</div>` : ''}
+          ${f2Ufc ? `<div class="fighter-record">${escHtml(f2Ufc)}</div>` : ''}
           ${fight.f2_stats?.Stance ? `<div class="fighter-stats-mini">${fight.f2_stats.Stance}</div>` : ''}
         </div>
       </div>
@@ -817,6 +821,14 @@ function fightCardHTML(fight) {
       ${badges ? `<div class="fight-meta-row">${badges}</div>` : ''}
     </div>
   `;
+}
+
+// Full UFC record saved with the pick. Older picks have none.
+function ufcRecordText(fight, name) {
+  const f = fight?.prediction?.factors?.[name];
+  if (f?.record_from !== 'ufc') return '';
+  if (!(f.wins + f.losses + f.draws)) return 'UFC debut';
+  return `UFC ${f.wins}-${f.losses}${f.draws ? '-' + f.draws : ''}`;
 }
 
 // ── Fighter modal ─────────────────────────────────────────────

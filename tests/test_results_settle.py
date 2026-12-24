@@ -146,3 +146,62 @@ def test_settle_never_writes_a_second_result_row():
         counts = dict(conn.execute(text('SELECT horse_id, count(*) FROM results GROUP BY horse_id')).fetchall())
     assert counts == {1: 1, 2: 1, 3: 1, 4: 2}  # nothing new duplicated; old dupes left as they were
     db.metadata.drop_all(engine)
+
+
+@pytest.mark.skipif(not PG_URL, reason='set TEST_POSTGRES_URL to run against Postgres')
+def test_first_starters_results_are_saved_apart_from_ours():
+    import psycopg2
+    if not hasattr(psycopg2, 'paramstyle'):
+        pytest.skip('psycopg2 is stubbed out by another test module in this run')
+    from datetime import datetime
+    from sqlalchemy import create_engine, text
+    import first_starters
+    from models import db
+
+    engine = create_engine(PG_URL)
+    db.metadata.drop_all(engine)
+    db.metadata.create_all(engine)
+    today = rs.melbourne_today()
+    name = f'{today:%y%m%d}_Scone'
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO users (id, username, email, password_hash) VALUES (1,'u','u@x','x')"))
+        conn.execute(text("INSERT INTO meetings (id, user_id, meeting_name, puntingform_id) VALUES (1, 1, :n, 'Scone')"),
+                     {'n': name})
+        # Race 1 mixes both, race 2 is first starters only, race 3 is never run.
+        conn.execute(text("INSERT INTO races (id, meeting_id, race_number) VALUES (10, 1, 1), (11, 1, 2), (12, 1, 3)"))
+        conn.execute(text("INSERT INTO horses (id, race_id, horse_name, csv_data) VALUES (1, 10, 'Alpha', :cd)"),
+                     {'cd': json.dumps({'horse number': '1'})})
+        for race, horse, tab in ((10, 'New Star', 2), (10, 'Stayed Home', 3), (11, 'Baby One', 1), (12, 'Baby Two', 1)):
+            conn.execute(text("INSERT INTO unrated_runners (race_id, horse_name, tab_number, first_starter, captured_at)"
+                              " VALUES (:r, :h, :t, true, now())"), {'r': race, 'h': horse, 't': tab})
+    pf = FakePF([
+        {'RaceNumber': 1, 'Runners': [{'Name': 'New Star', 'TabNo': 2, 'Position': 1, 'Price_SP': 1.6},
+                                      {'Name': 'Alpha', 'TabNo': 1, 'Position': 2, 'Price_SP': 4.0},
+                                      {'Name': 'Stranger', 'TabNo': 9, 'Position': 7, 'Price_SP': 9.0}]},
+        {'RaceNumber': 2, 'Runners': [{'Name': 'Baby One', 'TabNo': 1, 'Position': 8, 'Price_SP': 5.0}]},
+    ])
+    meeting = {'id': 1, 'meeting_name': name, 'date': None, 'puntingform_id': 'Scone'}
+
+    def saved():
+        with engine.connect() as conn:
+            return {r.horse_name: (r.finish_position, r.sp)
+                    for r in conn.execute(text('SELECT horse_name, finish_position, sp FROM unrated_runners'))}
+
+    with engine.begin() as conn:
+        summary = rs.settle_meeting(conn, meeting, pf, today=today)
+    assert summary['first_starters'] == 2 and summary['unmatched'] == ["R1 #9 'Stranger'"]
+    assert saved() == {'New Star': (1, 1.6), 'Stayed Home': (0, None), 'Baby One': (5, 5.0), 'Baby Two': (None, None)}
+
+    # A late price poll must not wipe a saved result.
+    payload = {'status': 'open', 'odds': {'x': {'name': 'New Star', 'runner_number': 2, 'win': 1.7}}}
+    assert first_starters.save(engine, 10, payload, [], datetime.utcnow()) is None
+
+    # Our runners are done, race 3 is not: the catch-up run leaves `results` alone.
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE results SET sp = 99 WHERE horse_id = 1"))
+        assert [m['id'] for m in rs.meetings_with_unrated_waiting(conn, set())] == [1]
+        rs.settle_meeting(conn, meeting, pf, today=date(2099, 1, 1), unrated_only=True)
+        assert rs.meetings_with_unrated_waiting(conn, set()) == []
+        assert conn.execute(text('SELECT finish_position, sp FROM results')).fetchall() == [(2, 99.0)]
+    assert saved()['Baby Two'] == (0, None) and saved()['New Star'] == (1, 1.6)
+    db.metadata.drop_all(engine)

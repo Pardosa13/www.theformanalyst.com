@@ -244,6 +244,28 @@ def test_health_names_each_race_with_missing_results(ctx):
         'R3': '1 of 2 runners have no finish'}
 
 
+def test_health_says_when_a_first_starter_won(ctx):
+    from models import UnratedRunner
+    meeting = Meeting(meeting_name='Debutville', user_id=1, date=melbourne_today() - timedelta(days=1))
+    db.session.add(meeting)
+    db.session.flush()
+    for number, ours, theirs in ((1, 2, 1), (2, 1, 3), (3, 2, None)):
+        race = Race(meeting_id=meeting.id, race_number=number, results_incomplete=True)
+        db.session.add(race)
+        db.session.flush()
+        horse = Horse(race_id=race.id, horse_name=f'Ours{number}', csv_data={})
+        db.session.add(horse)
+        db.session.flush()
+        db.session.add(Result(horse_id=horse.id, finish_position=ours, sp=4.0))
+        db.session.add(UnratedRunner(race_id=race.id, horse_name='Apollo Lad', first_starter=True,
+                                     finish_position=theirs, sp=1.6 if theirs else None))
+    db.session.commit()
+    found = tools.site_health()['last_four_days_missing_results']['Debutville']
+    assert found['R1'] == 'won by a first starter, Apollo Lad ($1.60)'
+    assert found['R2'].startswith('1 runner(s) we do not rate')
+    assert found['R3'] == 'no winner saved'
+
+
 def test_health_counts_blank_card_fields(ctx):
     meeting = Meeting(meeting_name='Todayville', user_id=1, date=melbourne_today())
     db.session.add(meeting)

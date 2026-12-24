@@ -38,6 +38,7 @@ HOLD_BACK_SHARE = 0.30
 
 COLUMNS = ('tab_number', 'horse_name', 'barrier', 'weight', 'jockey', 'trainer', 'breeding',
            'first_starter', 'price', 'place_price', 'market_chance')
+RESULT_COLUMNS = ('finish_position', 'sp')      # filled in by results_settle.py
 
 
 def _price(value):
@@ -149,11 +150,18 @@ def ensure_table(engine):
     UnratedRunner.__table__.create(bind=engine, checkfirst=True)
 
 
+def has_result_columns(conn):
+    """False until the web app's first start after the update has added them (app.py)."""
+    inspector = inspect(conn)
+    return (inspector.has_table('unrated_runners')
+            and set(RESULT_COLUMNS) <= {c['name'] for c in inspector.get_columns('unrated_runners')})
+
+
 def save(engine, race_id, payload, our_runners, captured_at):
     """Make the saved unrated runners of one race exactly what Ladbrokes shows now.
 
     A closed market or failed fetch changes nothing, so the last pre-race view
-    stays. Returns how many are saved, or None when nothing was touched.
+    stays, and a race whose results are saved is never rewritten. Returns how many are saved, or None when nothing was touched.
     """
     status = str((payload or {}).get('status') or '').strip().lower()
     if status in _NO_MARKET or not (payload or {}).get('odds'):
@@ -162,6 +170,10 @@ def save(engine, race_id, payload, our_runners, captured_at):
     names = ', '.join(('race_id', 'captured_at') + COLUMNS)
     slots = ', '.join(f':{c}' for c in ('race_id', 'captured_at') + COLUMNS)
     with engine.begin() as conn:
+        if has_result_columns(conn) and conn.execute(text(
+                'SELECT 1 FROM unrated_runners WHERE race_id = :r AND finish_position IS NOT NULL LIMIT 1'),
+                {'r': race_id}).first():
+            return None
         conn.execute(text('DELETE FROM unrated_runners WHERE race_id = :r'), {'r': race_id})
         if rows:
             conn.execute(text(f'INSERT INTO unrated_runners ({names}) VALUES ({slots})'),
@@ -183,7 +195,7 @@ def for_races(session, race_ids):
         out = {}
         with session.begin_nested():
             for row in session.query(UnratedRunner).filter(UnratedRunner.race_id.in_(list(race_ids))).all():
-                out.setdefault(row.race_id, []).append({c: getattr(row, c) for c in COLUMNS})
+                out.setdefault(row.race_id, []).append({c: getattr(row, c) for c in COLUMNS + RESULT_COLUMNS})
     except Exception as exc:
         log.warning('Could not read unrated runners: %s', exc)
         return {}
@@ -260,6 +272,44 @@ def shrink_shown(odds_text, percent_text, keep):
     except ValueError:
         pass
     return odds_text, percent_text
+
+
+# ── After the race ──────────────────────────────────────────────────────────
+
+def load_for_results(conn, meeting_id):
+    """{race number: [saved unrated runners]} for one meeting, for results_settle.py."""
+    if not has_result_columns(conn):
+        return {}
+    out = {}
+    for row in conn.execute(text("""
+        SELECT u.id, u.horse_name AS name, u.tab_number AS tab, u.finish_position, r.race_number
+        FROM unrated_runners u JOIN races r ON r.id = u.race_id
+        WHERE r.meeting_id = :m
+    """), {'m': meeting_id}).mappings():
+        out.setdefault(row['race_number'], []).append(dict(row))
+    return out
+
+
+def save_results(conn, unrated, official):
+    """Save one race's official results on its unrated runners. Returns the official rows matched.
+
+    official: [{name, tab, position, price}], or [] for an abandoned race. A
+    runner missing from it did not run (finish 0).
+    """
+    field = FieldMatcher(unrated)
+    matched, results = [], {}
+    for row in official:
+        runner = field.match(row['name'], row['tab'])[0]
+        if runner is None or runner['id'] in results:
+            continue
+        matched.append(row)
+        finish = min(row['position'], 5) if row['position'] else 0
+        results[runner['id']] = (finish, row['price'] if finish else None)
+    for runner in unrated:
+        finish, sp = results.get(runner['id'], (0, None))
+        conn.execute(text('UPDATE unrated_runners SET finish_position = :f, sp = COALESCE(:sp, sp) WHERE id = :id'),
+                     {'f': finish, 'sp': sp, 'id': runner['id']})
+    return matched
 
 
 # ── Early: PuntingForm's own list of the field ───────────────────────────────
