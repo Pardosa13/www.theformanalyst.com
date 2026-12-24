@@ -1485,7 +1485,8 @@ function updateScratchings(meetingId) {
   <div class="vm-overview-tiles">
     {% set ns = namespace(highest_score=0, best_horse='', best_race=0, largest_gap=0, gap_race=0) %}
     {% for race in results.races %}
-      {% if race.horses|length > 0 %}
+      {# A race with first starters is scored 0 to 100, not in points, so it can't be compared here. #}
+      {% if race.horses|length > 0 and not race.unrated %}
         {% if race.horses[0].score > ns.highest_score %}
           {% set ns.highest_score = race.horses[0].score %}
           {% set ns.best_horse = race.horses[0].horse_name %}
@@ -1633,7 +1634,7 @@ function updateScratchings(meetingId) {
           </td>
 
           <td style="padding:12px; text-align:center; font-weight:bold; font-size:18px; border-bottom:1px solid #e2e8f0;">
-            {{ "%.1f"|format(horse.score) }}
+            {% if horse.shown_score is not none %}{{ "%.1f"|format(horse.shown_score) }}{% else %}<span style="color:var(--text-muted);font-size:13px">N/A</span>{% endif %}
           </td>
           <td style="padding:12px; text-align:center; font-weight:600; border-bottom:1px solid #e2e8f0; color:#28a745;">
             {{ horse.odds }}
@@ -1706,13 +1707,15 @@ function updateScratchings(meetingId) {
   {% endif %}
 
   <!-- Quick analysis -->
-  {% if race.horses|length >= 2 %}
+  {% set ranked = race.horses|selectattr('shown_score', 'ne', none)|list or race.horses %}
+  {% set pts = '' if race.unrated else ' pts' %}
+  {% if ranked|length >= 2 %}
   <div class="vm-quick-analysis">
     <strong>Quick Analysis:</strong>
     <span style="margin-left:10px;">
-      Top Pick: <strong>{{ race.horses[0].horse_name }}</strong> ({{ "%.1f"|format(race.horses[0].score) }} pts)
-      {% if race.horses|length > 1 %}
-      | Gap to 2nd: <strong>{{ "%.1f"|format(race.horses[0].score - race.horses[1].score) }} pts</strong>
+      Top Pick: <strong>{{ ranked[0].horse_name }}</strong> {% if ranked[0].shown_score is not none %}({{ "%.1f"|format(ranked[0].shown_score) }}{{ pts }}){% endif %}
+      {% if ranked[0].shown_score is not none and ranked[1].shown_score is not none %}
+      | Gap to 2nd: <strong>{{ "%.1f"|format(ranked[0].shown_score - ranked[1].shown_score) }}{{ pts }}</strong>
       {% endif %}
     </span>
   </div>
@@ -1779,6 +1782,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const races = document.querySelectorAll('.card[id^="race-"]');
     races.forEach(function(raceCard) {
         if (raceCard.querySelector('.confidence-banner')) { return; }
+        // A first starter is the best chance, so our top pick is not: no confidence box.
+        const front = Array.from(raceCard.querySelectorAll('tbody tr')).find(function(row) { return !row.classList.contains('horse-scratched'); });
+        if (front && front.classList.contains('first-starter-row')) { return; }
         const rows = raceCard.querySelectorAll('tbody tr');
         const horses = [];
         rows.forEach(function(row) {

@@ -1783,8 +1783,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const races = document.querySelectorAll('.card[id^="race-"]');
     races.forEach(function(raceCard) {
         if (raceCard.querySelector('.confidence-banner')) { return; }
-        // Nobody in the race has run before: no pick is made, so no confidence in one.
-        if (!raceCard.querySelector('tbody tr[data-horse-id]')) { return; }
+        // A first starter is the best chance, so our top pick is not: no confidence box.
+        const front = Array.from(raceCard.querySelectorAll('tbody tr')).find(function(row) { return !row.classList.contains('horse-scratched'); });
+        if (front && front.classList.contains('first-starter-row')) { return; }
         const rows = raceCard.querySelectorAll('tbody tr');
         const horses = [];
         rows.forEach(function(row) {

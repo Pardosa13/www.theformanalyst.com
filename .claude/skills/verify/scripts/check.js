@@ -36,9 +36,8 @@ function inspect(livePrices) {
     let last = null;
     let total = 0;
     let rows = 0;
-    // A race where no horse has run has no ratings, so the Analyzer page shows
-    // a dash for the score. Known gap: a note, not a failure.
-    const unrated = !table.querySelector('tr[data-horse-id]');
+    const front = [...table.querySelectorAll('tbody tr')].find((row) => !/scratched/i.test(row.className));
+    const starterInFront = front && front.classList.contains('first-starter-row');
     table.querySelectorAll('tbody tr').forEach((row) => {
       const cells = [...row.cells];
       if (cells.length < heads.length) return;
@@ -48,8 +47,7 @@ function inspect(livePrices) {
       heads.forEach((head, i) => {
         if (head === 'Ladbrokes Price' && !livePrices) return;
         if (/Score|Odds|Price|Win %/.test(head) && !/\d/.test(cells[i].textContent)) {
-          const list = unrated && head === 'Score' ? notes : problems;
-          list.push(`${where}: ${name} has nothing under "${head}"`);
+          problems.push(`${where}: ${name} has nothing under "${head}"`);
         }
       });
       // Everything about a runner should be on screen without swiping.
@@ -67,13 +65,13 @@ function inspect(livePrices) {
         problems.push(`${where}: ${name} is ${chance}% but $${price}: they do not match`);
       }
       const score = parseFloat(cells[2].textContent);
-      if (heads[2] === 'ML Score' && last && last.score === score && last.chance - chance > 1) {
+      if (/Score/.test(heads[2]) && last && last.score === score && last.chance - chance > 1) {
         problems.push(`${where}: ${name} and ${last.name} both score ${score} but have different win chances`);
       }
       last = { name, chance, score };
     });
-    if (unrated && table.closest('.vm-race-card')?.querySelector('.confidence-banner')) {
-      problems.push(`${where}: shows confidence in a pick when nobody has raced`);
+    if (starterInFront && table.closest('.vm-race-card')?.querySelector('.confidence-banner')) {
+      problems.push(`${where}: shows confidence in a pick when a first starter is the best chance`);
     }
     if (!rows) problems.push(`${where}: no horses`);
     // The ML page prices to a 110% book when there is no calibration, as here.

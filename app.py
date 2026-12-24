@@ -2290,7 +2290,8 @@ def get_meeting_results(meeting_id):
         race_data['horses'].sort(key=lambda x: x['score'], reverse=True)
         first_starters.place_in_order(
             race_data['unrated'], [h for h in race_data['horses'] if not h.get('is_scratched')],
-            'win_probability', 'score')
+            'win_probability')
+        first_starters.show_scores(race_data['unrated'], race_data['horses'], 'win_probability', 'score', 'shown_score')
         results['races'].append(race_data)
     
     return results
@@ -7435,16 +7436,9 @@ def ml_view_meeting(meeting_id):
 
         first_starters.place_in_order(
             race.get('unrated'), [h for h in race['horses'] if not h.get('is_scratched')],
-            'ml_win_probability', 'ml_score')
-        # The score on the page. With first starters in the race the whole field
-        # is scored together; a scratched runner's old score is on another
-        # scale, so it shows none. ml_score itself is left alone.
-        for horse in race['horses']:
-            horse['ml_shown_score'] = None if race.get('unrated') else horse.get('ml_score')
-        if race.get('unrated'):
-            first_starters.score_whole_field(
-                race['unrated'], [h for h in race['horses'] if not h.get('is_scratched')],
-                'ml_win_probability', 'ml_shown_score')
+            'ml_win_probability')
+        first_starters.show_scores(
+            race.get('unrated'), race['horses'], 'ml_win_probability', 'ml_score', 'ml_shown_score')
 
         # Only races the stored market could not price fall back to fetching a
         # bookmaker live inside the request — the slower, less reliable path

@@ -4,11 +4,11 @@
   Set guide_mode = 'ml' before including to rank and price by the ML model.
 #}
 {% if guide_mode == 'ml' %}
-  {% set g_score, g_odds, g_prob = 'ml_score', 'ml_assessed_odds', 'ml_win_probability' %}
+  {% set g_score, g_odds, g_prob = 'ml_shown_score', 'ml_assessed_odds', 'ml_win_probability' %}
   {% set g_alt, g_alt_label = 'score', 'Analyzer pick' %}
   {% set g_title, g_source = 'ML Race Guide', 'ML model' %}
 {% else %}
-  {% set g_score, g_odds, g_prob = 'score', 'odds', 'win_probability' %}
+  {% set g_score, g_odds, g_prob = 'shown_score', 'odds', 'win_probability' %}
   {% set g_alt, g_alt_label = 'ml_score', 'ML pick' %}
   {% set g_title, g_source = 'Race Guide', 'Analyzer' %}
 {% endif %}

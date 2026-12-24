@@ -208,10 +208,8 @@ def test_placing_skips_runners_with_no_chance_shown():
     rated = [{'horse_id': 1, 'p': '30.0%', 's': 100.0}, {'horse_id': 2, 'p': '', 's': 60.0},
              {'horse_id': 3, 'p': '10.0%', 's': 20.0}]
     runners = [{'chance': c} for c in (0.4, 0.2, 0.05, None)]
-    first_starters.place_in_order(runners, rated, 'p', 's')
+    first_starters.place_in_order(runners, rated, 'p')
     assert [r['before'] for r in runners] == [1, 3, None, None]
-    # The score a rated runner with that chance would have, never outside the race's own scale.
-    assert [r['est_score'] for r in runners] == pytest.approx([100.0, 60.0, 20.0, 20.0])
 
 
 def test_the_starting_chance_follows_the_field_size_and_the_price_mostly_replaces_it():
@@ -362,22 +360,23 @@ def test_the_whole_field_is_scored_on_one_scale():
     assert [h['ml_score'] for h in rated] == [100.0, 40.0, 10.0]      # the real scores are not touched
 
 
-def test_the_ml_page_never_ties_a_first_starter_with_a_horse_it_beats(site):
+@pytest.mark.parametrize('address', ['meeting', 'ml-meeting'])
+def test_a_first_starter_never_ties_with_a_horse_it_beats(site, address):
     user, meeting, race = site
     first_starters.save(db.engine, race.id, RACE, OURS, datetime(2026, 12, 23, 3, 0))
     for p, chance in zip(Prediction.query.order_by(Prediction.id), (0.51, 0.49)):
-        p.ml_win_probability = chance               # so the first starter is clearly the best chance
+        p.calibrated_win_prob = p.ml_win_probability = chance               # so the first starter is clearly the best chance
     gone = Horse(race_id=race.id, horse_name='Gone', csv_data={'horse number': '4'}, is_scratched=True)
     db.session.add(gone)
     db.session.flush()
-    db.session.add(Prediction(horse_id=gone.id, score=80, ml_score=83.5, ml_win_probability=0.5))
+    db.session.add(Prediction(horse_id=gone.id, score=83.5, ml_score=83.5, ml_win_probability=0.5))
     db.session.commit()
     before = {p.id: (p.score, p.ml_score, p.ml_win_probability) for p in Prediction.query}
     client = appmod.app.test_client()
     with client.session_transaction() as session:
         session['_user_id'] = session_id_for(user.id)
         session['_fresh'] = True
-    page = client.get(f'/ml-meeting/{meeting.id}').get_data(as_text=True)
+    page = client.get(f'/{address}/{meeting.id}').get_data(as_text=True)
     table = page.split('class="runner-table"', 1)[1].split('</table>', 1)[0]
     assert table.count('100.0') == 1 and table.index('Miles High') < table.index('100.0') < table.index('Alpha')
     assert '83.5' not in page                       # a scratched runner's score is on the old scale

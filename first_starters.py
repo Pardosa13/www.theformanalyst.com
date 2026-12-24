@@ -192,38 +192,34 @@ def for_races(session, race_ids):
     return out
 
 
-def place_in_order(unrated, rated, percent_key, score_key):
-    """Work out where each unrated runner sits among the rated ones, and its score.
+def place_in_order(unrated, rated, percent_key):
+    """Work out where each unrated runner sits among the rated ones.
 
     rated: the race's active rated runners in the order the page shows them.
     Sets 'before' to the horse_id of the first one with a smaller shown chance
-    (None for the bottom of the table), and 'est_score' to the score a rated
-    runner with the same win chance would have in this race. That is a
-    translation of its chance, not a rating of the horse, and is never stored.
+    (None for the bottom of the table).
     """
     shown = []
     for horse in rated:
         try:
-            shown.append((horse['horse_id'], float(str(horse.get(percent_key)).replace('%', '')), horse.get(score_key)))
+            shown.append((horse['horse_id'], float(str(horse.get(percent_key)).replace('%', ''))))
         except ValueError:
             continue      # no chance shown
-    scale = sorted((percent, score) for _, percent, score in shown if score is not None)
     for runner in unrated or []:
         percent = (runner.get('chance') or 0.0) * 100.0
-        runner['before'] = next((hid for hid, theirs, _ in shown if theirs < percent), None) if percent else None
-        runner['est_score'] = _score_at(percent, scale)
+        runner['before'] = next((hid for hid, theirs in shown if theirs < percent), None) if percent else None
 
 
-def _score_at(percent, scale):
-    """Read a score off [(win %, score)], smallest first. None without a scale."""
-    if not scale:
-        return None
-    if percent <= scale[0][0]:
-        return scale[0][1]
-    for (low, low_score), (high, high_score) in zip(scale, scale[1:]):
-        if percent <= high:
-            return low_score + (high_score - low_score) * (percent - low) / (high - low)
-    return scale[-1][1]
+def show_scores(unrated, horses, percent_key, score_key, shown_key):
+    """Set shown_key, the score the page shows, on every horse. score_key is left alone.
+
+    With first starters in the race the whole field is scored together. A
+    scratched runner's old score is on another scale, so it shows none.
+    """
+    for horse in horses:
+        horse[shown_key] = None if unrated else horse.get(score_key)
+    if unrated:
+        score_whole_field(unrated, [h for h in horses if not h.get('is_scratched')], percent_key, shown_key)
 
 
 def score_whole_field(unrated, rated, percent_key, shown_key):
