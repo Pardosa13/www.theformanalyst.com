@@ -16,6 +16,7 @@ Part 3 (points): what each component is worth when fitted on everything.
 """
 import csv
 import io
+import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor
 
@@ -49,7 +50,15 @@ TREND = {
     "spots": ["spots_up", "spots_down", "spots_slope"],
     "lengths": ["len_up", "len_down", "len_slope"],
     "class_lengths": ["perf_slope"],
+    "won_after_improving": ["won_up"],
 }
+
+
+_JOB = None
+
+
+def _run_job(i):
+    return _JOB(i)
 
 
 def read_notes(notes):
@@ -133,6 +142,7 @@ def trend_frame(runs):
     t["spots_down"] = ((t.p3 < t.p2) & (t.p2 < t.p1)).astype(float)
     t["len_up"] = ((t.m3 > t.m2) & (t.m2 > t.m1)).astype(float)
     t["len_down"] = ((t.m3 < t.m2) & (t.m2 < t.m1)).astype(float)
+    t["won_up"] = ((t.len_up == 1) & (t.p1 == 1)).astype(float)
     t["spots_slope"] = (t.p3 - t.p1).clip(-10, 10)
     t["len_slope"] = (t.m3 - t.m1).clip(-12, 12)
     return t
@@ -183,7 +193,7 @@ def softmax_ll(b, X, ridx, nr, win, lam):
     e = np.exp(s - top[ridx])
     tot = np.bincount(ridx, e, nr)
     p = e / tot[ridx]
-    ll = -np.sum(np.log(np.maximum(p[win], 1e-12)))
+    ll = -np.sum(np.log(np.maximum(p[win == 1], 1e-12)))
     return ll + 0.5 * lam * b @ b, X.T @ (p - win) + lam * b
 
 
@@ -191,6 +201,8 @@ def fit(X, race, won, lam):
     _, ridx = np.unique(race, return_inverse=True)
     r = minimize(softmax_ll, np.zeros(X.shape[1]), args=(X, ridx, ridx.max() + 1, won, lam), jac=True,
                  method="L-BFGS-B", options={"maxiter": 400})
+    if not np.any(r.x):      # an all-zero answer means the fit broke, not that nothing matters
+        raise RuntimeError(f"fit returned all zeros: {r.message}")
     return r.x
 
 
@@ -251,12 +263,14 @@ def run(ctx):
 
     sets = {"learned": [], "learned+level": ["level"], "learned+level+spots": ["level", "spots"],
             "learned+level+lengths": ["level", "lengths"], "learned+level+class_lengths": ["level", "class_lengths"],
+            "learned+level+won_after_improving": ["level", "won_after_improving"],
             "learned+all_trend": list(TREND)}
     names_out = ["current", "table_strike", "table_roi", *sets, "pfai", "current_blend", "learned+pfai", "learned+all_trend+pfai"]
     P = {k: np.full(len(d), np.nan) for k in names_out}
     start = max(3, next((i for i in range(len(months)) if np.unique(race[month < months[i]]).size >= 2000), 3))
-    lam_used = []
-    for mi in range(start, len(months)):
+
+    def month_job(mi):
+        P = {}
         tr, te = month < months[mi], month == months[mi]
         lt = month < months[mi - 1]
         va = month == months[mi - 1]
@@ -267,7 +281,7 @@ def run(ctx):
             return X @ b
 
         def put(key, s):
-            P[key][te] = probs(s[te], race[te])
+            P[key] = probs(s[te], race[te])
 
         put("current", one(d.raw))
         put("pfai", one(d.pf))
@@ -287,13 +301,22 @@ def run(ctx):
                     q = probs(X[va] @ fit(X[lt], race[lt], won[lt], l), race[va])
                     return -np.log(np.maximum(q[won[va] == 1], 1e-12)).mean()
                 lam = min(RIDGES, key=val)
-                lam_used.append(lam)
             s = X @ fit(X[tr], race[tr], won[tr], lam)
             put(key, s)
             if key in ("learned", "learned+all_trend"):
                 # The rating's scale on its own training races is flattering, so mix with PFAI on ranks' z-scores.
                 put(f"{key}+pfai", one(np.column_stack([s, d.pf])))
         emit("wf", f"{months[mi]} done, trained on {np.unique(race[tr]).size} races, ridge={lam}")
+        return te, P, lam
+
+    global _JOB
+    _JOB = month_job
+    lam_used = []
+    with multiprocessing.get_context("fork").Pool(4) as pool:
+        for te, got, lam in pool.imap(_run_job, range(start, len(months))):
+            lam_used.append(lam)
+            for k, v in got.items():
+                P[k][te] = v
 
     te = ~np.isnan(P["learned"])
     x = d[te]
@@ -314,7 +337,8 @@ def run(ctx):
     ctx.table("wf.versions", ["version", "races", "top_pick_win_%", "top_pick_place_%", "median_sp", "roi_sp", "roi_bsp",
                               "miss_score(lower=better)", "better_than_learned_z"], rows)
     base = ll["learned+level"]
-    for k in ("learned+level+spots", "learned+level+lengths", "learned+level+class_lengths", "learned+all_trend"):
+    for k in ("learned+level+spots", "learned+level+lengths", "learned+level+class_lengths",
+              "learned+level+won_after_improving", "learned+all_trend"):
         df = base - ll[k]
         emit("wf.trend_adds", f"{k}: gain per race={df.mean():+.5f} z={df.mean() / (df.std() / np.sqrt(len(df))):.2f}")
     pre = x.pre_race.fillna(False).astype(bool).values
