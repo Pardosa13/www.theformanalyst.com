@@ -16,6 +16,8 @@ Part 3 (points): what each component is worth when fitted on everything.
 """
 import csv
 import io
+import os
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -48,6 +50,13 @@ TREND = {
     "lengths": ["len_up", "len_down", "len_slope"],
     "class_lengths": ["perf_slope"],
 }
+
+
+def read_notes(notes):
+    """(component names, the analyzer's own 0-100 score) for one runner."""
+    keep = {k for k in parse_notes_components(notes)
+            if is_scoring_component(k) or k.startswith(("Country", "Ran places", "Form Tempo"))}
+    return keep, parse_analyzer_score(notes)
 
 
 def _num(v):
@@ -200,9 +209,9 @@ def run(ctx):
     d = ctx.df(SQL)
     d["date"] = pd.to_datetime(d.date)
     d = d.sort_values(["date", "race_id"]).reset_index(drop=True)
-    comps = [{k for k in parse_notes_components(n) if is_scoring_component(k) or k.startswith(("Country", "Ran places", "Form Tempo"))}
-             for n in d.notes]
-    d["raw"] = [parse_analyzer_score(n) for n in d.pop("notes")]
+    with ProcessPoolExecutor(max_workers=min(16, os.cpu_count() or 4)) as pool:
+        comps, d["raw"] = map(list, zip(*pool.map(read_notes, d.pop("notes"), chunksize=500)))
+    emit("data", f"notes read, cpus={os.cpu_count()}")
     d["raw"] = d["raw"].astype(float).fillna(d.score)
     for c in ("sp", "bsp", "pfai_score", "score"):
         d[c] = pd.to_numeric(d[c], errors="coerce")
