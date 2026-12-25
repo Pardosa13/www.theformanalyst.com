@@ -41,6 +41,7 @@ import first_starters
 from runner_names import clean_name
 from bet_tracker import register_bet_tracker_routes
 from budget_tracker import register_budget_tracker_routes, is_budget_tracker_allowed, is_julz
+import analyzer_points
 from notes_parsing import (
     normalize_component_key, component_display_name_for_key,
     parse_notes_components,
@@ -887,6 +888,7 @@ with app.app_context():
                 'ml_scored_at': 'TIMESTAMP',
                 'analyzer_raw_score': 'FLOAT',
                 'pfai_score': 'FLOAT',
+                'points_breakdown': 'TEXT',
                 'calibrated_win_prob': 'FLOAT',
                 'calibrated_price': 'FLOAT',
                 'ml_weekly_win_probability': 'FLOAT',
@@ -1174,6 +1176,7 @@ def _analyzer_split_fields(result):
     return {
         'analyzer_raw_score': _number(result.get('rawScore')),
         'pfai_score': pfai if pfai and pfai > 0 else None,
+        'points_breakdown': result.get('breakdown'),
     }
 
 
@@ -1231,7 +1234,8 @@ def run_analyzer(csv_data, track_condition, is_advanced=False, strike_rate_data=
         if result.returncode != 0:
             raise Exception(f"Analyzer error: {result.stderr}")
 
-        return json.loads(result.stdout)
+        results = json.loads(result.stdout)
+        return analyzer_points.apply(results, analyzer_points.latest(db.engine))
 
     except subprocess.TimeoutExpired:
         raise Exception("Analysis timed out (>60 seconds)")
@@ -2288,7 +2292,7 @@ def get_meeting_results(meeting_id):
                 'win_probability': display_probability,
                 'performance_component': pred.performance_component if pred else '',
                 'base_probability': pred.base_probability if pred else '',
-                'notes': pred.notes if pred else '',
+                'notes': analyzer_points.shown_notes(pred.notes, pred.points_breakdown) if pred else '',
                 'ml_score': pred.ml_score if pred else None,
                 # The model's stored race win probability (0-1). Distinct from
                 # 'ml_win_probability', which the ML meeting view fills with the

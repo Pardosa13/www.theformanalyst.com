@@ -17,13 +17,23 @@ Scale: a race averages 50. POINTS_PER_STEP matches analyzer.js and
 scoring_integrity.reprice_race (exp(score / 15)), so prices worked out from
 these scores are the fitted win chances, and every point shown is a real one.
 
-Not used by the live site yet.
+update() refits every morning (backtest.main) and saves to analyzer_points_runs.
+run_analyzer() in app.py scores with the newest saved points (apply). With none
+saved yet, the old score is used.
+
+A runner with Prediction.points_breakdown set was scored by this file.
 """
+import json
+import logging
 import math
+import re
+import time
 
 import numpy as np
 
 from notes_parsing import is_scoring_component, parse_notes_components
+
+log = logging.getLogger('analyzer_points')
 
 POINTS_PER_STEP = 15.0
 MIN_RUNNERS = 150
@@ -31,6 +41,7 @@ PULL_TO_ZERO = 300.0     # the test on real races picked 100 to 1000, month by m
 MIN_RACES = 2000
 AVERAGE_SCORE = 50.0
 
+PFAI_LINES = '=== PFAI BLEND ==='
 LEFT_OUT = ('PFAI', 'Signal', 'Sire')      # sires have been switched off since March 2026
 EXTRA = ('Country', 'Ran places', 'Form Tempo')
 
@@ -87,6 +98,8 @@ def fit_points(races):
         return value, (X.T @ (p - won)) / spread + PULL_TO_ZERO * b
 
     fitted = minimize(loss, np.zeros(len(names)), jac=True, method='L-BFGS-B', options={'maxiter': 500})
+    if not np.isfinite(fitted.x).all() or not fitted.x.any():
+        raise ValueError(f'the fit failed: {fitted.message}')
     points = POINTS_PER_STEP * fitted.x / spread
     return {'points': {n: round(float(v), 3) for n, v in zip(names, points)},
             'runners': {n: counts[n] for n in names}, 'races': n_races}
@@ -108,3 +121,118 @@ def score_race(runners, points):
         out.append({'score': min(100.0, max(0.0, AVERAGE_SCORE + total - average)),
                     'win_chance': weight / math.fsum(weights), 'why': why})
     return out
+
+
+def apply(results, points):
+    """Rescore analyzer.js results in place, race by race.
+
+    'score' becomes the learned score, 'breakdown' the points behind it, and
+    the PFAI lines come off the notes. Does nothing without points.
+    """
+    if not points:
+        return results
+    races = {}
+    for result in results:
+        races.setdefault(result['horse'].get('race number'), []).append(result)
+    for runners in races.values():
+        scored = score_race([components(r.get('notes')) for r in runners], points)
+        for result, new in zip(runners, scored):
+            result['score'] = round(new['score'], 1)
+            result.pop('adjustedScore', None)
+            result['notes'] = (result.get('notes') or '').split(PFAI_LINES)[0].rstrip()
+            result['breakdown'] = json.dumps([[name, round(p, 1)] for name, p in new['why']])
+    return results
+
+
+_OLD_POINTS_RE = re.compile(r'(?m)^(\s*)[+\-−=]?\s*\d+(?:\.\d+)?\s*:\s*')
+
+
+def shown_notes(notes, breakdown):
+    """Notes as a page shows them: the points used, then what the form showed.
+
+    The stored notes keep the old hand-typed points, because notes_parsing.py
+    finds components by them. They no longer count, so they are not shown.
+    """
+    if not breakdown:
+        return notes or ''
+    lines = [f'{p:+5.1f}  {name}' for name, p in json.loads(breakdown)]
+    form = _OLD_POINTS_RE.sub(r'\1', notes or '').strip()
+    return ('Points (learned from past races, biggest first)\n' + '\n'.join(lines or ['none'])
+            + '\n\nWhat the form showed\n' + form)
+
+
+# ── Saved points ─────────────────────────────────────────────────────────────
+
+_CACHE = {}
+_CACHE_SECONDS = 600
+
+
+def latest(engine):
+    """Newest saved points, or None. Cached for 10 minutes. Never raises."""
+    from sqlalchemy import text
+    cached = _CACHE.get('points')
+    if cached and time.time() - cached[0] < _CACHE_SECONDS:
+        return cached[1]
+    points = None
+    try:
+        with engine.connect() as conn:
+            row = conn.execute(text(
+                'SELECT points FROM analyzer_points_runs ORDER BY created_at DESC LIMIT 1')).first()
+        points = json.loads(row[0]) if row else None
+    except Exception as exc:       # table not there yet
+        log.warning('No learned analyzer points: %s', exc)
+        points = cached[1] if cached else None
+    _CACHE['points'] = (time.time(), points)
+    return points
+
+
+HISTORY_SQL = """
+    SELECT h.race_id, res.finish_position, p.notes
+    FROM horses h
+    JOIN races r ON r.id = h.race_id
+    JOIN results res ON res.horse_id = h.id
+    JOIN predictions p ON p.horse_id = h.id
+    WHERE res.finish_position > 0
+      AND h.is_scratched = FALSE
+      AND r.results_incomplete IS NOT TRUE
+      AND p.notes IS NOT NULL
+    ORDER BY h.race_id, h.id
+"""
+
+
+def update(engine):
+    """Learn the points from every settled race and save them. Returns the fit."""
+    import multiprocessing
+    from datetime import datetime
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        rows = conn.execute(text(HISTORY_SQL)).fetchall()
+    notes = [row[2] for row in rows]
+    with multiprocessing.get_context('spawn').Pool(min(8, multiprocessing.cpu_count())) as pool:
+        found = pool.map(components, notes, chunksize=200)
+    races = {}
+    for row, names in zip(rows, found):
+        runners, winners = races.setdefault(row[0], ([], []))
+        if row[1] == 1:
+            winners.append(len(runners))
+        runners.append(names)
+    fit = fit_points((runners, winners[0]) for runners, winners in races.values() if len(winners) == 1)
+    with engine.begin() as conn:
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS analyzer_points_runs (
+                created_at TIMESTAMP PRIMARY KEY, races INTEGER NOT NULL,
+                points TEXT NOT NULL, runners TEXT NOT NULL)
+        """))
+        conn.execute(text('INSERT INTO analyzer_points_runs (created_at, races, points, runners) '
+                          'VALUES (:at, :races, :points, :runners)'),
+                     {'at': datetime.utcnow(), 'races': fit['races'], 'points': json.dumps(fit['points']),
+                      'runners': json.dumps(fit['runners'])})
+    log.info('ANALYZER_POINTS saved: %s components from %s races', len(fit['points']), fit['races'])
+    return fit
+
+
+if __name__ == '__main__':
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
+    from bsp_import import get_engine
+    update(get_engine())

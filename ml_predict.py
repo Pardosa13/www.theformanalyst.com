@@ -27,7 +27,7 @@ from pf_form import (
 )
 from track_bias import TRACK_BIAS_FEATURES, TrackBiasStats, runner_inputs
 from race_shape import RACE_SHAPE_FEATURES, add_race_shape_features
-from analyzer_inputs import ANALYZER_FEATURES, NOTES_KEY as AN_NOTES_KEY, SCORE_KEY as AN_SCORE_KEY, add_analyzer_features
+from analyzer_inputs import ANALYZER_FEATURES, NOTES_KEY as AN_NOTES_KEY, POINTS_KEY as AN_POINTS_KEY, SCORE_KEY as AN_SCORE_KEY, add_analyzer_features
 from past_runs import (
     PAST_RUN_FEATURES, PAST_RUN_RELATIVE_COLS, PAST_RUN_RELATIVE_LOWER_IS_BETTER,
     empty_past_run_features, horse_key, past_run_features_for_meeting,
@@ -1908,6 +1908,7 @@ def predict_meeting(meeting_id, db_session, strike_rate_data=None, return_probab
                 prediction = getattr(horse, 'prediction', None)
                 feats[AN_SCORE_KEY] = getattr(prediction, 'score', None)
                 feats[AN_NOTES_KEY] = getattr(prediction, 'notes', None)
+                feats[AN_POINTS_KEY] = getattr(prediction, 'points_breakdown', None)
 
                 feature_rows.append(feats)
                 horse_ids.append(horse.id)

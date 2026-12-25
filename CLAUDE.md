@@ -92,10 +92,16 @@ AFL tables live in `afl_db.py` and UFC tables in `mma_models.py`, not in
 
 ### Three ratings per runner
 
-1. **Analyzer** (`analyzer.js`): the original hand-built scoring algorithm.
-   `run_analyzer()` in `app.py` pipes JSON to `node analyzer.js` over stdin and
-   reads JSON back. Its free-text `notes` are turned into scoring components by
-   `notes_parsing.py`.
+1. **Analyzer** (`analyzer.js` + `analyzer_points.py`): `run_analyzer()` in
+   `app.py` pipes JSON to `node analyzer.js` over stdin and reads JSON back. Its
+   free-text `notes` are turned into components by `notes_parsing.py`. Since
+   26 Dec 2026 the score is the sum of each component's points, learned from win
+   rates over every settled race and refitted each morning by `backtest.py`
+   (table `analyzer_points_runs`); a race averages 50. No PFAI, no price for
+   today's race. `Prediction.points_breakdown` is set on these scores and NULL on
+   older ones (hand-typed points, 75% PFAI). The points typed in the notes only
+   identify components now. Do not change their wording or numbers without
+   `notes_parsing.py`. The ML reads the analyzer score and points as inputs.
 2. **PFAI**: PuntingForm's own score, read from the CSV/API data stored on
    `Horse.csv_data`.
 3. **ML** (`ml_predict.py`): the active "champion" model, blended with the

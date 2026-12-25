@@ -231,7 +231,7 @@ MIN_RACES = 500
 CLEAN_RACES_SQL = """
     SELECT r.id AS race_id, m.date AS meeting_date, m.meeting_name,
            h.id AS horse_id, p.score, res.finish_position, res.sp,
-           p.ml_win_probability, p.ml_scored_at, r.start_time_utc
+           p.ml_win_probability, p.ml_scored_at, r.start_time_utc, p.points_breakdown
     FROM races r
     JOIN meetings m ON m.id = r.meeting_id
     JOIN horses h ON h.race_id = r.id
@@ -268,7 +268,8 @@ def load_clean_races(conn, model='analyzer'):
                 continue
             raw = normalise([r['ml_win_probability'] for r in rows])
         else:
-            if any(r['score'] is None for r in rows):
+            # Learned scores are already fair (analyzer_points.py): old ones only.
+            if any(r['score'] is None or r['points_breakdown'] for r in rows):
                 continue
             raw = softmax([r['score'] for r in rows])
         sp = [r['sp'] for r in rows]
@@ -297,7 +298,7 @@ def write_calibrated(conn, method, params):
     rows = conn.execute(text("""
         SELECT h.race_id, p.id AS prediction_id, p.score
         FROM predictions p JOIN horses h ON h.id = p.horse_id
-        WHERE p.score IS NOT NULL AND NOT COALESCE(h.is_scratched, FALSE)
+        WHERE p.score IS NOT NULL AND p.points_breakdown IS NULL AND NOT COALESCE(h.is_scratched, FALSE)
         ORDER BY h.race_id
     """)).mappings().all()
     by_race = defaultdict(list)

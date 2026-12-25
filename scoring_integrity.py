@@ -248,7 +248,12 @@ def _apply_calibration(preds, raw):
     """Set calibrated_win_prob / calibrated_price from the latest calibration run. Never raises."""
     if not hasattr(preds[0], 'calibrated_win_prob'):
         return
-    latest = latest_calibration()
+    if any(getattr(p, 'points_breakdown', None) for p in preds):
+        # Learned points (analyzer_points.py) are fitted to real win rates every
+        # day, so these are already fair. The correction was made for the old score.
+        latest = ('raw', {})
+    else:
+        latest = latest_calibration()
     if latest is None:
         return
     try:
@@ -258,6 +263,7 @@ def _apply_calibration(preds, raw):
         log.warning('Calibration failed for a race: %s', exc)
         return
     for pred, p in zip(preds, probs):
+        p = max(p, 1e-4)
         pred.calibrated_win_prob = round(p, 6)
         pred.calibrated_price = round(1 / p, 2)
 

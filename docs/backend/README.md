@@ -12,7 +12,8 @@ repository root because Railway starts the app from there (`gunicorn app:app`).
 | `models.py` | Database tables (users, meetings, races, horses, predictions, results, bets) |
 | `security.py` | HTTPS redirect, security headers, real visitor IP behind Railway, upload size caps, rate-limit keys, `SECURITY|` log lines |
 | `invites.py` | Sign-up links: admin enters an email, the person picks a username and password. Emails through Resend when `RESEND_API_KEY` and `INVITE_FROM_EMAIL` are set. Accounts made this way are view-only members (`MEMBER_PAGES` in `app.py`) |
-| `analyzer.js` | The scoring algorithm, run by `app.py` through Node |
+| `analyzer.js` | Finds the components that fit each runner, run by `app.py` through Node |
+| `analyzer_points.py` | Learns each component's points from past results every morning and scores runners with them |
 | `notes_parsing.py` | Turns analyzer notes into scoring components |
 | `scoring_versions.py` | Keeps scores comparable across formula versions |
 | `scratchings.py` | Scratching rules |

@@ -96,7 +96,7 @@ from pf_form import (
 )
 from track_bias import TRACK_BIAS_FEATURES, empty_track_bias_features, point_in_time_features
 from race_shape import RACE_SHAPE_FEATURES, add_race_shape_features
-from analyzer_inputs import ANALYZER_FEATURES, NOTES_KEY as AN_NOTES_KEY, SCORE_KEY as AN_SCORE_KEY, add_analyzer_features
+from analyzer_inputs import ANALYZER_FEATURES, NOTES_KEY as AN_NOTES_KEY, POINTS_KEY as AN_POINTS_KEY, SCORE_KEY as AN_SCORE_KEY, add_analyzer_features
 from past_runs import (
     PAST_RUN_FEATURES, PAST_RUN_RELATIVE_COLS, PAST_RUN_RELATIVE_LOWER_IS_BETTER,
     empty_past_run_features, horse_key, past_run_features_for_meeting,
@@ -571,6 +571,7 @@ def load_historical_data():
             m.meeting_name,
             m.rail_position,
             p.score AS analyzer_score,
+            p.points_breakdown AS analyzer_points,
             p.notes AS analyzer_notes,
             p.predicted_odds
         FROM horses h
@@ -2042,6 +2043,7 @@ def build_training_set(df, strike_rate_data=None):
             # add_analyzer_features (analyzer_inputs.py) with the race-relative ones.
             features[AN_SCORE_KEY] = row.get('analyzer_score')
             features[AN_NOTES_KEY] = row.get('analyzer_notes')
+            features[AN_POINTS_KEY] = row.get('analyzer_points')
             feature_rows.append(features)
             targets_roi.append(roi)
             targets_won.append(won)
@@ -7806,6 +7808,14 @@ def main():
         log.info("ML_DIAGNOSTICS_ON is today: running ml_diagnostics instead of training.")
         ml_diagnostics.main()
         return
+
+    # The analyzer's points, learned again from every settled race
+    # (analyzer_points.py). Never fatal: scoring keeps the last saved points.
+    try:
+        import analyzer_points
+        analyzer_points.update(engine)
+    except Exception as e:
+        log.error("Analyzer points update failed; keeping the last ones: %s", e, exc_info=True)
 
     # Daily refit (daily_refit.py): on days that are not the weekly training
     # day, refit the current champion on every race up to yesterday and stop.

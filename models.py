@@ -211,9 +211,13 @@ class Prediction(db.Model):
     # The two inputs to `score`, kept apart so we can tell which one carries
     # an edge. analyzer_raw_score is analyzer.js's own points total before any
     # blending; pfai_score is PuntingForm's PFAI rating (NULL when missing).
-    # `score` is 25% analyzer + 75% PFAI when PFAI >= 40, then rail/pace bias.
+    # `score` was 25% analyzer + 75% PFAI until 26 Dec 2026. Since then it is the
+    # learned points total (analyzer_points.py), then rail/pace bias.
     analyzer_raw_score = db.Column(db.Float, nullable=True)
     pfai_score = db.Column(db.Float, nullable=True)
+    # JSON [[component, points], ...] behind a learned `score`. NULL means the
+    # score is an old one, from the hand-typed points and PFAI.
+    points_breakdown = db.Column(db.Text, nullable=True)
     # Phase 4 calibration (calibrate.py): the analyzer's honest win probability
     # (race sums to 1, no margin) and the fair price 1/p. Shown only once a
     # calibration run passes its test-set check.

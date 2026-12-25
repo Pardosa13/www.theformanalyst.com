@@ -126,7 +126,8 @@ def _seed():
                     ml_score=round(100 * chance / top, 1), ml_win_probability=chance,
                     ml_scored_at=start.replace(tzinfo=None) - timedelta(hours=2),
                     predicted_odds='$%.2f' % (1 / max(chance, .005)), win_probability='%.1f%%' % (100 * chance),
-                    notes=None if bare else '+10.0 : Ran 2nd at this distance last start'))
+                    notes=None if bare else '+20.0 : Jockey hot form\n+10.0 : Ran 2nd at this distance last start',
+                    points_breakdown='[]' if bare else '[["Jockey - Hot Form (L100 25%+ SR)", 34.7], ["Form Price - Outsider ($15+)", -16.2]]'))
                 if label == 'past':
                     db.session.add(Result(horse_id=horse.id, finish_position=0 if price == 0 else min(tab, 5),
                                           sp=price or None))
