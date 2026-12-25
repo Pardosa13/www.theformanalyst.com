@@ -179,7 +179,7 @@ def racing_edges(day=None, race_ids=None):
     Only the top pick: backing every horse the ML rated above its price lost
     20-35% in testing (docs/strategy-rethink-todo.md, 16 Oct 2026).
     """
-    from ml_predict import compute_live_market_edges_for_meeting
+    from ml_predict import MARKET_PROBABILITY_METHOD_SHIN, compute_live_market_edges_for_meeting
     out = []
     for meeting in Meeting.query.filter(Meeting.date == (day or melbourne_today())).all():
         races = [r for r in meeting.races if race_ids is None or r.id in race_ids]
@@ -197,6 +197,8 @@ def racing_edges(day=None, race_ids=None):
             out.append({'sport': 'Racing', 'event': f'{track} R{race.race_number}', 'event_date': meeting.date,
                         'selection': horse.horse_name, 'bookmaker': 'Ladbrokes', 'horse_id': horse.id,
                         'race_id': race.id, 'price_seen': _age(info.get('captured_at')), 'chance': chance / 100,
+                        'price_at': info.get('captured_at'),
+                        'whole_field_priced': info.get('market_probability_method') == MARKET_PROBABILITY_METHOD_SHIN,
                         **store.price_bet(chance / 100, info['market_price'])})
     return out
 
@@ -216,7 +218,7 @@ def ufc_edges():
         out.append({'sport': 'UFC', 'event': f"{bet['event_name']}: {bet['fighter']} v {bet['opponent']}",
                     'event_date': start.replace(tzinfo=timezone.utc).astimezone(MELBOURNE_TZ).date(),
                     'selection': bet['fighter'], 'bookmaker': bet['bookmaker'], 'ref_id': bet['fight_id'],
-                    'price_seen': _age(fetched), 'chance': bet['model_prob'] / 100,
+                    'price_seen': _age(fetched), 'price_at': fetched, 'chance': bet['model_prob'] / 100,
                     **store.price_bet(bet['model_prob'] / 100, bet['odds'])})
     return out
 
@@ -239,6 +241,7 @@ def afl_edges():
                     'event_date': r['commence_time'].replace(tzinfo=timezone.utc).astimezone(MELBOURNE_TZ).date(),
                     'selection': f"{r['player_name']} {str(r['line_type']).lower()} {r['line']:g} {what}",
                     'bookmaker': r['bookmaker'], 'ref_id': r['id'], 'price_seen': _age(r['created_at']),
+                    'price_at': r['created_at'],
                     'chance': chance, **store.price_bet(chance, r['odds'])})
     return out
 
@@ -334,10 +337,11 @@ def list_picks(status=None, tipster=None):
         q = q.filter_by(status=status)
     if tipster:
         q = q.filter(OraclePick.tipster.ilike(f'%{tipster}%'))
-    return {'record': store.picks_record(), 'picks': [{
+    return {'record': store.picks_record(), 'skeptic_record': store.skeptic_record(), 'picks': [{
         'id': p.id, 'tipster': p.tipster, 'sport': p.sport, 'event': p.event, 'date': p.event_date.isoformat(),
         'selection': p.selection, 'odds': p.odds, 'chance': p.chance, 'status': p.status,
-        'profit': p.profit_units, 'source': p.source} for p in q.order_by(OraclePick.id.desc()).limit(80).all()]}
+        'profit': p.profit_units, 'source': p.source, 'skeptic': p.skeptic_verdict,
+        'skeptic_reason': p.skeptic_reason} for p in q.order_by(OraclePick.id.desc()).limit(80).all()]}
 
 
 # ── Read-only SQL and idea testing ──────────────────────────────────────────
@@ -565,7 +569,8 @@ STAGE_TOOLS = {
         (_tool('settle_tip', 'Mark an AFL or UFC tip as finished, with the page that shows the result.',
                {'pick_id': I, 'result': {'type': 'string', 'enum': ['won', 'lost', 'void']}, 'evidence': S},
                ('pick_id', 'result', 'evidence')), settle_tip),
-        (_tool('list_picks', 'Paper bets and tips, and the record of you and every tipster.',
+        (_tool('list_picks', 'Paper bets and tips, the record of you and every tipster, and how bets went by what '
+               'the skeptic said of them (keep, drop, recheck, unchecked).',
                {'status': {'type': 'string', 'enum': ['pending', 'won', 'lost', 'void']}, 'tipster': S}), list_picks),
     ],
     3: [

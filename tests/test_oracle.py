@@ -409,12 +409,14 @@ def test_an_edge_alert_is_sent_once_with_both_bet_sizes(ctx):
     edge = {'sport': 'Racing', 'event': 'Doomben R3', 'event_date': melbourne_today(), 'selection': star.horse_name,
             'bookmaker': 'Ladbrokes', 'horse_id': star.id, 'race_id': race.id, 'price_seen': '2 minutes ago',
             'chance': 0.35, **store.price_bet(0.35, 3.1)}
-    oracle.edge_alert([edge], 'jumps in 6 min')
-    oracle.edge_alert([edge], 'jumps in 4 min')
+    jump = datetime.now(timezone.utc) + timedelta(minutes=3)       # too close to wait for Claude
+    oracle.edge_alert([edge], jump)
+    oracle.edge_alert([edge], jump)
     oracle.edge_alert([{**edge, 'horse_id': 999, 'verdict': 'recheck'}])
     assert len(oracle.telegram.sent) == 1
     text = oracle.telegram.sent[0]
     assert "Milly's Star at $3.10" in text and 'Careful size' in text and 'To win $100' in text and 'Unproven' in text
+    assert 'jumps in 3 min' in text and 'NOT CHECKED' in text
 
 
 def test_racing_edges_use_the_top_pick_only(ctx, monkeypatch):

@@ -673,5 +673,11 @@ class OraclePick(db.Model):
     status = db.Column(db.String(10), nullable=False, default='pending')  # pending / won / lost / void
     profit_units = db.Column(db.Float)
     settled_note = db.Column(db.String(500))
+    # The skeptic's view before the start (oracle_skeptic.py): keep / drop / recheck / unchecked, or
+    # checking while it looks. Empty for tips and for bets from before it existed.
+    skeptic_verdict = db.Column(db.String(10))
+    skeptic_reason = db.Column(db.String(500))
+    price_at = db.Column(db.DateTime)                                  # when the odds were seen (UTC)
+    starts_at = db.Column(db.DateTime)                                 # the real jump (UTC), racing only
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     settled_at = db.Column(db.DateTime)

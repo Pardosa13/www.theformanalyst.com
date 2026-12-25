@@ -32,6 +32,7 @@ repository root because Railway starts the app from there (`gunicorn app:app`).
 | `oracle_bot.py` | Always on (its own Railway service, not a cron): Oracle AI on Telegram. Answers the owner only, sends the morning brief and night review, and watches live prices for the ML's top picks. `python oracle_bot.py --check` tests its settings and sends nothing |
 | `oracle_brain.py` | Oracle's instructions and the Claude loop, with the cost cap on every call |
 | `oracle_tools.py` | What Oracle can look at and write down, by stage (1-4). Database questions run on a login (`oracle_reader`) that can read only the tables in `READABLE_TABLES` |
+| `oracle_skeptic.py` | Argues against each Oracle price alert before it is sent: free rules first, then a Claude look for late news inside its own daily cap (`ORACLE_SKEPTIC_LIMIT_USD`). Labels the paper bet keep, drop, recheck or unchecked. It never hides an alert or touches Best Bets |
 | `oracle_store.py` | Oracle's settings, spending, bet maths, paper bets and records |
 | `oracle_routes.py` | The admin-only `/oracle` page |
 | `market_probability.py` | Market win chances, corrected for favourite-longshot bias |

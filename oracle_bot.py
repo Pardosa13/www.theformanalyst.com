@@ -2,7 +2,8 @@
 
 Its own Railway service, start command `python oracle_bot.py`. It answers one
 person only, sends a morning brief and a night review, and (stage 2 on)
-watches live prices for the ML's top picks without using any Claude credit.
+watches live prices for the ML's top picks. Each price alert is argued against
+by a skeptic first (oracle_skeptic.py), on paper only: it labels, never hides.
 The website does not depend on it.
 
 Railway variables:
@@ -11,6 +12,7 @@ Railway variables:
     ANTHROPIC_API_KEY        Claude API credit
     DATABASE_URL, SECRET_KEY, PUNTINGFORM_API_KEY   as on the website
     ORACLE_DAILY_LIMIT_USD   most Claude may cost in a day (default 2)
+    ORACLE_SKEPTIC_LIMIT_USD how much of that the skeptic may use (default 0.80; 0 = free checks only)
     ORACLE_MODEL             default claude-opus-5-6
     ORACLE_BRIEF_AT, ORACLE_NIGHT_AT   Melbourne times (default 08:00 and 21:45)
 
@@ -21,6 +23,7 @@ import argparse
 import base64
 import logging
 import os
+import queue
 import sys
 import threading
 import time
@@ -36,6 +39,9 @@ SPORTS_WATCH_SECONDS = 1800
 ALERT_FROM_MINUTES, ALERT_TO_MINUTES = 2, 15
 JOB_WINDOW = timedelta(hours=3)          # a job missed by more than this waits for tomorrow
 MAX_PHOTO_BYTES = 4_000_000
+SKEPTIC_WAIT_RACING = timedelta(seconds=75)     # then the alert goes out marked as not checked
+SKEPTIC_WAIT_SPORTS = timedelta(minutes=4)
+SKEPTIC_NEEDS = timedelta(minutes=4)            # closer to the jump than this, do not wait for Claude
 
 HELLO = """Hi, I'm Oracle. 👋
 
@@ -103,6 +109,11 @@ class Telegram:
         return base64.b64encode(response.content).decode() if response.content[:2] == b'\xff\xd8' else None
 
 
+def _utc(moment):
+    """Naive UTC, as the database keeps it."""
+    return moment.astimezone(timezone.utc).replace(tzinfo=None) if moment and moment.tzinfo else moment
+
+
 def money(value):
     return f'${value:,.2f}'
 
@@ -113,6 +124,8 @@ class Oracle:
         self.wake, self.stop_job, self.closing = threading.Event(), threading.Event(), threading.Event()
         self.jobs = []                        # 'brief' or 'night', waiting to run
         self.next_racing = self.next_sports = 0.0
+        self.to_check = queue.Queue()         # paper bets waiting for the skeptic
+        self.thinking = False                 # an answer is being paid for right now
 
     # ── Messages coming in ──────────────────────────────────────────────────
 
@@ -252,7 +265,7 @@ class Oracle:
         import oracle_store as store
         from models import User
         self.stop_job.clear()
-        problem = None
+        self.thinking, problem = True, None
         try:
             owner = User.query.filter_by(is_admin=True).order_by(User.id).first()
             answer = oracle_brain.think(self.client, owner, purpose, prompt, stop=self.stop_job, **extra)
@@ -273,6 +286,8 @@ class Oracle:
         except Exception:
             log.exception('Oracle could not finish %s', purpose)
             problem = 'Something went wrong on my side. It is in the logs.'
+        finally:
+            self.thinking = False
         if problem:
             self.telegram.send(problem)
             return None
@@ -288,6 +303,7 @@ class Oracle:
         import oracle_store as store
         from scoring_integrity import MELBOURNE_TZ
         now_utc = now_utc or datetime.now(timezone.utc)
+        self.check_late()
         if store.paused():
             return
         local = now_utc.astimezone(MELBOURNE_TZ)
@@ -334,8 +350,7 @@ class Oracle:
         if not starts:
             return
         for edge in oracle_tools.racing_edges(today, set(starts)):
-            minutes = round((starts[edge['race_id']] - now_utc).total_seconds() / 60)
-            self.edge_alert([edge], f'jumps in {minutes} min')
+            self.edge_alert([edge], starts[edge['race_id']])
 
     def sports_alerts(self):
         import oracle_tools
@@ -349,31 +364,115 @@ class Oracle:
                 continue
             self.edge_alert(sorted(edges, key=lambda e: -e['edge_pct']))
 
-    def edge_alert(self, edges, when=None):
-        """Store each new bet on paper, then send the first five in one message."""
+    def edge_alert(self, edges, starts_at=None):
+        """Store each new bet on paper, then send it with the skeptic's view.
+
+        A bet that plain rules object to goes out now. The rest wait for Claude
+        (skeptic_worker). check_late sends any that are not back in time.
+        """
+        import oracle_skeptic
         import oracle_store as store
-        new = []
+        from models import OraclePick, db
+        ready, waiting = [], []
         for e in edges:
             if e['verdict'] != 'bet':
                 continue
             where = f"horse{e['horse_id']}" if e.get('horse_id') else f"{e['sport'].lower()}{e['ref_id']}:{e['selection']}"
-            if store.add_pick(pick_key=f'oracle:{where}'[:200], tipster='Oracle', sport=e['sport'], event=e['event'][:200],
-                              event_date=e['event_date'], selection=e['selection'][:200], odds=e['odds'],
-                              bookmaker=e['bookmaker'], chance=e['chance'], horse_id=e.get('horse_id'),
-                              ref_id=e.get('ref_id'), source='Edge watch'):
-                new.append(e)
-        if not new:
+            key = f'oracle:{where}'[:200]
+            if OraclePick.query.filter_by(pick_key=key).first():
+                continue
+            try:
+                verdict, reason = oracle_skeptic.quick_check(e) or ('checking', None)
+            except Exception:                 # a broken check must not cost the owner the alert
+                db.session.rollback()
+                log.exception('A free skeptic check failed')
+                verdict, reason = 'checking', None
+            if verdict == 'checking':
+                if starts_at and starts_at - datetime.now(timezone.utc) < SKEPTIC_NEEDS:
+                    verdict, reason = 'unchecked', 'Too close to the jump.'
+                elif len(waiting) >= oracle_skeptic.MOST_PER_CALL:
+                    verdict, reason = 'unchecked', 'Too many at once.'
+            pick = store.add_pick(pick_key=key, tipster='Oracle', sport=e['sport'], event=e['event'][:200],
+                                  event_date=e['event_date'], selection=e['selection'][:200], odds=e['odds'],
+                                  bookmaker=e['bookmaker'], chance=e['chance'], horse_id=e.get('horse_id'),
+                                  ref_id=e.get('ref_id'), source='Edge watch', skeptic_verdict=verdict,
+                                  skeptic_reason=reason, price_at=_utc(e.get('price_at')), starts_at=_utc(starts_at))
+            if pick:
+                (waiting if verdict == 'checking' else ready).append(pick)
+        if waiting:
+            self.to_check.put([p.id for p in waiting])
+        self.send_alert(ready)
+
+    def send_alert(self, picks):
+        """Tell the owner about these paper bets, the first five in full."""
+        import oracle_store as store
+        from oracle_tools import _age
+        now = datetime.utcnow()
+        picks = [p for p in picks if not (p.starts_at and p.starts_at <= now)]
+        if not picks or store.paused():
             return
-        parts = [f"📈 Price looks big ({new[0]['sport']}, on paper)"]
-        for e in new[:5]:
-            parts.append(f"{e['selection']} at ${e['odds']:.2f} ({e['bookmaker']}, seen {e['price_seen']})\n"
-                         f"{e['event']}" + (f', {when}' if when else f", {e['event_date']:%a %d %b}") + '\n'
+        parts = [f"📈 Price looks big ({picks[0].sport}, on paper)"]
+        for p in picks[:5]:
+            e = store.price_bet(p.chance, p.odds)
+            when = (f'jumps in {max(1, round((p.starts_at - now).total_seconds() / 60))} min' if p.starts_at
+                    else f'{p.event_date:%a %d %b}')
+            seen = f', seen {_age(p.price_at)}' if p.price_at else ''
+            said = store.SKEPTIC_WORDS[p.skeptic_verdict].upper()
+            parts.append(f"{p.selection} at ${p.odds:.2f} ({p.bookmaker}{seen})\n{p.event}, {when}\n"
+                         f"🧐 Skeptic: {said}{'. ' + p.skeptic_reason if p.skeptic_reason else ''}\n"
                          f"Site's chance {e['chance_pct']}%, fair odds ${e['fair_odds']:.2f}\n"
                          f"Skip it under ${e['lowest_odds_to_take']:.2f}\n{store.stake_lines(e)}")
-        if len(new) > 5:
-            parts.append(f'And {len(new) - 5} more. Ask me for them.')
-        parts.append('Unproven. Check the price before you bet.')
+        if len(picks) > 5:
+            parts.append(f'And {len(picks) - 5} more. Ask me for them.')
+        parts.append('Unproven, and so is the skeptic. Check the price before you bet.')
         self.telegram.send('\n\n'.join(parts))
+
+    def check(self, pick_ids):
+        """Ask the skeptic about these paper bets, then send them."""
+        import oracle_brain
+        import oracle_skeptic
+        from models import OraclePick
+        picks = OraclePick.query.filter(OraclePick.id.in_(pick_ids), OraclePick.skeptic_verdict == 'checking').order_by(
+            OraclePick.id).all()
+        if not picks:
+            return
+        ids = [p.id for p in picks]
+        try:
+            said = oracle_skeptic.ask_claude(self.client, picks,
+                                             max(oracle_brain.JOB_LIMIT_USD.values()) if self.thinking else 0.0)
+        except Exception:
+            from models import db
+            db.session.rollback()
+            log.exception('The skeptic failed')
+            said = {}
+        self.finish({i: said.get(i, ('unchecked', 'Something went wrong.')) for i in ids})
+
+    def finish(self, said):
+        """Save each answer and send those nobody else has sent."""
+        import oracle_store as store
+        from models import OraclePick
+        mine = [i for i, (verdict, reason) in said.items() if store.finish_check(i, verdict, reason)]
+        if mine:
+            self.send_alert(OraclePick.query.filter(OraclePick.id.in_(mine)).order_by(OraclePick.id).all())
+
+    def check_late(self):
+        """Send alerts whose check took too long, or was cut off by a restart, marked as not checked."""
+        from models import OraclePick
+        late, now = {}, datetime.utcnow()
+        for pick in OraclePick.query.filter_by(skeptic_verdict='checking').all():
+            if now - pick.created_at > (SKEPTIC_WAIT_RACING if pick.sport == 'Racing' else SKEPTIC_WAIT_SPORTS):
+                late.setdefault(pick.sport, {})[pick.id] = ('unchecked', 'The check took too long.')
+        for said in late.values():
+            self.finish(said)
+
+    def skeptic_worker(self):
+        while not self.closing.is_set():
+            pick_ids = self.to_check.get()
+            try:
+                with self.app.app_context():
+                    self.check(pick_ids)
+            except Exception:
+                log.exception('Skeptic pass failed')
 
     # ── Main loop ───────────────────────────────────────────────────────────
 
@@ -389,6 +488,7 @@ class Oracle:
         with self.app.app_context():
             self.recover()
         thread.start()
+        threading.Thread(target=self.skeptic_worker, name='oracle-skeptic', daemon=True).start()
         offset = None
         while not self.closing.is_set():
             updates = self.telegram.call('getUpdates', wait_seconds=POLL_SECONDS + 10, timeout=POLL_SECONDS, limit=20,

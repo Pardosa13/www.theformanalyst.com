@@ -203,6 +203,36 @@ def picks_record():
     return sorted(out, key=lambda r: (r['tipster'] != 'Oracle', -r['bets']))
 
 
+SKEPTIC_WORDS = {'keep': 'Keep', 'drop': 'Drop', 'recheck': 'Recheck', 'unchecked': 'Not checked',
+                 'checking': 'Checking'}
+
+
+def skeptic_record():
+    """How the price alerts went by what the skeptic said. Drops are bet on paper too, or it could not be judged."""
+    by = defaultdict(list)
+    for pick in OraclePick.query.filter(OraclePick.skeptic_verdict.in_(['keep', 'drop', 'recheck', 'unchecked'])).all():
+        by[pick.skeptic_verdict].append(pick)
+    out = []
+    for verdict in ('keep', 'drop', 'recheck', 'unchecked'):
+        picks = by.get(verdict)
+        if not picks:
+            continue
+        done = [p for p in picks if p.status in ('won', 'lost')]
+        out.append({'verdict': verdict, 'name': SKEPTIC_WORDS[verdict],
+                    'pending': sum(p.status == 'pending' for p in picks),
+                    'won': sum(p.status == 'won' for p in done), **score([p.profit_units or 0.0 for p in done])})
+    return out
+
+
+def finish_check(pick_id, verdict, reason):
+    """Save the skeptic's answer. True for the first caller only, so one alert is never sent twice."""
+    changed = OraclePick.query.filter_by(id=pick_id, skeptic_verdict='checking').update(
+        {'skeptic_verdict': verdict, 'skeptic_reason': (reason or '')[:500] or None}, synchronize_session=False)
+    db.session.commit()
+    db.session.expire_all()
+    return bool(changed)
+
+
 def add_pick(**fields):
     """Store a paper bet once. Returns the new row, or None when it is already stored."""
     row = OraclePick(**fields)
@@ -296,6 +326,13 @@ def record_text():
             if r['expected_win_pct'] is not None:
                 lines.append(f"Expected to win {r['expected_win_pct']}%, really won {r['actual_win_pct']}%")
         lines.append(r['read'])
+    checked = skeptic_record()
+    if checked:
+        lines.append('\n🧐 My price alerts, by what the skeptic said')
+        for r in checked:
+            lines.append(f"{r['name']}: {r['bets']} finished, {r['won']} won, {r['pending']} to come"
+                         + (f", {r['return_pct']:+.1f}%" if r['bets'] else ''))
+        lines.append(f'It helps only if Keep beats Drop, over {TOO_FEW_BETS} or more of each.')
     return '\n'.join(lines)
 
 

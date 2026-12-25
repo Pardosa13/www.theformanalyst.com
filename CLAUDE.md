@@ -188,7 +188,9 @@ MMA sync.
 on its own Telegram bot. It never places bets or changes the site; it writes only
 to its `oracle_*` tables. The owner switches on stages 1-4 from Telegram. Every
 Claude call is counted against `ORACLE_DAILY_LIMIT_USD`. Ideas are frozen when
-written down and judged only on later days. `BLOCKED_SITES` in `oracle_tools.py`
+written down and judged only on later days. `oracle_skeptic.py` labels each price
+alert (keep, drop, recheck, unchecked) on paper only: dropped bets are still sent
+and scored, because that is the test of whether it helps. `BLOCKED_SITES` in `oracle_tools.py`
 lists sites whose terms refuse bots: do not remove one without permission from
 that site.
 

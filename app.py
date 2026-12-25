@@ -877,6 +877,12 @@ with app.app_context():
                 'finish_position': 'INTEGER',
                 'sp': 'FLOAT',
             },
+            'oracle_picks': {
+                'skeptic_verdict': 'VARCHAR(10)',
+                'skeptic_reason': 'VARCHAR(500)',
+                'price_at': 'TIMESTAMP',
+                'starts_at': 'TIMESTAMP',
+            },
             'predictions': {
                 'ml_scored_at': 'TIMESTAMP',
                 'analyzer_raw_score': 'FLOAT',

@@ -53,7 +53,7 @@ requests.Session.request = _offline
 import app as site  # noqa: E402
 import first_starters  # noqa: E402
 import ladbrokes  # noqa: E402
-from models import Horse, Meeting, Prediction, Race, Result, UnratedRunner, User, db  # noqa: E402
+from models import Horse, Meeting, OraclePick, Prediction, Race, Result, UnratedRunner, User, db  # noqa: E402
 
 # (name, analyzer score, ML chance, Ladbrokes price). A chance of None is a
 # first starter; a price of 0 is a scratched horse.
@@ -140,6 +140,17 @@ def _seed():
                 for n, r in enumerate(UnratedRunner.query.filter_by(race_id=race.id).order_by(UnratedRunner.id)):
                     r.finish_position, r.sp = [(1, r.price), (5, r.price), (0, None), (None, None)][n % 4]
                 db.session.commit()
+    today = datetime.utcnow().date()     # Oracle's paper bets, one of each skeptic answer
+    for n, (verdict, reason, status, profit) in enumerate((
+            ('keep', 'No late news found against it.', 'won', 2.4),
+            ('drop', 'Horses we cannot rate, mostly first starters, hold 41% of the market.', 'lost', -1.0),
+            ('recheck', 'Punters are leaving it: $3.00 out to $4.20.', 'pending', None),
+            ('unchecked', 'The check took too long.', 'void', 0.0), (None, None, 'lost', -1.0))):
+        db.session.add(OraclePick(pick_key=f'preview{n}', tipster='Oracle', sport='Racing', event=f'Preview Park R{n + 1}',
+                                  event_date=today, selection=f'Paper Horse {n + 1}', odds=3.4, bookmaker='Ladbrokes',
+                                  chance=0.33, status=status, profit_units=profit, skeptic_verdict=verdict,
+                                  skeptic_reason=reason))
+    db.session.commit()
     return user.get_id(), ids
 
 

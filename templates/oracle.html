@@ -18,6 +18,7 @@
     .or-table td { padding:8px; border-bottom:1px solid var(--border-subtle); vertical-align:top; }
     .or-item { border-top:1px solid var(--border-subtle); padding:10px 0; white-space:pre-line; font-size:14px; overflow-wrap:anywhere; }
     .or-when { color:var(--text-muted); font-size:12px; }
+    .or-bet { min-width:170px; }
     .pos { color:var(--success); }
     .neg { color:var(--danger); }
 </style>
@@ -52,6 +53,19 @@
 </div>
 
 <div class="or-card">
+    <h2>Is the skeptic any good?</h2>
+    <p class="or-help">Before each price alert, a skeptic looks for a reason to say no. Every bet stays on paper whatever it says, so you can see who was right. It helps only if Keep does better than Drop, over 100 or more of each.</p>
+    {% if skeptic %}
+    <div class="or-wrap"><table class="or-table">
+        <tr><th>It said</th><th>Finished</th><th>Won</th><th>To come</th><th>Profit on money bet</th><th>What it means</th></tr>
+        {% for r in skeptic %}
+        <tr><td>{{ r.name }}</td><td>{{ r.bets }}</td><td>{{ r.won }}</td><td>{{ r.pending }}</td><td>{{ pct(r.return_pct) }}</td><td>{{ r.read }}</td></tr>
+        {% endfor %}
+    </table></div>
+    {% else %}<p class="or-help">No checked alerts yet.</p>{% endif %}
+</div>
+
+<div class="or-card">
     <h2>Ideas being tested</h2>
     <p class="or-help">Each idea is frozen the day it is written down. Only bets after that day count. "Before" always looks good, because that is how the idea was found.</p>
     {% if ideas %}
@@ -74,7 +88,7 @@
     <div class="or-wrap"><table class="or-table">
         <tr><th>Date</th><th>Who</th><th>Bet</th><th>Event</th><th>Odds</th><th>Chance to win</th><th>Result</th></tr>
         {% for p in picks %}
-        <tr><td>{{ p.event_date.strftime('%d %b') }}</td><td>{{ p.tipster }}</td><td>{{ p.selection }}</td><td>{{ p.event }}</td><td>${{ '%.2f'|format(p.odds) }}</td>
+        <tr><td>{{ p.event_date.strftime('%d %b') }}</td><td>{{ p.tipster }}</td><td class="or-bet">{{ p.selection }}{% if p.skeptic_verdict %}<div class="or-when">Skeptic: <strong>{{ skeptic_words.get(p.skeptic_verdict, p.skeptic_verdict) }}</strong>{% if p.skeptic_reason %}. {{ p.skeptic_reason }}{% endif %}</div>{% endif %}</td><td>{{ p.event }}</td><td>${{ '%.2f'|format(p.odds) }}</td>
             <td>{{ '%.0f%%'|format(p.chance * 100) if p.chance else '–' }}</td><td>{{ {'pending': 'To come', 'won': 'Won', 'lost': 'Lost', 'void': 'Did not count'}.get(p.status, p.status) }}</td></tr>
         {% endfor %}
     </table></div>

@@ -17,6 +17,6 @@ def register_oracle_routes(app):
                    .order_by(OracleMessage.id.desc()).limit(8).all())
         return render_template(
             'oracle.html', stage=store.stage(), paused=store.paused(), spend=store.spend_summary(),
-            record=store.picks_record(), ideas=store.ideas_summary(), reports=reports,
+            record=store.picks_record(), skeptic=store.skeptic_record(), skeptic_words=store.SKEPTIC_WORDS, ideas=store.ideas_summary(), reports=reports,
             picks=OraclePick.query.order_by(OraclePick.id.desc()).limit(40).all(),
             suggestions=store.notes('proposal', limit=20))
