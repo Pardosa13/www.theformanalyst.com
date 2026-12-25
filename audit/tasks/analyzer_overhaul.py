@@ -87,6 +87,9 @@ def past_runs_for(ctx, d):
                 p, m = _num(pos), abs(_num(margin))
                 if not p > 0 or day >= pd.Timestamp(dates[i]).date():
                     continue
+                if p > 30 or (p > 1 and not m > 0):   # "99th, beaten 0.0": did not finish or no result
+                    trials += 1
+                    continue
                 runs.setdefault(i, {})[day] = (p, 0.0 if p == 1 else min(m, 20.0), class_level(cls))
             for i, by_day in runs.items():
                 today, keep = pd.Timestamp(dates[i]).date(), []
@@ -97,7 +100,7 @@ def past_runs_for(ctx, d):
                     keep.append(by_day[day])
                     prev = day
                 out[i] = keep
-    emit("trend", f"trial rows skipped={trials}")
+    emit("trend", f"trial and no-result rows skipped={trials}")
     return out
 
 
