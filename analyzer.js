@@ -542,7 +542,7 @@ function calculateScore(horseRow, trackCondition, troubleshooting = false, avera
 
     // Check if class dropper with speed
     if (classChange < -10 && sectionalDetails) {
-        const bestSectionalZ = sectionalDetails.bestRecent ? Math.abs(sectionalDetails.bestRecent / 15) : 0;
+        const bestSectionalZ = sectionalDetails.bestRecent > 0 ? sectionalDetails.bestRecent / BEST_RECENT_POINTS_PER_Z : 0;
         if (bestSectionalZ > 0.8) {
             specialistContext.isClassDropperWithSpeed = true;
         }
@@ -1909,6 +1909,11 @@ function checkMargin(formPosition, formMargin, classChange = 0, recentForm = nul
     if (isNaN(position) || isNaN(margin)) {
         return [0, ''];
     }
+
+    // The form file writes a run with no result as "99th, beaten 0.0".
+    if (position > 30) {
+        return [0, ''];
+    }
     
     // WINNERS (position = 1)
     if (position === 1) {
@@ -2529,8 +2534,8 @@ function applyConditionContext(horse, raceCondition, sectionalDetails) {
             }
         } else {
             let bestSectionalZ = 0;
-            if (sectionalDetails && sectionalDetails.bestRecent) {
-                bestSectionalZ = Math.abs(sectionalDetails.bestRecent / 15);
+            if (sectionalDetails && sectionalDetails.bestRecent > 0) {
+                bestSectionalZ = sectionalDetails.bestRecent / BEST_RECENT_POINTS_PER_Z;
             }
 
             const formClassString = horse['form class'] || '';
@@ -2928,6 +2933,7 @@ const SECTIONAL_WEIGHT_ADJUSTMENT_FACTOR = 0.06;
 const SECTIONAL_CLASS_ADJUSTMENT_FACTOR = 0.015;
 const SECTIONAL_BASELINE_CLASS_SCORE = 70;
 const SECTIONAL_RECENCY_WEIGHTS = [1.0, 0.7, 0.5];
+const BEST_RECENT_POINTS_PER_Z = 7.5;  // points for a best time one step better than the field
 // SECTIONAL_DEFAULT_RACE_DISTANCE removed - now throws error if distance missing
 
 // ==========================================
@@ -3213,7 +3219,7 @@ function getLowestSectionalsByRace(data) {
         });
 
         // Sort each horse's entries by date desc
-        Object.keys(horseData).forEach(hn => horseData[hn].sort((a,b) => new Date(b.date) - new Date(a.date)));
+        Object.keys(horseData).forEach(hn => horseData[hn].sort((a,b) => parseDate(b.date) - parseDate(a.date)));
 
         // SYSTEM 1: Weighted average of last 3
         const weightedAvgData = [];
@@ -3281,7 +3287,7 @@ function getLowestSectionalsByRace(data) {
         const bestTimes = bestRecentData.map(h=>h.bestTime);
         const bestMean = calculateMean(bestTimes);
         const bestStdDev = calculateStdDev(bestTimes, bestMean);
-        bestRecentData.forEach(h => { h.zScore = calculateZScore(h.bestTime, bestMean, bestStdDev); h.points = h.zScore * -7.5; });  // WAS -15
+        bestRecentData.forEach(h => { h.zScore = calculateZScore(h.bestTime, bestMean, bestStdDev); h.points = h.zScore * -BEST_RECENT_POINTS_PER_Z; });
 
         consistencyData.forEach(h => { h.points = Math.max(0, 10 - (h.stdDev * 8)); });
 
@@ -3838,32 +3844,34 @@ function analyzeCSV(csvData, trackCondition = 'good', isAdvanced = false) {
 let inputData = '';
 process.stdin.on('data', chunk => { inputData += chunk; });
 process.stdin.on('end', () => {
+    let input;
     try {
-        // Try parsing as JSON first (new format)
-        const input = JSON.parse(inputData);
-        strikeRateData = input.strike_rate_data || { jockeys: {}, trainers: {} };
-        parTimesLookup = input.par_times || {};
-
-        // Build normalized lookup maps
-        jockeyLookup = {};
-        for (const [key, value] of Object.entries(strikeRateData.jockeys)) {
-            jockeyLookup[normalizeName(key)] = value;
-            jockeyLookup[normalizeName(abbreviateName(key))] = value;
-        }
-        trainerLookup = {};
-        for (const [key, value] of Object.entries(strikeRateData.trainers)) {
-            trainerLookup[normalizeName(key)] = value;
-            trainerLookup[normalizeName(abbreviateName(key))] = value;
-        }
-
-        const results = analyzeCSV(input.csv_data, input.track_condition, input.is_advanced);
-        console.log(JSON.stringify(results));
+        input = JSON.parse(inputData);
     } catch (jsonError) {
-        // Fallback to old format: CSV + track condition on last line
+        // Old format: CSV with the track condition on the last line
         const lines = inputData.trim().split('\n');
         const csvData = lines.slice(0, -1).join('\n');
         const trackCondition = lines[lines.length - 1] || 'good';
-        const results = analyzeCSV(csvData, trackCondition);
-        console.log(JSON.stringify(results));
+        console.log(JSON.stringify(analyzeCSV(csvData, trackCondition)));
+        return;
     }
+
+    // A scoring error must reach app.py. It used to fall into the old-format
+    // path above and come back as an empty list that looked like success.
+    strikeRateData = input.strike_rate_data || { jockeys: {}, trainers: {} };
+    parTimesLookup = input.par_times || {};
+
+    // Build normalized lookup maps
+    jockeyLookup = {};
+    for (const [key, value] of Object.entries(strikeRateData.jockeys)) {
+        jockeyLookup[normalizeName(key)] = value;
+        jockeyLookup[normalizeName(abbreviateName(key))] = value;
+    }
+    trainerLookup = {};
+    for (const [key, value] of Object.entries(strikeRateData.trainers)) {
+        trainerLookup[normalizeName(key)] = value;
+        trainerLookup[normalizeName(abbreviateName(key))] = value;
+    }
+
+    console.log(JSON.stringify(analyzeCSV(input.csv_data, input.track_condition, input.is_advanced)));
 });
