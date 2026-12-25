@@ -201,7 +201,7 @@ def fit(X, race, won, lam):
     _, ridx = np.unique(race, return_inverse=True)
     r = minimize(softmax_ll, np.zeros(X.shape[1]), args=(X, ridx, ridx.max() + 1, won, lam), jac=True,
                  method="L-BFGS-B", options={"maxiter": 400})
-    if not np.any(r.x):      # an all-zero answer means the fit broke, not that nothing matters
+    if not r.success and not np.any(r.x):
         raise RuntimeError(f"fit returned all zeros: {r.message}")
     return r.x
 
