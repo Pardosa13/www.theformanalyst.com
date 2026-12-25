@@ -27,7 +27,7 @@ from notes_parsing import is_scoring_component, parse_notes_components
 
 POINTS_PER_STEP = 15.0
 MIN_RUNNERS = 150
-PULL_TO_ZERO = 30.0
+PULL_TO_ZERO = 300.0     # the test on real races picked 100 to 1000, month by month
 MIN_RACES = 2000
 AVERAGE_SCORE = 50.0
 
